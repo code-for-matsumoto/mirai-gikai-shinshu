@@ -1,7 +1,42 @@
-# みらい議会
+# みらい議会＠長野県
 
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/team-mirai-volunteer/mirai-gikai)
-[![codecov](https://codecov.io/gh/team-mirai/mirai-gikai/branch/develop/graph/badge.svg)](https://codecov.io/gh/team-mirai/mirai-gikai)
+長野県議会の議案や審議の内容を、暮らしの視点でわかりやすく伝えるための市民向けサイトです。
+
+> [!IMPORTANT]
+> **これは政党チームみらいが運営しているものではありません。**
+> 市民団体 [Code for Matsumoto](https://github.com/code-for-matsumoto) の有志が運営する非公式のサイトで、長野県および長野県議会の公式情報でもありません。
+
+## このリポジトリについて
+
+- **fork 元**: [team-mirai/mirai-gikai](https://github.com/team-mirai/mirai-gikai)（チームみらいが開発・公開している「みらい議会」。本家サービスは <https://gikai.team-mir.ai/>）
+- **fork した日**: 2026-12-08（本家 `develop` の `3201562e` 時点）
+- **ライセンス**: [AGPL-3.0](./LICENSE)（本家と同じ）。本家の [Fork ガイドライン](./FORK_GUIDELINES.md) に従います
+- **運営**: Code for Matsumoto
+
+### 本家からの改変
+
+AGPL-3.0 第5条 (a) に基づき、改変の内容と日付をここに記録します。
+
+| 日付 | 内容 |
+|---|---|
+| 2026-12-08 | fork。README に fork 元と運営主体を明記（コードは本家と同一） |
+
+今後、次の改変を予定しています。
+
+- 対象を国会から長野県議会に変更（定例会、知事提出・議員提出議案、請願・陳情、一般質問、会派など）
+- 技術スタックを Next.js / Supabase / Vercel から Void（Hono + React + Vite）/ Cloudflare Workers / D1 / R2 に変更
+- サービス名称、ロゴ、カラーテーマ、画像の差し替え
+
+### ブランチ
+
+| ブランチ | 用途 |
+|---|---|
+| `develop` | 開発用（既定ブランチ） |
+| `main` | 本番用 |
+
+## 本家から引き継いだ手順
+
+以下は本家の README の内容です。技術スタックの移行が済むまでは、この手順で本家と同じ構成が動きます。
 
 ## セットアップ
 
