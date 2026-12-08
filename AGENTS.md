@@ -1,188 +1,119 @@
-# Repository Guidelines
+# AGENTS.md
 
-> **Note**: `CLAUDE.md` は `AGENTS.md` へのシンボリックリンクです。ルールの追加・編集は必ず `AGENTS.md` を直接編集してください。
+> `CLAUDE.md` と `GEMINI.md` は `AGENTS.md` へのシンボリックリンクです。ルールの追加・編集は `AGENTS.md` を直接編集してください。
 
-## 必須ルール
+## このリポジトリ
 
-### Worktree必須
-変更作業は、**必ず git worktree を作成してから開始すること**。メインのリポジトリディレクトリでは直接変更を行わない。
+**みらい議会＠長野県**。長野県議会の議案や審議の内容を、暮らしの視点でわかりやすく伝える市民向けサイト。
+
+- 運営: Code for Matsumoto の有志。県・県議会の公式サイトではなく、政党チームみらいが運営するものでもない
+- fork 元: [team-mirai/mirai-gikai](https://github.com/team-mirai/mirai-gikai)（国会版「みらい議会」）。2026-12-08 に fork
+- ライセンス: AGPL-3.0。[Fork ガイドライン](./FORK_GUIDELINES.md) に従う
+- 本家の更新は追わない。必要な変更があれば、読んで手で移す
+
+## いまの状態（移行中）
+
+本家のコードを、対象と技術スタックの両方で作り替えている途中。
+
+| | 本家から引き継いだもの（移行元） | 長野県版（移行先） |
+|---|---|---|
+| 対象 | 国会 | 長野県議会 |
+| アプリ | `web/`・`admin/`（Next.js） | Void（Hono + React + Vite）の1アプリ |
+| DB・認証・画像 | Supabase（`supabase/`・`packages/supabase/`） | Cloudflare D1・Better Auth・R2 |
+| バッチ | `worker/`・`infra/`（Cloud Run） | Cloudflare Workflows・Cron |
+| AI | Vercel AI SDK + Vercel AI Gateway + Langfuse | Vercel AI SDK + 各社プロバイダ + Cloudflare AI Gateway |
+| デプロイ | Vercel | Cloudflare Workers |
+
+- **移行元のディレクトリに機能を足さない。** `web/`・`admin/`・`supabase/`・`worker/`・`infra/`・`packages/` は、移し終えるまで参照用に残してある。移し終えた機能から削除する
+- **Next.js・Supabase・Vercel に依存するコードを新しく書かない**
+- 移行先のディレクトリ構成は、Void の最小構成を作る Issue で決める。決まったらこのファイルに書く
+
+## 必ず守ること
+
+### PR と Issue はこのリポジトリに出す
+
+fork なので、`gh` は既定で本家（team-mirai/mirai-gikai）を向くことがある。**本家に PR・Issue・コメントを出さない。**
 
 ```bash
-# 1. worktreeを作成（必ずdevelopから分岐すること）
-git worktree add ../mirai-gikai-<branch-name> -b <branch-name> develop
-
-# 2. settings.local.jsonをコピー（権限設定のため必須）
-mkdir -p ../mirai-gikai-<branch-name>/.claude
-cp .claude/settings.local.json ../mirai-gikai-<branch-name>/.claude/
-
-# 3. .envをコピー（環境変数の引き継ぎ）
-cp .env ../mirai-gikai-<branch-name>/
-
-# 4. 依存パッケージをインストール
-cd ../mirai-gikai-<branch-name> && pnpm install --frozen-lockfile
+gh pr create --repo code-for-matsumoto/mirai-gikai-shinshu --base develop
 ```
 
-- **必ず `develop` から分岐する**: `git worktree add` の末尾に `develop` を指定すること。省略すると現在のブランチ（HEADが別ブランチを指している場合）から分岐し、無関係なコミットがPRに混入する原因になる。
+PR を作る前に、向き先が `code-for-matsumoto/mirai-gikai-shinshu` の `develop` であることを確かめる。
 
-- **目的**: developブランチを常にクリーンに保ち、作業の分離と並列作業を容易にする
-- **developに変更が残っている場合のリカバリ**: worktreeを作成する前に、developブランチの変更を必ずクリーンアップすること。作業途中の変更をdevelopに残したままworktreeを作成・作業することは禁止。
-  ```bash
-  # 変更を退避してからworktreeを作成
-  git stash --include-untracked
-  git worktree add ../mirai-gikai-<branch-name> -b <branch-name>
-  # worktreeに移動して退避した変更を適用
-  cd ../mirai-gikai-<branch-name>
-  git stash pop
-  ```
+### ライセンスと fork の表示
 
-### 実装完了後は即PR作成
-実装完了後は「コミットしますか？」等の確認を挟まず、コミット → push → PR作成まで一気に進めること。ユーザーへの確認は不要。
+- `LICENSE` と既存の著作権表示を消さない
+- 大きな改変（技術スタックの入れ替え、機能の追加・削除）をしたら、README の「本家からの改変」の表に日付と内容を足す
+- チームみらいのロゴ・primary カラー・ヒーロー画像を、公開する画面に使わない
+- 画面のフッターに、「政党チームみらいが運営しているものではありません」の表示と、このリポジトリへのリンクを置く
+- **本家以外の「みらい議会」派生リポジトリ（他の地方版）のコード・スキーマ・文言を写さない**
 
-### セルフレビュー必須
-実装完了後（コミット前）に、以下の順で必ずセルフレビューを実施すること：
+### 扱う情報
 
-1. **`/simplify` を実行**: 変更コードの重複・可読性・効率の観点から自己修正を行う。明らかな問題を先に潰しておくことで、後段の `/review` の指摘ノイズを減らす。
-2. **`/review` を実行**: Codexレビュー・`test-guidelines-checker` によるテストガイドラインチェック・`code-quality-checker` によるコード品質チェックを同時に実行する。指摘があれば修正する。
+- 県・県議会の文書を転載しない。書き直した解説と、出典へのリンクで構成する
+- AI が書いた解説は、管理者が確認してから公開する。自動で公開する仕組みを作らない
+- 請願・陳情の請願者の氏名と住所を、保存も表示もしない
+- 本会議中継と知事会見の映像を埋め込まない（県が「報道目的のみ」としている）。リンクは張ってよい
+- インタビューとチャットの本文を、ログ・エラー・外部の監視サービスに出さない
+- secret・API キーをリポジトリに入れない
 
-両方を通過したら、ユーザーに確認せずそのままコミット → push → PR作成まで一気に進めること（`gh pr create`）。
+## ブランチ・コミット・PR
 
-### UI変更時のスクリーンショット必須
-PR作成後、変更差分にUI関連ファイル（`web/src/`, `admin/src/` 配下の `.tsx`, `.css` 等）が含まれる場合は、必ず `/pr-screenshot` スキルを実行すること。スキルが自動でdevサーバー起動→スクリーンショット撮影→R2アップロード→PR本文更新まで行う。
+| ブランチ | 用途 |
+|---|---|
+| `develop` | 開発用（既定）。PR の向き先 |
+| `main` | 本番用。`develop` からの PR でだけ更新する |
 
-### 並列PR作成
-複数の独立したPRを作成する場合は `/parallel-pr` スキルを使用すること。
+- 作業は `develop` から切ったブランチで行う。Issue があるときは `issue-<番号>-<英語の短い説明>`
+- 1 Issue ＝ 1 PR。PR には、そのタスクに関係する変更だけを入れる
+- コミット: `<type>(<範囲>): <日本語の要約> (#<番号>)`。type は `feat`・`fix`・`test`・`refactor`・`docs`・`chore`。Issue がなければ番号は省く
+- PR の本文: `Closes #<番号>`、変えたこと、実行したテストと結果、Issue になかった判断、画面を変えたときはスクリーンショット
+- push の前に、手元で lint・型チェック・テストを通す（コマンドは下）
 
-### Linearタスクのステータス管理
-Linear issue ID（例: `MIR-123`）を含むタスクを依頼された場合、以下のタイミングで `/linear` スキルを実行すること：
-- **作業着手時**: `/linear start <issue-id>` でステータスを `In Progress` に更新
-- **PR作成後**: `/linear review <issue-id>` でステータスを `In Review` に更新し、PR URLをissueにリンク
+## コマンド
 
-## Project Structure & Module Organization
-- `web/` は公開用 Next.js アプリ。共通 UI は `src/components`、Vitest のテストは `src/**/*.test.ts` に配置します。
-- `admin/` はポート 3001 で動く管理用 Next.js。審議フローやダッシュボードはここに集約します。
-- `packages/supabase/` は共有 Supabase クライアントと型定義を提供し、生成結果は `types/` に保存します。
-- `packages/shared/` は `web` と `admin` の両方で使う共通ロジック（AI モデル定義、ストリーム処理等）を提供します。
-- `packages/seed/` はローカルデータ投入用の TypeScript スクリプト (`run.ts`, `data.ts`) を管理します。
-- `supabase/` はマイグレーションと設定ファイルを保持します。
-- 設計ドキュメントは `docs/` に格納し、ルートの設定ファイル（`biome.json`, `pnpm-workspace.yaml` など）は全体ポリシーとして扱います。
-- **web と admin でのコード共有**: 同一ロジックを `web/` と `admin/` の両方で使う場合は、`packages/` 配下の workspace パッケージに切り出すこと。同じコードを両アプリに重複配置するのは禁止。既存の `@mirai-gikai/shared` パッケージに追加するか、用途に応じて新しいパッケージを作成する。
+移行元（本家の構成）のコマンド。移行先のコマンドは、Void の最小構成ができたら書き足す。
 
-## Next.js アーキテクチャ指針
-- Bulletproof React の feature ベース構成を採用します。
-- `app/` 配下の `page.tsx` は、URL パラメータ（`params` や `searchParams`）の取得と Feature コンポーネントへの受け渡しのみを担当する薄いラッパーとし、ビューやロジックは `features/` 配下に実装します。
-- export 用の `index.ts` は作成せず、必要なファイルから直接 import します。
-- Server Components を標準とし、状態管理・イベント処理が必要な場合のみ `"use client"` を付与した Client Component を追加します。
-- ファイル名はケバブケース、コンポーネントはパスカルケース、関数はキャメルケースで統一します。
-
-### Feature ディレクトリ構造
-複雑な feature では server/client/shared の3層構造を採用します：
-
-```
-src/features/{feature}/
-├── server/
-│   ├── repositories/  # データアクセス層（Supabase呼び出しを集約）
-│   ├── components/    # Server Components
-│   ├── loaders/       # Server Components用データ取得関数
-│   ├── actions/       # Server Actions ("use server")
-│   ├── services/      # ビジネスロジック層
-│   └── utils/         # Server専用ユーティリティ
-├── client/
-│   ├── components/    # Client Components（Server/Client両方で使えるものも含む）
-│   ├── hooks/         # カスタムフック
-│   └── utils/         # Client専用ユーティリティ
-└── shared/
-    ├── types/         # 共通型定義
-    └── utils/         # 共通ユーティリティ
+```bash
+pnpm install
+pnpm dev         # web・admin を起動（Supabase のローカル起動が必要）
+pnpm lint        # Biome（format + lint）
+pnpm typecheck
+pnpm test
 ```
 
-`web/` と `admin/` の両方で同じ server/client/shared 構成を採用します。ただし `admin/` では Server Components が中心のため `client/` ディレクトリを省略している feature もあります。
+## 設計の指針
 
-- Server側ファイルには `"server-only"` を、Client Componentsには `"use client"` を付与
-- 型定義やServer/Client両方で使う関数は `shared/` に配置
-- **純粋関数の切り出し**: 新規実装時、外部依存（DB・API・認証等）を持たない計算・変換・判定ロジックは純粋関数として `utils/` に切り出すこと。配置先は用途に応じて `shared/utils/`、`server/utils/`、`client/utils/` を選択する。
-- シンプルな feature は従来の `components|actions|api|types` 構成でも可
+本家から引き継ぐ考え方。移行先でも同じにする。
 
-Repository レイヤーの詳細は [docs/repository-layer.md](docs/repository-layer.md) を参照。
+- **feature ごとに分ける。** `features/<feature>/` の下を `server/`・`client/`・`shared/` に分ける
+- **DB に触るコードは repository に集める。** 画面やハンドラから直接クエリを書かない。枠組み（Void）に依存しない関数にして、枠組みを替えても使えるようにする
+- **外部に依存しない計算・変換・判定は純粋関数に切り出す。** `utils/` に置き、同じ階層に `*.test.ts` を書く
+- **モックは最小限にする。** テストしたいロジックを純粋関数に切り出してからテストする。LLM などの外部 API は、インターフェースを定義して差し替える
+- **LLM は Vercel AI SDK（`ai`）で呼ぶ。** `void/ai` を主経路にしない（構造化出力とツール呼び出しの仕組みがないため）
+- **公開ページの応答に `Set-Cookie` を付けない。** エッジキャッシュが効かなくなる。匿名セッションは、チャットやインタビューを始めた時点で API から発行する
 
-## Build, Test, and Development Commands
-- 依存導入は `pnpm install`、全てのスクリプトは pnpm 経由で実行します。
-- `pnpm dev` は `.env` を共有しつつ `web`・`admin`・各パッケージの dev サーバーを並列起動します。
-- `pnpm test` でワークスペース横断の Vitest を実行。局所実行は `pnpm --filter web test` や `test:watch` を利用します。
-- 品質ゲートとして `pnpm lint`（Biome format+lint）と `pnpm typecheck` を PR 前に通過させます。
-- DB 関連は `pnpm db:reset`、`pnpm db:migrate`、`pnpm db:types:gen`、`pnpm seed` を用途に応じて組み合わせます。
+## コーディング規約
 
-## Coding Style & Naming Conventions
-- Biome が 2 スペースインデント、LF、ダブルクォート、セミコロン、80 文字幅を強制します。
-- React コンポーネントと公開型は PascalCase、フックやユーティリティは camelCase を維持します。
-- ファイル名は `bill-contents-data.ts` のようにローワーハイフンで表記し、スタイルは Tailwind ユーティリティを先に検討します。
-- **アイコン**: インラインSVGは禁止です。必ず `lucide-react` からアイコンコンポーネントをインポートして使用してください。
-- **ボタン**: `<button>` タグの使用は禁止です。必ず `@/components/ui/button` の `Button` コンポーネントを使用してください。
-- **色**: インラインカラーコード（`text-[#xxx]`, `bg-[#xxx]`, `border-[#xxx]` 等の arbitrary value や style 属性での直接指定）は**禁止**です。必ず `globals.css` の `@theme inline` で定義済みのカラートークン（`text-mirai-text`, `bg-primary`, `border-primary-accent` 等）を使用してください。新しい色が必要な場合は、まず `globals.css` にトークンを追加してから使用すること。既存トークン一覧は `web/src/app/globals.css` の `@theme inline` ブロックを参照。
-- **Figma実装**: FigmaのURLからUIを実装する際、スクリーンショットだけで色やサイズを推測しないこと。必ず `get_variable_defs` や `get_design_context` でカラーコード・フォントサイズ・スペーシング等の正確な値を取得し、既存のデザイントークンとの対応を確認してから実装する。
+- Biome: 2スペース、LF、ダブルクォート、セミコロン、80文字幅
+- ファイル名はケバブケース（`bill-contents-data.ts`）。コンポーネントと公開する型は PascalCase、関数とフックは camelCase
+- export 用の `index.ts` を作らない。必要なファイルから直接 import する
+- アイコンは `lucide-react` を使う。インラインの SVG を書かない
+- 色は `globals.css` のカラートークンを使う。`text-[#xxx]` のような直接指定をしない
+- DB のテーブルと列は `snake_case`
 
-### admin 内部ルート定義
-- admin アプリの内部リンク（Link href, router.push, redirect）には `@/lib/routes` の関数を使用すること。文字列リテラルでのルート直書きは禁止。
-- 新しいページ（page.tsx）を追加したら `admin/src/lib/routes.ts` にもルート関数を追加すること。テスト（routes.test.ts）が page.tsx との同期を検証する。
+## 本家から残っている設定
 
-### web 内部ルート定義
-- web アプリの内部リンク（Link href, router.push, redirect, revalidatePath）には `@/lib/routes` の関数を使用すること。文字列リテラルでのルート直書きは禁止。
-- 新しいページ（page.tsx）を追加したら `web/src/lib/routes.ts` にもルート関数を追加すること。テスト（routes.test.ts）が page.tsx との同期を検証する。
-- preview 付きリンク生成は `interview-links.ts` のラッパー関数を使用すること。
+次のものは本家のチーム向けで、このリポジトリではまだ整理していない。従わなくてよい。
 
-## Testing Guidelines
-- Vitest の単体テストを `*.test.ts` として実装と同階層に配置し、AI コスト計算や Markdown 処理などデータ変換の変更時は必ず回帰テストを追加します。
-- **純粋関数にはテスト必須**: `utils/` に切り出した純粋関数は、新規作成時に必ず `*.test.ts` を同階層に作成してテストを書いてください。
-- **mock は極力使わない**: `vi.mock("server-only")` 等のモックに頼らず、テスト対象のロジックを純粋関数として `shared/` に切り出してからテストしてください。`server-only` や外部依存を含むファイルからは re-export で参照を維持します。
-- **ローカルサービスは real で動かす**: Supabase などローカルで起動できるサービスはモックせず、実際のローカルインスタンスに接続してテストします。
-- **DB function（RPC）には統合テスト必須**: `supabase/migrations/` でDB function を追加・変更した場合、`tests/supabase/db-function/` に統合テストを作成すること。テストファイル名は `{function-name}.test.ts` とし、`tests/supabase/utils.ts` のヘルパーを利用する。ソート・フィルタ・集計ロジックがDB側にある場合、アプリ層のユニットテストでは検出できないバグ（例: フルテーブルスキャン、不正なソート順）を防止できます。
-- **外部 API は DI でモックする**: OpenAI などの外部 API クライアントはインターフェースを定義し、テストでは Fake/Mock 実装に差し替えます。
-- PR 前に `pnpm --filter web test:watch` で失敗を早期検知し、必要に応じて `vitest run --coverage` でカバレッジ低下を確認します。
-- テストの書き方・構造化・コード例などの詳細は [docs/テストガイドライン.md](docs/20260219_1000_テストガイドライン.md) を参照。
+- `.claude/`・`.agents/` のスキルとコマンド（Linear 連携、スクリーンショットの R2 アップロード、Codex レビュー、`/deploy` など）
+- `.coderabbit.yml`、`codecov.yml`、`renovate.json`、`REVIEW.md`、`CLA.md`、`SECURITY.md`
+- `docs/` の設計書（国会版・Next.js・Supabase が前提。機能の仕様を知る資料として読む）
 
-## Commit & Pull Request Guidelines
-- **push前のローカル検証（必須）**: `git push` の前に、CIと同じ検証コマンドをローカルで実行して通過を確認すること。CIで落ちてから直すのではなく、手元で事前に検知する。
-  ```bash
-  pnpm lint        # Biome format + lint チェック
-  pnpm typecheck   # TypeScript 型チェック
-  pnpm build       # Next.js ビルドチェック
-  pnpm test        # 全ワークスペースのテスト実行
-  ```
-- **push / PR作成前のGitHub状態確認（必須）**: `git push` やPR作成を行う前に、必ず `gh pr list` や `gh pr view <番号>` でGitHub上のPR状態（open/merged/closed）を確認すること。マージ済みブランチへの追加pushや、既にクローズされたPRとの重複を防ぐ。
-- **PRのスコープを厳守**: PRには現在のタスクに関係する変更のみを含めること。レビューやセルフレビューで無関係な変更（別タスクの修正、ついでのリファクタ等）が混入していた場合は、コミット前に取り除く。
-- コミットメッセージは既存履歴同様、短い命令形主体（日本語可）とし、課題連携は `(#id)` を付与します。
-- PR ではスコープ概要、実行テスト記録（例: `pnpm dev`, `pnpm --filter web test`）、UI 変更時のスクリーンショットや GIF を添付します。
-- スキーマ・シード・環境変数の変更は本文で明示し、レビューフィードバックへの対応状況を追跡コメントで共有して Ready for Review に切り替えます。
-- **イシュー連携**: 特定のイシューに対応する PR を作成する場合、PR 本文に `Resolves #123` の形式で記載してください。これにより PR マージ時にイシューが自動クローズされます。複数のイシューを閉じる場合は `Resolves #123, Resolves #456` のように列挙します。
-- **PR作成後の状態確認（必須）**: PR作成後、以下の4点を確認すること：
-  1. **Conflict確認**: `gh pr view <番号> --json mergeable,mergeStateStatus` でマージ可能か確認。conflictがあれば解消してpushする。
-  2. **CI確認**: `gh pr checks <番号>` でCIの状態を確認。失敗があれば原因を調査し修正してpushする。CIが実行中の場合は完了まで待つ。
-  3. **CodeRabbitレビュー確認**: CodeRabbitのレビューが届くまで待ってからコメントを確認する。レビューは通常2〜3分で届く。`gh api repos/{owner}/{repo}/pulls/{number}/comments` でコメントを取得し、空なら少し待って再取得する。**Minor以上（Minor/Major/Critical）の指摘はすべて対応が必須。** 対応とは「修正してpush」または「スキップ理由を該当コメントに返信」のいずれか。Nitpickのみスキップ可。
-  4. **対応済みコメントへの返信とresolve（必須）**: 対応済みコメント（修正pushした場合・スキップした場合の両方）に対して、該当コメントへ返信した上でGraphQL APIでresolveする。返信なしで黙ってresolveするのは禁止。
-     ```bash
-     # 1. 該当コメントに返信（対応内容の概要を記載、修正の場合はコミットSHAを含める）
-     gh api repos/{owner}/{repo}/pulls/{number}/comments -X POST \
-       -F in_reply_to=<コメントID> \
-       -f body='修正しました (<コミットSHA>)。<対応内容の要約>'
-     # 2. スレッド一覧取得（isResolved=falseのものが未resolve）
-     gh api graphql -f query='{ repository(owner: "{owner}", name: "{repo}") { pullRequest(number: <番号>) { reviewThreads(first: 50) { nodes { id isResolved comments(first: 1) { nodes { body path } } } } } } }'
-     # 3. 対応済みスレッドをresolve
-     gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: "<スレッドID>"}) { thread { isResolved } } }'
-     ```
+## 判断に迷ったとき
 
-## Supabase & Environment Notes
-- ローカル開発前に `npx supabase start` を実行し、`.env.example` を `.env` にコピーして値を整えます。
-- スキーマ変更時は `supabase/migrations` のマイグレーションと `packages/supabase/types/supabase.types.ts` の再生成ファイルをセットでコミットします。
-- `pnpm seed` は `admin@example.com / admin123456` を含む検証データを投入するため、開発用途に限定してください。
-- **RLSとアクセスパターン**: マイグレーションでは必ず `alter table <テーブル名> enable row level security;` を記述してRLSを有効化すること。ただし **ポリシーは定義しない**（デフォルト全拒否）。データアクセスはすべて `createAdminClient()`（Supabase Secret Key）経由で行い、認可ロジックはアプリケーション層（Server Actions / Loaders）で実装する。
+Issue とこのファイルに答えがなければ、周りのコードに合わせて自分で決めて進め、決めたことを PR 本文に書く。次のときだけ、止めて Issue にコメントする。
 
-## ドキュメント作成ルール
-- 要件定義や実装計画をまとめる際は論点を先に洗い出し、不明点を確認してから Markdown で整理します。
-- 設計文書は `docs/` 配下に `YYYYMMDD_HHMM_作業内容.md` で保存してください（例: `docs/20250815_1430_ユーザー認証システム設計.md`）。
-- 既存資料に大きな変更を加える場合は新しいファイルとして残し、更新履歴をたどれるようにします。
-
-## GitHub Issue作成ルール
-GitHub Issueを作成する際は、以下のルールに従うこと：
-
-- プラン内容を簡略化せず、そのままissueに記載する
-- コード例、SQL、型定義などの詳細な実装内容を含める
-- 検証方法を具体的に記載する
+1. 個人情報・同意・公開範囲の扱いが変わる
+2. 「必ず守ること」に触れないと進められない
+3. 本番（`main`、Cloudflare の本番環境、本番の DB）を変える操作が要る
