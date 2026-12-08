@@ -1,0 +1,11 @@
+# app/ は、移行元（web/・admin/ など）のワークスペースから独立させている。
+# 依存の解決を混ぜると、移行元の型チェックやテストに影響が出るため。
+
+# 公開から3日（4320分）たっていないバージョンは入れない。
+minimumReleaseAge: 4320
+
+# ネイティブ依存のうち、ビルドスクリプトの実行を許可するもの。
+onlyBuiltDependencies:
+  - better-sqlite3
+  - esbuild
+  - workerd

@@ -26,7 +26,33 @@
 
 - **移行元のディレクトリに機能を足さない。** `web/`・`admin/`・`supabase/`・`worker/`・`infra/`・`packages/` は、移し終えるまで参照用に残してある。移し終えた機能から削除する
 - **Next.js・Supabase・Vercel に依存するコードを新しく書かない**
-- 移行先のディレクトリ構成は、Void の最小構成を作る Issue で決める。決まったらこのファイルに書く
+- 移行先のアプリは `app/` に置く。移行元のワークスペースから独立させてあり、依存は `app/` の中で入れる（`app/pnpm-lock.yaml`）。一緒にすると、移行元の型チェックやテストが使うパッケージのバージョンが変わってしまうため
+
+### 移行先（`app/`）の構成
+
+| 場所 | 中身 |
+|---|---|
+| `pages/` | 画面。`*.tsx` と、`loader`・`action`・`head`・`revalidate` を書く `*.server.ts` の組。`pages/admin/` が管理画面 |
+| `routes/` | API。`routes/api/health.ts` が `/api/health` になる |
+| `workflows/` | Cloudflare Workflows |
+| `db/` | `schema.ts`、`migrations/`、`seed.ts` |
+| `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
+| `src/features/<feature>/` | 機能ごとのコード。`server/`・`client/`・`shared/` に分ける |
+| `src/lib/`・`src/styles/` | 共通の定数、`globals.css`（カラートークン） |
+| `.void/` | Void が生成するファイルと、ローカルの DB。コミットしない |
+
+`smoke-check`（テーブル・Workflow・画面の「疎通確認の記録」）は、土台が動くことを確かめるための仮のもの。実データの機能を入れたら削除する。
+
+feature の中の詳しい分け方、repository の書き方、テストの方針は、Issue #4 で決める。
+
+### Void を使うときの注意
+
+- Void の使い方は、`app/node_modules/void/docs/` のドキュメントを読む。入っているバージョンに合っている
+- `pages/`・`routes/`・`workflows/` などの規約ディレクトリに、テストや部品のファイルを置かない。ルートとして扱われる。`src/` に置く
+- 管理画面の `loader` と `action` は、先頭で `requireAdmin(c)` を呼ぶ（`src/features/auth/server/require-admin.ts`）
+- 公開ページは `*.server.ts` で `export const revalidate = <秒>` を指定する。値は数値をそのまま書く（`60 * 5` のような式は無視される）。内容を更新する action では、`void/isr` の `revalidate({ paths })` でキャッシュを消す
+- エッジキャッシュは、ローカル（`pnpm dev`・`pnpm preview`）では働かない。デプロイ先で確かめる
+- `db/schema.ts` か `auth.ts` を変えたら、`pnpm db:generate` でマイグレーションを作ってコミットする。Better Auth のテーブルも同じマイグレーションに入る
 
 ## 必ず守ること
 
@@ -72,7 +98,21 @@ PR を作る前に、向き先が `code-for-matsumoto/mirai-gikai-shinshu` の `
 
 ## コマンド
 
-移行元（本家の構成）のコマンド。移行先のコマンドは、Void の最小構成ができたら書き足す。
+移行先（`app/`）。Node.js は 26（`app/.nvmrc`。Void が 24.22 以上か 26.12 以上を求める）。
+
+```bash
+cd app
+pnpm install
+pnpm db:seed      # ローカルの DB を作り直し、初期データとローカル用の管理者を入れる（db/seed.ts）
+pnpm dev          # http://localhost:5173 。管理画面は /admin
+pnpm lint         # Biome（format + lint）
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm db:generate  # スキーマか認証の設定を変えたあと、マイグレーションを作る
+```
+
+移行元（本家の構成）。リポジトリのルートで実行する。
 
 ```bash
 pnpm install
@@ -86,7 +126,7 @@ pnpm test
 
 本家から引き継ぐ考え方。移行先でも同じにする。
 
-- **feature ごとに分ける。** `features/<feature>/` の下を `server/`・`client/`・`shared/` に分ける
+- **feature ごとに分ける。** `app/src/features/<feature>/` の下を `server/`・`client/`・`shared/` に分ける
 - **DB に触るコードは repository に集める。** 画面やハンドラから直接クエリを書かない。枠組み（Void）に依存しない関数にして、枠組みを替えても使えるようにする
 - **外部に依存しない計算・変換・判定は純粋関数に切り出す。** `utils/` に置き、同じ階層に `*.test.ts` を書く
 - **モックは最小限にする。** テストしたいロジックを純粋関数に切り出してからテストする。LLM などの外部 API は、インターフェースを定義して差し替える
