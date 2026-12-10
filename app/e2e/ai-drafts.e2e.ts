@@ -56,9 +56,9 @@ test("AI の下書きを出典と見比べ、確かめてから解説に取り�
     "AI の下書きの見出し（ふつう）"
   );
   await expect(page.getByLabel("どう作ったか")).toHaveValue("ai_draft");
-  await expect(page.getByLabel("出典1の資料の名前")).toHaveValue(
-    "通しのテスト用の説明資料"
-  );
+  await expect(
+    page.getByLabel("出典1の資料の名前", { exact: true })
+  ).toHaveValue("通しのテスト用の説明資料");
   // 公開はされない。
   await expect(
     page.getByRole("button", { name: "「ふつう」を公開する" })

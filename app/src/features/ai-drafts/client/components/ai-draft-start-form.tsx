@@ -53,7 +53,10 @@ function SourceRowFields({
   const { ready } = useActionFormState();
   const prefix = `sources[${index}]`;
   const errorKey = (field: string) => `sources.${index}.${field}`;
-  const rowLabel = `出典${index + 1}`;
+  const heading = `出典${index + 1}`;
+  // 同じ画面に、解説の編集フォームの「出典1の資料の名前」などの欄もある。読み上げと
+  // 通しのテストで取り違えないよう、こちらの欄の名前には「AI に渡す」を付ける。
+  const rowLabel = `AI に渡す${heading}`;
   const input = (
     field: "title" | "publisher" | "url" | "pageUrl" | "checkedOn",
     label: string,
@@ -74,7 +77,7 @@ function SourceRowFields({
   );
   return (
     <li className="space-y-2 rounded border border-line p-3">
-      <p className="text-sm font-bold">{rowLabel}</p>
+      <p className="text-sm font-bold">{heading}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {input("title", "資料の名前")}
         {input("publisher", "出した者")}
