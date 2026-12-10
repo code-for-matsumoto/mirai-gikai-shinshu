@@ -5,6 +5,8 @@ import {
   fetchRecords,
   petitionChangeCandidates,
   petitions,
+  questionNoticeSnapshots,
+  questionNotices,
 } from "@schema";
 import { asc, eq } from "void/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -41,6 +43,8 @@ const PAGES: Record<string, string> = {
   [FIXTURE_URLS.r0809Member]: "r0809-member.html",
   [FIXTURE_URLS.r0811Petitions]: "r0811-petitions.html",
   [FIXTURE_URLS.r0809Petitions]: "r0809-petitions.html",
+  [FIXTURE_URLS.r0811Questions]: "r0811-questions.html",
+  [FIXTURE_URLS.r0809Questions]: "r0809-questions.html",
 };
 
 const encoder = new TextEncoder();
@@ -174,10 +178,11 @@ describe("runAssemblySiteImport", () => {
     expect(result).toEqual({
       pages: 11,
       petitionPages: 2,
+      questionNoticePages: 2,
       sessions: [FIXTURE_URLS.r0809Session, FIXTURE_URLS.r0811Session],
       skipped: [],
     });
-    expect(runner.pauses).toBe(12);
+    expect(runner.pauses).toBe(14);
     expect(fetcher.requested.at(-1)).toBe(
       "https://www.pref.nagano.lg.jp/gikai/chosa/teireikai/houkoku/r902.html"
     );
@@ -286,11 +291,31 @@ describe("runAssemblySiteImport", () => {
       decidedOn: null,
     });
 
+    // 発言通告は、会期ごとに下書きの版になる。名簿を公開していないので、
+    // 発言者は名簿とつながらず、全員が確認待ちになる（黙って落とさない）。
+    const snapshots = await testDb.db
+      .select()
+      .from(questionNoticeSnapshots)
+      .orderBy(asc(questionNoticeSnapshots.id));
+    expect(snapshots.map((snapshot) => snapshot.status)).toEqual([
+      "draft",
+      "draft",
+    ]);
+    expect(snapshots.map((snapshot) => snapshot.sourceUrl)).toEqual([
+      FIXTURE_URLS.r0809Questions,
+      FIXTURE_URLS.r0811Questions,
+    ]);
+    const notices = await testDb.db.select().from(questionNotices);
+    expect(notices.length).toBeGreaterThan(0);
+    expect(new Set(notices.map((notice) => notice.memberLink))).toEqual(
+      new Set(["pending"])
+    );
+
     const records = await testDb.db.select().from(fetchRecords);
-    expect(records).toHaveLength(13);
+    expect(records).toHaveLength(15);
     expect(
       records.filter((record) => record.outcome === "succeeded")
-    ).toHaveLength(12);
+    ).toHaveLength(14);
     expect(records.at(-1)).toMatchObject({
       outcome: "fetch_failed",
       httpStatus: 404,
@@ -481,12 +506,13 @@ describe("runAssemblySiteImport", () => {
       { today: TODAY, maxPages: 3 }
     );
     expect(result.pages).toBe(3);
-    // 9月定例会の請願・陳情の一覧は、議案とは別の上限で読む。
+    // 9月定例会の請願・陳情の一覧と発言通告は、議案とは別の上限で読む。
     expect(fetcher.requested).toEqual([
       FIXTURE_URLS.sessionList,
       FIXTURE_URLS.r0809Session,
       FIXTURE_URLS.r0809Schedule,
       FIXTURE_URLS.r0809Petitions,
+      FIXTURE_URLS.r0809Questions,
     ]);
     expect(result.skipped).toEqual([
       FIXTURE_URLS.r0809Governor,
@@ -508,6 +534,18 @@ describe("runAssemblySiteImport", () => {
     expect(result.pages).toBe(11);
     expect(result.petitionPages).toBe(1);
     expect(result.skipped).toEqual([FIXTURE_URLS.r0811Petitions]);
+  });
+
+  it("発言通告のページの上限も、議案のページの上限とは別にある", async () => {
+    const fetcher = createFakeFetcher();
+    const result = await runAssemblySiteImport(
+      { db: testDb.db, fetchPage: fetcher },
+      createRunner(),
+      { today: TODAY, maxQuestionNoticePages: 1 }
+    );
+    expect(result.pages).toBe(11);
+    expect(result.questionNoticePages).toBe(1);
+    expect(result.skipped).toEqual([FIXTURE_URLS.r0811Questions]);
   });
 
   it("会期を指定すると、日付に関係なくその会期だけを読む", async () => {

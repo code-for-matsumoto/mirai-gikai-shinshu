@@ -8,6 +8,10 @@ import {
 import { formatAssemblySessionName } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
 import { formatBillNumber } from "#src/features/bills/shared/utils/bill-number.ts";
 import { formatPetitionNumber } from "#src/features/petitions/shared/utils/petition-number.ts";
+import {
+  type QuestionNoticeSaveResult,
+  saveQuestionNoticeImport,
+} from "#src/features/question-notices/server/services/save-question-notice-import.ts";
 import type { Database } from "#src/lib/database.ts";
 import type {
   BillListKind,
@@ -19,6 +23,7 @@ import type { ParseError } from "../../shared/types/parse-result.ts";
 import { decodeHtml } from "../../shared/utils/decode-html.ts";
 import { parseBillListPage } from "../../shared/utils/parse-bill-list-page.ts";
 import { parsePetitionListPage } from "../../shared/utils/parse-petition-list-page.ts";
+import { parseQuestionNoticePage } from "../../shared/utils/parse-question-notice-page.ts";
 import { parseSchedulePage } from "../../shared/utils/parse-schedule-page.ts";
 import { parseSessionListPage } from "../../shared/utils/parse-session-list-page.ts";
 import { parseSessionPage } from "../../shared/utils/parse-session-page.ts";
@@ -222,6 +227,7 @@ export type SessionPageLinks = {
   schedulePageUrl: string | null;
   billListPages: { kind: BillListKind; url: string }[];
   petitionListPageUrl: string | null;
+  questionNoticePageUrl: string | null;
 };
 
 /** 会期のページを読み、会期を作るか出典の URL を更新して、辿る先を返す。 */
@@ -264,6 +270,7 @@ export async function readSessionPage(
           schedulePageUrl: page.value.schedulePageUrl,
           billListPages: page.value.billListPages,
           petitionListPageUrl: page.value.petitionListPageUrl,
+          questionNoticePageUrl: page.value.questionNoticePageUrl,
         },
         summary: {
           session: formatAssemblySessionName(page.value.term),
@@ -493,6 +500,64 @@ export async function readPetitionListPage(
         unchanged: plan.unchanged,
         missing: plan.missing.map((petition) => formatPetitionNumber(petition)),
         skippedSessions: [...skippedSessions],
+      };
+      return { ok: true, value: summary, summary };
+    }
+  );
+}
+
+export type QuestionNoticeSummary = {
+  /** 読んだ発言者の数。 */
+  speakers: number;
+  /** 読んだ質問の項目の数。 */
+  topics: number;
+  /** 版をどうしたか（下書きを作った・確かめた・公開している版と同じ・「公開しない」とした版と同じ）。 */
+  action: QuestionNoticeSaveResult["action"];
+  /** 名簿にない表記で、確認待ちになった発言者の数。 */
+  pendingSpeakers: number;
+};
+
+/**
+ * 発言通告のページを読み、会期の版にする（saveQuestionNoticeImport）。
+ * ページの会期が、辿ってきた会期と違えば読めなかったことにする。
+ * 公開している版は書き換えず、内容が変わっていれば下書きを作る。
+ */
+export async function readQuestionNoticePage(
+  deps: ImportDeps,
+  input: { url: string; sessionId: number }
+): Promise<QuestionNoticeSummary | null> {
+  return readPage(
+    deps,
+    { url: input.url, pageKind: "question_notice", sessionId: input.sessionId },
+    async (html) => {
+      const page = parseQuestionNoticePage(html);
+      if (!page.ok) {
+        return page;
+      }
+      const session = await findAssemblySessionById(deps.db, input.sessionId);
+      if (!session || termKey(session) !== termKey(page.value.term)) {
+        return {
+          ok: false,
+          error: {
+            kind: "heading_not_found",
+            where: "見出し",
+            message: "発言通告のページの会期が、辿ってきた会期と違う",
+          },
+        };
+      }
+      const saved = await saveQuestionNoticeImport(deps.db, {
+        sessionId: session.id,
+        sourceUrl: input.url,
+        entries: page.value.entries,
+      });
+      const summary: QuestionNoticeSummary = {
+        speakers: saved.speakers,
+        topics: page.value.entries.reduce(
+          (sum, entry) => sum + entry.topics.length,
+          0
+        ),
+        action: saved.action,
+        pendingSpeakers: saved.pendingSpeakers,
       };
       return { ok: true, value: summary, summary };
     }

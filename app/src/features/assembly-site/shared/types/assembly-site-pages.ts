@@ -41,6 +41,8 @@ export type SessionPage = {
   billListPages: { kind: BillListKind; url: string }[];
   /** 「請願・陳情（令和8年11月定例会）」のページ。なければ null。 */
   petitionListPageUrl: string | null;
+  /** 「発言通告（令和8年11月定例会）」のページ。なければ null。 */
+  questionNoticePageUrl: string | null;
 };
 
 /** 会期日程のページから読んだ、開会日と閉会日。 */

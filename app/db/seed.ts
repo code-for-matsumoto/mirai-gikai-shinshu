@@ -4,6 +4,7 @@ import { seedLocalAdmin } from "./seed/local-admin.ts";
 import { LOCAL_ADMIN } from "./seed/local-admin-account.ts";
 import { seedSampleBills } from "./seed/sample-bills.ts";
 import { seedSamplePetitions } from "./seed/sample-petitions.ts";
+import { seedSampleQuestionNotices } from "./seed/sample-question-notices.ts";
 import { seedSampleRoster } from "./seed/sample-roster.ts";
 import { seedSampleExplanations } from "./seed/sample-explanations.ts";
 import { seedSampleErrorReports } from "./seed/sample-error-reports.ts";
@@ -31,6 +32,8 @@ export default defineSeed<{
 
   // 名簿の公開ページを確かめるための、架空の名簿（db/seed/sample-roster.ts）。
   await seedSampleRoster(db);
+  // 架空の名簿の議員の発言通告（db/seed/sample-question-notices.ts）。名簿のあとに入れる。
+  await seedSampleQuestionNotices(db);
 
   // ローカル用の管理者。2要素認証を有効にした状態で入れる。
   await seedLocalAdmin(db);

@@ -7,6 +7,8 @@ import {
   PETITION_CHECKLIST_NUMBERS,
   PETITION_PUBLISH_CHECKLIST,
   PUBLISH_CHECKLIST,
+  QUESTION_NOTICE_CHECKLIST_NUMBERS,
+  QUESTION_NOTICE_PUBLISH_CHECKLIST,
 } from "./publish-checklist.ts";
 
 const DOC_PATH = join(
@@ -89,5 +91,19 @@ describe("PETITION_PUBLISH_CHECKLIST", () => {
     expect(PETITION_PUBLISH_CHECKLIST.map((item) => item.number)).toEqual([
       ...PETITION_CHECKLIST_NUMBERS,
     ]);
+  });
+});
+
+describe("QUESTION_NOTICE_PUBLISH_CHECKLIST", () => {
+  it("docs/shinshu/publish-checklist.md の「発言通告を公開するとき」と同じ項目", () => {
+    expect(readDocumentSectionNumbers("発言通告を公開するとき")).toEqual([
+      ...QUESTION_NOTICE_CHECKLIST_NUMBERS,
+    ]);
+  });
+
+  it("全体の一覧から、同じ文の項目を取り出す", () => {
+    expect(
+      QUESTION_NOTICE_PUBLISH_CHECKLIST.map((item) => item.number)
+    ).toEqual([...QUESTION_NOTICE_CHECKLIST_NUMBERS]);
   });
 });

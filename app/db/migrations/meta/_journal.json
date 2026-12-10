@@ -99,6 +99,13 @@
       "when": 1796934471037,
       "tag": "20261210202751_next_ikaris",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796936222797,
+      "tag": "20261210205702_small_champions",
+      "breakpoints": true
     }
   ]
 }

@@ -35,6 +35,16 @@ describe("describeImportRunResult", () => {
     expect(
       describeImportRunResult({ pages: 24, sessions: 4, skipped: 2 })
     ).toBe("24ページを取得・会期4件・上限を超えて読まなかったページ2件");
+    expect(
+      describeImportRunResult({
+        pages: 11,
+        petitionPages: 2,
+        questionNoticePages: 1,
+        sessions: 2,
+      })
+    ).toBe(
+      "11ページを取得・請願・陳情の一覧2ページを取得・発言通告1ページを取得・会期2件"
+    );
   });
 
   it("名簿の取り込みの結果を文にする", () => {
@@ -104,6 +114,27 @@ describe("describeFetchSummary", () => {
     expect(describeFetchSummary("schedule", { updated: [] })).toBe(
       "日程は変わらず"
     );
+  });
+
+  it("発言通告のページの結果を文にする（確認待ちの発言者がいれば数を出す）", () => {
+    expect(
+      describeFetchSummary("question_notice", {
+        speakers: 33,
+        topics: 84,
+        action: "created",
+        pendingSpeakers: 2,
+      })
+    ).toBe(
+      "発言者33人・質問の項目84件・下書きを作成・名簿とつながらない発言者2人"
+    );
+    expect(
+      describeFetchSummary("question_notice", {
+        speakers: 33,
+        topics: 84,
+        action: "unchanged",
+        pendingSpeakers: 0,
+      })
+    ).toBe("発言者33人・質問の項目84件・公開中のものと同じ");
   });
 
   it("名簿のページの結果を文にする", () => {

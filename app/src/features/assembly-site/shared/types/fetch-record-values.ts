@@ -15,6 +15,8 @@ export const FETCHED_PAGE_KINDS = [
   "bill_list",
   // 請願・陳情の一覧（受理番号・件名・審査結果）
   "petition_list",
+  // 発言通告（一般質問・代表質問の発言者と質問の項目）
+  "question_notice",
   // 議員の紹介（3つの名簿へのリンク）
   "roster_index",
   // 党派別議員名簿

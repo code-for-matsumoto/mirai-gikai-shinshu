@@ -10,6 +10,7 @@ type NavItem = {
     | "/admin/changes"
     | "/admin/bills"
     | "/admin/petitions"
+    | "/admin/question-notices"
     | "/admin/sessions"
     | "/admin/themes"
     | "/admin/roster"
@@ -27,6 +28,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/changes", label: "変更の候補" },
   { href: "/admin/bills", label: "議案" },
   { href: "/admin/petitions", label: "請願・陳情" },
+  { href: "/admin/question-notices", label: "発言通告" },
   { href: "/admin/sessions", label: "会期" },
   { href: "/admin/themes", label: "テーマ・注目" },
   { href: "/admin/roster", label: "名簿" },

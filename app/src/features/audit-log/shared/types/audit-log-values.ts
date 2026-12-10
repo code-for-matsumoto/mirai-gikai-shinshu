@@ -18,6 +18,7 @@
  * - error_report_*: 読んだ人からの誤りの報告を対応済みにした・未対応に戻した（本文は残さない）
  * - bill_featured・bill_unfeatured: 「注目の議案」の指定と解除（トップに出すかどうか）
  * - theme_*: テーマの追加・編集・削除（議案への付け外しは、議案の保存と同じく残さない）
+ * - question_notices_*: 発言通告の版の公開・非公開・「公開しない」（議員の結びつけは残さない）
  */
 export const AUDIT_LOG_ACTIONS = [
   "admin_created",
@@ -51,12 +52,15 @@ export const AUDIT_LOG_ACTIONS = [
   "theme_created",
   "theme_updated",
   "theme_deleted",
+  "question_notices_published",
+  "question_notices_unpublished",
+  "question_notices_discarded",
 ] as const;
 export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
 
 /**
  * 何に対してか。解説・AI の下書き・訂正・プレビュー・注目の指定は、その議案（bill）を対象にする。
- * error_report は誤りの報告（error_reports.id）。
+ * error_report は誤りの報告（error_reports.id）。question_notices は発言通告の版（question_notice_snapshots.id）。
  */
 export const AUDIT_LOG_TARGET_TYPES = [
   "admin",
@@ -65,5 +69,6 @@ export const AUDIT_LOG_TARGET_TYPES = [
   "petition",
   "error_report",
   "theme",
+  "question_notices",
 ] as const;
 export type AuditLogTargetType = (typeof AUDIT_LOG_TARGET_TYPES)[number];

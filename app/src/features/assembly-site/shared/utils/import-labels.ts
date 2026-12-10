@@ -18,6 +18,7 @@ export const FETCHED_PAGE_KIND_LABELS: Record<FetchedPageKind, string> = {
   schedule: "会期日程",
   bill_list: "議案の一覧",
   petition_list: "請願・陳情の一覧",
+  question_notice: "発言通告",
   roster_index: "議員の紹介",
   faction_roster: "党派別議員名簿",
   district_roster: "選挙区別議員名簿",
@@ -59,6 +60,14 @@ const ROSTER_ACTION_LABELS: Record<string, string> = {
   discarded_before: "名簿は「公開しない」とした版と同じ",
 };
 
+/** 発言通告の版をどうしたかの表示名（save-question-notice-import.ts の結果）。 */
+const QUESTION_NOTICE_ACTION_LABELS: Record<string, string> = {
+  created: "下書きを作成",
+  draft_unchanged: "判断待ちの下書きと同じ",
+  unchanged: "公開中のものと同じ",
+  discarded_before: "「公開しない」とした版と同じ",
+};
+
 /**
  * 実行で読んだものの説明（「令和8年11月定例会・令和8年9月定例会」）。
  * 会期の指定がなければ開会中の会期。名簿の取り込みなら「会派・議員・委員会の名簿」。
@@ -89,6 +98,12 @@ export function describeImportRunResult(
   }
   if (typeof result.petitionPages === "number" && result.petitionPages > 0) {
     parts.push(`請願・陳情の一覧${result.petitionPages}ページを取得`);
+  }
+  if (
+    typeof result.questionNoticePages === "number" &&
+    result.questionNoticePages > 0
+  ) {
+    parts.push(`発言通告${result.questionNoticePages}ページを取得`);
   }
   if (typeof result.sessions === "number") {
     parts.push(`会期${result.sessions}件`);
@@ -206,6 +221,20 @@ export function describeFetchSummary(
       if (skipped.length > 0) {
         parts.push(`取り込んでいない会期の請願・陳情: ${skipped.join("、")}`);
       }
+      break;
+    }
+    case "question_notice": {
+      const speakers = numberOf(summary.speakers);
+      if (speakers !== null) parts.push(`発言者${speakers}人`);
+      const topics = numberOf(summary.topics);
+      if (topics !== null) parts.push(`質問の項目${topics}件`);
+      if (typeof summary.action === "string") {
+        parts.push(
+          QUESTION_NOTICE_ACTION_LABELS[summary.action] ?? summary.action
+        );
+      }
+      const pending = numberOf(summary.pendingSpeakers);
+      if (pending) parts.push(`名簿とつながらない発言者${pending}人`);
       break;
     }
     case "roster_index":

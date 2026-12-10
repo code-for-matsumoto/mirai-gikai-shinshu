@@ -24,10 +24,10 @@ import { pruneErrorReports } from "#src/features/error-reports/server/services/p
 const MAX_ERROR_MESSAGE_LENGTH = 500;
 
 /**
- * 県議会サイトから会期と議案・請願・陳情（target: bills）、または会派・議員・委員会の名簿
+ * 県議会サイトから会期と議案・請願・陳情・発言通告（target: bills）、または会派・議員・委員会の名簿
  * （target: roster）を取り込む。1ステップで1ページを読み、ステップの間をあける。
  * ステップの間で渡すのは URL や ID、読んだ名簿などの小さな値だけ。
- * 取り込んだ議案は下書きか「変更の候補」に、名簿は下書きの版になり、自動では公開しない。
+ * 取り込んだ議案は下書きか「変更の候補」に、名簿と発言通告は下書きの版になり、自動では公開しない。
  * terms を渡すと、その会期だけを読む（過去の会期を1回だけ取り込むとき）。
  * 始まりと終わりを assembly_site_import_runs に記録する（管理画面で状態を見せるため）。
  * 最後に、古い取得記録と実行の記録を消す（残す日数は assembly-site-settings.ts）。
@@ -83,6 +83,7 @@ export default defineWorkflow({
         summary = {
           pages: result.pages,
           petitionPages: result.petitionPages,
+          questionNoticePages: result.questionNoticePages,
           sessions: result.sessions.length,
           skipped: result.skipped.length,
         };

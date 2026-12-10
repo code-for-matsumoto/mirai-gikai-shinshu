@@ -9,7 +9,7 @@ import { parseHtmlOutline, resolveLink } from "./html-outline.ts";
 /** リンクの文字の書き出しで、辿る先を見分ける。 */
 const LINK_PREFIXES: {
   prefix: string;
-  kind: BillListKind | "schedule" | "petitions";
+  kind: BillListKind | "schedule" | "petitions" | "questions";
 }[] = [
   { prefix: "知事提出議案", kind: "governor" },
   { prefix: "専決処分報告", kind: "report" },
@@ -17,10 +17,11 @@ const LINK_PREFIXES: {
   { prefix: "委員会提出議案", kind: "committee" },
   { prefix: "会期日程", kind: "schedule" },
   { prefix: "請願・陳情", kind: "petitions" },
+  { prefix: "発言通告", kind: "questions" },
 ];
 
 /**
- * 会期のページ（令和8年11月定例会）から、議案の一覧・会期日程・請願・陳情へのリンクを読む。
+ * 会期のページ（令和8年11月定例会）から、議案の一覧・会期日程・請願・陳情・発言通告へのリンクを読む。
  * 会期の名前は、最初の大見出しから読む。読めなければ、ページの形が変わったとみなす。
  * リンクが1つもないのは、議案がまだ公表されていない会期としてありうるので、失敗にしない。
  */
@@ -44,6 +45,7 @@ export function parseSessionPage(
 
   let schedulePageUrl: string | null = null;
   let petitionListPageUrl: string | null = null;
+  let questionNoticePageUrl: string | null = null;
   const billListPages: SessionPage["billListPages"] = [];
   for (const item of items) {
     if (item.type !== "link" || item.href.startsWith("#")) {
@@ -60,9 +62,17 @@ export function parseSessionPage(
       schedulePageUrl ??= url;
     } else if (matched.kind === "petitions") {
       petitionListPageUrl ??= url;
+    } else if (matched.kind === "questions") {
+      questionNoticePageUrl ??= url;
     } else if (!billListPages.some((page) => page.url === url)) {
       billListPages.push({ kind: matched.kind, url });
     }
   }
-  return parsed({ term, schedulePageUrl, billListPages, petitionListPageUrl });
+  return parsed({
+    term,
+    schedulePageUrl,
+    billListPages,
+    petitionListPageUrl,
+    questionNoticePageUrl,
+  });
 }
