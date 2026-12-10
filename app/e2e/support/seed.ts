@@ -1,5 +1,6 @@
 import { defineSeed } from "void/seed";
 import seedLocal from "../../db/seed.ts";
+import { seedSampleRosterDraft } from "../../db/seed/sample-roster.ts";
 import type {
   assemblySessions,
   billChangeCandidates,
@@ -13,6 +14,7 @@ import type {
  * - 県議会サイトには取りに行かない。件名などは、テストのために作ったもの
  * - 実際の会期と重ならないよう、令和2年8月の臨時会にする（取り込みの対象にならない）
  * - テストごとに別の議案を使う（並べて動かしても、ほかのテストの結果に左右されない）
+ * - 名簿は、公開している架空の名簿（db/seed/sample-roster.ts）に1人足した下書きの版を足す
  */
 const SOURCE_URL = "https://example.com/e2e/bills.html";
 
@@ -77,5 +79,8 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
         sourceUrl: SOURCE_URL,
       }))
     );
+
+    // 「名簿の下書きを公開する」のテストに使う。公開している架空の名簿に1人足した版。
+    await seedSampleRosterDraft(db);
   }
 );

@@ -26,6 +26,14 @@ export function SiteHeader() {
             </li>
             <li>
               <Link
+                href="/members"
+                className="text-primary underline-offset-4 hover:underline"
+              >
+                議員・会派
+              </Link>
+            </li>
+            <li>
+              <Link
                 href="/glossary"
                 className="text-primary underline-offset-4 hover:underline"
               >

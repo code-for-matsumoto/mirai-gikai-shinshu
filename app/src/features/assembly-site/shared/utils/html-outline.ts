@@ -12,6 +12,10 @@ export type OutlineCell = {
   /** `<th>` のセル。 */
   header: boolean;
   links: OutlineLink[];
+  /** 縦につなげた行の数（rowspan）。1 のときは持たない。 */
+  rowSpan?: number;
+  /** 横につなげた列の数（colspan）。1 のときは持たない。 */
+  colSpan?: number;
 };
 
 export type OutlineItem =
@@ -26,6 +30,20 @@ const SKIPPED_ELEMENTS =
 const COMMENT = /<!--[\s\S]*?-->/g;
 const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g;
 const HREF = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
+const ROWSPAN = /\browspan\s*=\s*["']?\s*(\d+)/i;
+const COLSPAN = /\bcolspan\s*=\s*["']?\s*(\d+)/i;
+/**
+ * 県議会サイトが、氏名の姓と名の間（ふりがなを含む）をあけるのに使う
+ * `<span class="space_lft1">`。文字としての空白がないので、ここで空白を補う。
+ */
+const GAP_SPAN = /\bclass\s*=\s*["'][^"']*\bspace_lft\d*\b/i;
+
+/** rowspan・colspan の値。読めないか 1 以下なら undefined（1 とみなす）。 */
+function spanOf(pattern: RegExp, attributes: string): number | undefined {
+  const match = pattern.exec(attributes);
+  const value = match ? Number(match[1]) : 1;
+  return value > 1 && value <= 1000 ? value : undefined;
+}
 
 /** 文の区切りになる要素。 */
 const BLOCK_TAGS = new Set([
@@ -100,7 +118,13 @@ export function normalizeSpace(text: string): string {
 type TableState = {
   rows: OutlineCell[][];
   row: OutlineCell[] | null;
-  cell: { text: string; header: boolean; links: OutlineLink[] } | null;
+  cell: {
+    text: string;
+    header: boolean;
+    links: OutlineLink[];
+    rowSpan?: number;
+    colSpan?: number;
+  } | null;
 };
 
 export function parseHtmlOutline(html: string): OutlineItem[] {
@@ -145,10 +169,13 @@ export function parseHtmlOutline(html: string): OutlineItem[] {
     if (!table.row) {
       table.row = [];
     }
+    const { rowSpan, colSpan } = table.cell;
     table.row.push({
       text: normalizeSpace(table.cell.text),
       header: table.cell.header,
       links: table.cell.links,
+      ...(rowSpan && { rowSpan }),
+      ...(colSpan && { colSpan }),
     });
     table.cell = null;
   };
@@ -175,6 +202,13 @@ export function parseHtmlOutline(html: string): OutlineItem[] {
 
     if (tag === "br") {
       appendText(" ");
+      continue;
+    }
+
+    if (tag === "span") {
+      if (!closing && GAP_SPAN.test(match[3])) {
+        appendText(" ");
+      }
       continue;
     }
 
@@ -240,7 +274,13 @@ export function parseHtmlOutline(html: string): OutlineItem[] {
         if (!table.row) {
           table.row = [];
         }
-        table.cell = { text: "", header: tag === "th", links: [] };
+        table.cell = {
+          text: "",
+          header: tag === "th",
+          links: [],
+          rowSpan: spanOf(ROWSPAN, match[3]),
+          colSpan: spanOf(COLSPAN, match[3]),
+        };
       }
       continue;
     }
@@ -275,4 +315,37 @@ export function resolveLink(href: string, pageUrl: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * 表の行を、rowspan・colspan を広げた格子にする。つないだセルは、広がった先の
+ * 位置にも同じオブジェクトが入る（同じセルかどうかは === で見分けられる）。
+ * 行の長さはそろえない（足りない位置は undefined）。
+ */
+export function toTableGrid(
+  rows: OutlineCell[][]
+): (OutlineCell | undefined)[][] {
+  const grid: (OutlineCell | undefined)[][] = rows.map(() => []);
+  rows.forEach((row, rowIndex) => {
+    let column = 0;
+    for (const cell of row) {
+      while (grid[rowIndex][column] !== undefined) {
+        column += 1;
+      }
+      const rowSpan = cell.rowSpan ?? 1;
+      const colSpan = cell.colSpan ?? 1;
+      // 表の行数を超える rowspan は、表の終わりで打ち切る。
+      for (
+        let down = 0;
+        down < rowSpan && rowIndex + down < rows.length;
+        down += 1
+      ) {
+        for (let across = 0; across < colSpan; across += 1) {
+          grid[rowIndex + down][column + across] = cell;
+        }
+      }
+      column += colSpan;
+    }
+  });
+  return grid;
 }

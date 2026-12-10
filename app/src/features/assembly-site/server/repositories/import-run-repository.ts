@@ -4,6 +4,7 @@ import type { Database } from "#src/lib/database.ts";
 import type { SessionTerm } from "../../shared/types/assembly-site-pages.ts";
 import type {
   ImportRunStatus,
+  ImportRunTarget,
   ImportRunTrigger,
 } from "../../shared/types/import-run-values.ts";
 
@@ -20,6 +21,8 @@ export async function recordImportRunStarted(
   input: {
     workflowInstanceId: string;
     trigger: ImportRunTrigger;
+    /** 省略すると会期と議案（bills）。 */
+    target?: ImportRunTarget;
     terms: SessionTerm[] | null;
   }
 ): Promise<void> {

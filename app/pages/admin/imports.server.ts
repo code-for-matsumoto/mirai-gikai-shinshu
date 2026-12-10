@@ -13,6 +13,7 @@ import {
   startAssemblySiteImport,
 } from "#src/features/assembly-site/server/services/import-runs.ts";
 import type { SessionTerm } from "#src/features/assembly-site/shared/types/assembly-site-pages.ts";
+import type { ImportRunTarget } from "#src/features/assembly-site/shared/types/import-run-values.ts";
 import { activeRunCutoff } from "#src/features/assembly-site/shared/utils/import-run-state.ts";
 import {
   importTermsFormSchema,
@@ -60,19 +61,18 @@ export const loader = defineHandler(async (c) => {
   };
 });
 
-async function start(c: Context, terms: SessionTerm[] | undefined) {
-  const started = await startAssemblySiteImport(
-    db,
-    { terms },
-    {
-      create: async ({ id, terms }) => {
-        await FetchAssemblySite.create({
-          id,
-          params: { trigger: "admin", terms },
-        });
-      },
-    }
-  );
+async function start(
+  c: Context,
+  input: { target?: ImportRunTarget; terms?: SessionTerm[] }
+) {
+  const started = await startAssemblySiteImport(db, input, {
+    create: async ({ id, target, terms }) => {
+      await FetchAssemblySite.create({
+        id,
+        params: { trigger: "admin", target, terms },
+      });
+    },
+  });
   return redirectWithNotice(c, "/admin/imports", {
     kind: started.ok ? "import_started" : "import_running",
   });
@@ -82,14 +82,20 @@ export const actions = {
   // 開会中の会期を読む（定期実行と同じ）。
   startCurrent: defineHandler(async (c) => {
     requireAdmin(c);
-    return start(c, undefined);
+    return start(c, {});
+  }),
+
+  // 会派・議員・委員会の名簿を読む。
+  startRoster: defineHandler(async (c) => {
+    requireAdmin(c);
+    return start(c, { target: "roster" });
   }),
 
   // 会期を指定して読む。
   startTerms: defineHandler.withValidator({ body: importTermsFormSchema })(
     async (c, { body }) => {
       requireAdmin(c);
-      return start(c, body.terms);
+      return start(c, { terms: body.terms });
     }
   ),
 };

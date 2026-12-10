@@ -26,4 +26,8 @@ export const FIXTURE_URLS = {
   r0809Schedule: `${SITE}/giji/teireikai/houkoku/r0809/kaiki0809.html`,
   r0806Governor: `${SITE}/giji/teireikai/houkoku/r0806/tijiteisyutsugian0806.html`,
   r0806Member: `${SITE}/chosa/teireikai/houkoku/r806/giin.html`,
+  rosterIndex: `${SITE}/gikai/giin/index.html`,
+  factionRoster: `${SITE}/gikai/giin/toha.html`,
+  districtRoster: `${SITE}/gikai/giin/senkyoku/index.html`,
+  committeeRoster: `${SITE}/giji/giin/iinkai.html`,
 } as const;

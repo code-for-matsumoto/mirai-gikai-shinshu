@@ -51,7 +51,7 @@ export type ImportDeps = {
 /** 失敗の内容の長さの上限（DB のエラーには SQL が入るため）。 */
 const MAX_ERROR_MESSAGE_LENGTH = 500;
 
-type Handled<T> =
+export type Handled<T> =
   | {
       ok: true;
       value: T;
@@ -76,7 +76,7 @@ function parseErrorText(error: ParseError): string {
   return `${error.message}: ${error.where}`.slice(0, MAX_ERROR_MESSAGE_LENGTH);
 }
 
-async function readPage<T>(
+export async function readPage<T>(
   deps: ImportDeps,
   target: { url: string; pageKind: FetchedPageKind; sessionId?: number },
   handle: (html: string) => Promise<Handled<T>>

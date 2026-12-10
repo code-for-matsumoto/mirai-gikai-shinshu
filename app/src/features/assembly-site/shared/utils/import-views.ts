@@ -5,6 +5,7 @@ import type {
 } from "../types/fetch-record-values.ts";
 import type {
   ImportRunStatus,
+  ImportRunTarget,
   ImportRunTrigger,
 } from "../types/import-run-values.ts";
 import {
@@ -42,6 +43,7 @@ export function toImportRunView(
     id: number;
     status: ImportRunStatus;
     trigger: ImportRunTrigger;
+    target: ImportRunTarget;
     terms: SessionTerm[] | null;
     startedAt: string;
     finishedAt: string | null;
@@ -59,7 +61,7 @@ export function toImportRunView(
       : IMPORT_RUN_STATUS_LABELS[run.status],
     stalled,
     triggerLabel: IMPORT_RUN_TRIGGER_LABELS[run.trigger],
-    termsText: describeImportTerms(run.terms),
+    termsText: describeImportTerms(run.terms, run.target),
     startedAt: run.startedAt,
     finishedAt: run.finishedAt,
     resultText: describeImportRunResult(run.result),

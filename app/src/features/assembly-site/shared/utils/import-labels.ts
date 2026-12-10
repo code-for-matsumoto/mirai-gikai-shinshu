@@ -1,4 +1,5 @@
 import { formatAssemblySessionName } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
+import { formatJapaneseDate } from "#src/features/assembly-sessions/shared/utils/japanese-date.ts";
 import type { SessionTerm } from "../types/assembly-site-pages.ts";
 import type {
   FetchedPageKind,
@@ -6,6 +7,7 @@ import type {
 } from "../types/fetch-record-values.ts";
 import type {
   ImportRunStatus,
+  ImportRunTarget,
   ImportRunTrigger,
 } from "../types/import-run-values.ts";
 
@@ -15,6 +17,10 @@ export const FETCHED_PAGE_KIND_LABELS: Record<FetchedPageKind, string> = {
   session: "会期のページ",
   schedule: "会期日程",
   bill_list: "議案の一覧",
+  roster_index: "議員の紹介",
+  faction_roster: "党派別議員名簿",
+  district_roster: "選挙区別議員名簿",
+  committee_roster: "委員会別議員名簿",
 };
 
 /** 取得の結果の表示名。 */
@@ -38,8 +44,31 @@ export const IMPORT_RUN_TRIGGER_LABELS: Record<ImportRunTrigger, string> = {
   admin: "手で起動",
 };
 
-/** 実行で読んだ会期の説明（「令和8年11月定例会・令和8年9月定例会」）。指定がなければ開会中の会期。 */
-export function describeImportTerms(terms: SessionTerm[] | null): string {
+/** 何を読んだかの表示名。 */
+export const IMPORT_RUN_TARGET_LABELS: Record<ImportRunTarget, string> = {
+  bills: "会期と議案",
+  roster: "会派・議員・委員会の名簿",
+};
+
+/** 名簿の版をどうしたかの表示名（roster-import.ts の saveRosterImport の結果）。 */
+const ROSTER_ACTION_LABELS: Record<string, string> = {
+  create: "名簿の下書きを作成",
+  unchanged: "名簿は公開中のものと同じ",
+  draft_unchanged: "名簿は判断待ちの下書きと同じ",
+  discarded_before: "名簿は「公開しない」とした版と同じ",
+};
+
+/**
+ * 実行で読んだものの説明（「令和8年11月定例会・令和8年9月定例会」）。
+ * 会期の指定がなければ開会中の会期。名簿の取り込みなら「会派・議員・委員会の名簿」。
+ */
+export function describeImportTerms(
+  terms: SessionTerm[] | null,
+  target: ImportRunTarget = "bills"
+): string {
+  if (target === "roster") {
+    return IMPORT_RUN_TARGET_LABELS.roster;
+  }
   if (!terms || terms.length === 0) {
     return "開会中と閉会直後の会期";
   }
@@ -62,6 +91,16 @@ export function describeImportRunResult(
   }
   if (typeof result.skipped === "number" && result.skipped > 0) {
     parts.push(`上限を超えて読まなかったページ${result.skipped}件`);
+  }
+  if ("roster" in result) {
+    parts.push(
+      typeof result.roster === "string"
+        ? (ROSTER_ACTION_LABELS[result.roster] ?? result.roster)
+        : "名簿を読めなかったため、版を作らなかった"
+    );
+    if (typeof result.warnings === "number" && result.warnings > 0) {
+      parts.push(`確かめてほしいこと${result.warnings}件`);
+    }
   }
   return parts.length > 0 ? parts.join("・") : null;
 }
@@ -139,6 +178,29 @@ export function describeFetchSummary(
       if (skipped.length > 0) {
         parts.push(`取り込んでいない会期の議案: ${skipped.join("、")}`);
       }
+      break;
+    }
+    case "roster_index":
+      break;
+    case "faction_roster": {
+      if (typeof summary.asOf === "string")
+        parts.push(`${formatJapaneseDate(summary.asOf)}現在`);
+      const factions = numberOf(summary.factions);
+      if (factions !== null) parts.push(`会派${factions}（無所属を含む）`);
+      const members = numberOf(summary.members);
+      if (members !== null) parts.push(`議員${members}人`);
+      break;
+    }
+    case "district_roster": {
+      const districts = numberOf(summary.districts);
+      if (districts !== null) parts.push(`選挙区${districts}`);
+      const members = numberOf(summary.members);
+      if (members !== null) parts.push(`議員${members}人`);
+      break;
+    }
+    case "committee_roster": {
+      const committees = numberOf(summary.committees);
+      if (committees !== null) parts.push(`委員会${committees}`);
       break;
     }
   }

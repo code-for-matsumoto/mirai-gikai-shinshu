@@ -8,6 +8,14 @@ export const IMPORT_RUN_TRIGGERS = ["cron", "admin"] as const;
 export type ImportRunTrigger = (typeof IMPORT_RUN_TRIGGERS)[number];
 
 /**
+ * 何を読むか。bills は会期と議案、roster は会派・議員・委員会の名簿。
+ * どちらも同じ Workflow で進め、同じ記録に残す（県のサイトを同時に読まないため、
+ * 実行中の確かめも共通にする）。
+ */
+export const IMPORT_RUN_TARGETS = ["bills", "roster"] as const;
+export type ImportRunTarget = (typeof IMPORT_RUN_TARGETS)[number];
+
+/**
  * 実行の状態。
  * - running: 実行中（起動を受け付けてから、終わるまで）
  * - succeeded: 最後まで進んだ（読めなかったページがあっても、ここになる。

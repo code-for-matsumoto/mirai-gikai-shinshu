@@ -12,6 +12,7 @@ const ADMIN_PAGES = [
   "/admin/bills",
   "/admin/sessions",
   "/admin/imports",
+  "/admin/roster",
 ];
 
 for (const path of ADMIN_PAGES) {

@@ -3,6 +3,7 @@ import { hashPassword } from "better-auth/crypto";
 import { defineSeed } from "void/seed";
 import type { smokeChecks } from "./schema.ts";
 import { seedSampleBills } from "./seed/sample-bills.ts";
+import { seedSampleRoster } from "./seed/sample-roster.ts";
 
 /**
  * ローカル開発用の初期データ。`void db seed` はローカルの DB を作り直す。
@@ -27,6 +28,9 @@ export default defineSeed<{
 
   // 公開ページを確かめるための会期と議案（db/seed/sample-bills.ts）。
   await seedSampleBills(db);
+
+  // 名簿の公開ページを確かめるための、架空の名簿（db/seed/sample-roster.ts）。
+  await seedSampleRoster(db);
 
   const now = new Date();
   await db.insert(userTable).values({

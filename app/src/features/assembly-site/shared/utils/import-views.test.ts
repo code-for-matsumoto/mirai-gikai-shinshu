@@ -37,6 +37,7 @@ describe("toImportRunView", () => {
           id: 1,
           status: "succeeded",
           trigger: "admin",
+          target: "bills",
           terms: [{ kind: "regular", year: 2026, month: 6 }],
           startedAt: "2026-12-10T05:00:00Z",
           finishedAt: "2026-12-10T05:01:00Z",
