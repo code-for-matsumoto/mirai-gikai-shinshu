@@ -105,3 +105,17 @@ export const QUESTION_NOTICE_PUBLISH_CHECKLIST: readonly PublishChecklistItem[] 
       item.number
     )
   );
+
+/**
+ * 当初予算（年度・時点・総額・分野ごとの金額・主な事業・出典）を公開するときに見る項目の番号（#37）。
+ * 数字を出典と1つずつ照らし合わせる 2 を中心に、時点（案か議決後か）の 3、出典の 4・5、
+ * 主な事業の説明を自分たちの言葉で書いたかの 7、決めつけない書き方の 8 を見る。
+ * 文書の「当初予算を公開するとき」と同じにする（publish-checklist.test.ts で照らし合わせる）。
+ */
+export const BUDGET_CHECKLIST_NUMBERS = [1, 2, 3, 4, 5, 7, 8] as const;
+
+/** 当初予算を公開するとき（公開している予算を保存し直すときも）に確かめる項目。 */
+export const BUDGET_PUBLISH_CHECKLIST: readonly PublishChecklistItem[] =
+  PUBLISH_CHECKLIST.filter((item) =>
+    (BUDGET_CHECKLIST_NUMBERS as readonly number[]).includes(item.number)
+  );

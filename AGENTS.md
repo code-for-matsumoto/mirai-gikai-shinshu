@@ -37,7 +37,7 @@
 | `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る。`02.preview-headers.ts` が解説のプレビュー（`/preview/`）を、`03.search-headers.ts` が検索のページ（`/search`）を、キャッシュさせず、検索エンジンに載せないようにする |
 | `workflows/` | Cloudflare Workflows |
 | `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
-| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`、架空の名簿の議員の発言通告は `seed/sample-question-notices.ts`、誤りの報告の見本は `seed/sample-error-reports.ts`、議案のテーマと注目の議案の見本は `seed/sample-themes.ts`） |
+| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`、架空の名簿の議員の発言通告は `seed/sample-question-notices.ts`、誤りの報告の見本は `seed/sample-error-reports.ts`、議案のテーマと注目の議案の見本は `seed/sample-themes.ts`、架空の数字の当初予算は `seed/sample-budgets.ts`） |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
@@ -111,7 +111,7 @@ PR を作る前に、向き先が `code-for-matsumoto/mirai-gikai-shinshu` の `
 - インタビューとチャットの本文を、ログ・エラー・外部の監視サービスに出さない
 - 誤りの報告で保存するのは、報告の本文と報告されたページのパスだけ（2026-12-11 に運営者が決めた）。名前・連絡先・IP アドレス・User-Agent・リファラを保存しない。報告の本文を、ログ・エラーの文言・操作の記録・外部の監視サービス・更新情報のフィードに出さない。報告は公開しない（下の「誤りの報告」）
 - secret・API キーをリポジトリに入れない
-- 解説を書く・直す・公開するときは、`docs/shinshu/` の編集の基準（`editorial-standards.md`）と公開の前に確かめる項目（`publish-checklist.md`）に従う。定例会ごとの手順は `session-runbook.md`、誤りを直す手順は `corrections-procedure.md`（2026-12-10 に運営者が了承。#33）。サイトや取り込みが壊れたときの戻し方は `recovery-procedure.md`
+- 解説を書く・直す・公開するときは、`docs/shinshu/` の編集の基準（`editorial-standards.md`）と公開の前に確かめる項目（`publish-checklist.md`）に従う。定例会ごとの手順は `session-runbook.md`、誤りを直す手順は `corrections-procedure.md`（2026-12-10 に運営者が了承。#33）。サイトや取り込みが壊れたときの戻し方は `recovery-procedure.md`、当初予算の数字の入れ方は `budget-procedure.md`
 
 ## ブランチ・コミット・PR
 
@@ -335,6 +335,7 @@ pnpm test
 | `/admin/petitions/[id]` | 請願・陳情の編集（件名・付託された委員会・結果・決まった日・出典）・確かめる項目つきの公開／非公開・その請願・陳情の変更の候補 |
 | `/admin/question-notices`・`/admin/question-notices/[sessionId]` | 発言通告の版のある会期の一覧と、会期の下書きの版（名簿と一致しなかった発言者の結びつけ・公開している版との違い・中身の全部）の確かめる項目つきの公開／公開しない、公開している版の非公開、版の記録 |
 | `/admin/sessions`・`/admin/sessions/[id]` | 会期の一覧と編集（種別・年・月・回次・日程・出典） |
+| `/admin/budgets`・`/admin/budgets/[id]` | 当初予算の年度の一覧と追加（下書き）、編集（時点・総額・歳出・歳入・主な事業・出典・会期・関係する議案を1つのフォームで）・確かめる項目つきの公開／非公開。行の合計が総額と合わないなどの「確かめてほしいこと」を出す |
 | `/admin/themes`・`/admin/themes/[id]` | テーマの一覧（付いている議案の数）・追加・編集（名前・短い説明・並び順。slug は変えない）・削除（確認の画面をはさむ）、注目の議案の一覧（下書きも出す） |
 | `/admin/imports` | 取り込みの起動（開会中の会期／会期を指定／名簿）、最近の実行、取得の記録（失敗したものだけにも絞れる） |
 | `/admin/ai-drafts` | AI の下書きの、今月使った量（回数・トークン数・費用の目安）と、すべての議案の実行の記録 |
@@ -342,11 +343,11 @@ pnpm test
 | `/admin/users` | 管理者の一覧・追加・停止・再開、ほかの管理者の2要素認証を外す・仮のパスワードを設定し直す |
 | `/admin/account` | 自分のパスワードの変更、2要素認証の設定・端末を替えるときの設定し直し・バックアップコードの作り直し。済ませることが残っている人（仮のパスワード・2要素認証なし）には、上に案内を出す |
 | `/admin/error-reports`・`/admin/error-reports/[id]` | 読んだ人からの誤りの報告の一覧（未対応・対応済み・すべて）と1件（本文・報告されたページと議案・対応済みにする／未対応に戻す・メモ） |
-| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情・発言通告の公開と非公開、AI の下書きの起動と取り込み、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除） |
+| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情・発言通告・当初予算の公開と非公開、AI の下書きの起動と取り込み、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除） |
 
 - **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す・自分の2要素認証の設定し直し・注目の議案から外す・テーマを消す）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
-- **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6）、発言通告は `QUESTION_NOTICE_PUBLISH_CHECKLIST`（1・5・6））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
-- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情・発言通告の公開と非公開、訂正の記録の追加、プレビューの URL の作成・作り直し・削除、誤りの報告を対応済みにする・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正や誤りの報告の本文・管理者のメモ・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
+- **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6）、発言通告は `QUESTION_NOTICE_PUBLISH_CHECKLIST`（1・5・6）、当初予算は `BUDGET_PUBLISH_CHECKLIST`（1・2・3・4・5・7・8））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
+- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情・発言通告・当初予算の公開と非公開（公開している当初予算の更新も）、訂正の記録の追加、プレビューの URL の作成・作り直し・削除、誤りの報告を対応済みにする・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正や誤りの報告の本文・管理者のメモ・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
 - **操作のあとの知らせ:** action は `redirectWithNotice` で同じ画面に戻し、知らせ（件数など）を URL のクエリで渡す。文言は `src/features/admin/shared/utils/admin-notice.ts`
 - **変更の候補の反映**（`assembly-site/server/repositories/change-candidate-repository.ts` の `applyChangeCandidates`）: 候補の「変更前」が議案のいまの値と同じときだけ、候補の変更をまとめて書く（議決日と議決の結果は一緒に）。違えば反映せず、候補を残して知らせる。書き込みは1回の `db.batch` で、SQL の条件でも「変更前」を確かめる（同時に直されたときに上書きしないため）
 - **「反映しない」:** 確認の画面をはさみ、「反映しないとした候補」から取り消せる（判断待ちに戻す。その議案にすでに判断待ちの候補があれば、「反映しない」の記録だけを消す。同じ違いが、また候補に出るようになる）
@@ -379,6 +380,18 @@ pnpm test
 - **LLM の費用:** 管理画面の「AI の下書き」（`/admin/ai-drafts`）に、今月使った量と費用の目安、実行ごとの記録を出す。上限に近いことの知らせはまだない（上限の値は運営者が決める）。キーがないときと失敗したときの見方は `docs/shinshu/recovery-procedure.md` の6
 - **復旧の手順:** `docs/shinshu/recovery-procedure.md`（D1 を前の時点に戻す、デプロイを戻す、取得が壊れたとき、誤って公開したとき、ログインできないとき）。本番に対する操作は、運営者に確かめてから行う
 - 知らせの判断を足すときは、同じ形（`kind`・`level`・`title`・`detail`・`href`）で返し、テストを書く。知らせの文に、インタビューやチャットの本文、請願者の名前、プロンプトや LLM の本文を入れない
+
+## 当初予算
+
+年度ごとの当初予算（一般会計）を、「何にいくら使うのか」が分かる形で見せる（#37。`app/src/features/budgets/`）。数字の入れ方は `docs/shinshu/budget-procedure.md`。
+
+- **入力:** 県の資料（当初予算案の概要・総括の表）を見ながら、管理者が `/admin/budgets` で手で入れる。資料を自動で読み取る仕組みは作らない。県の資料の文は写さず、主な事業の説明は自分たちの言葉で書く
+- **テーブル**（`db/schema/budgets.ts`）: `budgets`（年度ごとに1行。時点（`stage` が案か議決後か、`as_of_date`）・総額・前の年度の総額・会期・公開の状態）、`budget_lines`（歳出・歳入の行）、`budget_projects`（主な事業）、`budget_sources`（出典）、`budget_bills`（関係する議案）。金額は**千円の単位の整数**で持ち、列の名前の終わりを `_thousand_yen` にする。保存は、行をすべて消してから入れ直す（1回の `db.batch`）
+- **公開:** 下書き／公開を持つ。公開ページ用（`findPublished…`）は公開した予算だけを、関係する議案は公開している議案だけを返す。公開には、総額・時点の日付・歳出の行・出典が要る（CHECK 制約でも、公開しているものは総額と時点を縛る）。確かめる項目は `BUDGET_PUBLISH_CHECKLIST`（1・2・3・4・5・7・8）。公開している予算を保存するときも同じ項目のチェックを求める。年度は公開ページの URL（`/budgets/2026`）なので、公開したら変えない。公開・公開しているものの更新・非公開は `audit_logs` に残す（`budget_published`・`budget_updated`・`budget_unpublished`、対象は `budget`）
+- **公開ページ:** `/budgets`（一覧）・`/budgets/[fiscalYear]`（年度のページ）。トップにいちばん新しい年度の欄、結びつけた会期のページに欄を出す。分野は金額の多い順に、HTML と CSS の横棒（読み上げでは飛ばす）と、同じ数字の表で出す。金額のまるめ・増減・割合・棒の長さは `shared/utils/budget-amount.ts`・`budget-view.ts` の純粋関数
+- **出さないもの:** 更新情報のフィードとトップの「最近の更新」には載せない。共有用の画像は付けない（金額はあとで変わる値なので、画像に入れない）
+- **キャッシュを消す:** 公開・保存（公開しているもの）・非公開のあとに、`shared/utils/public-budget-paths.ts` の URL（トップ・一覧・年度のページ・前と新しい会期のページ）を消す。関係する議案の公開・非公開では消さないので、年度のページの議案の一覧は最長5分古いままのことがある
+- 初期データ（`db/seed/sample-budgets.ts`）の数字は架空のもの。実際の県の予算の数字をリポジトリに入れない（テストも架空の数字で書く）
 
 ## 議案の解説
 

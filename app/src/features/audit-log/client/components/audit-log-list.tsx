@@ -32,6 +32,9 @@ function targetHref(log: AuditLogItem): Href | null {
   if (log.targetType === "error_report" && /^[0-9]+$/.test(log.targetId)) {
     return `/admin/error-reports/${log.targetId}` as Href;
   }
+  if (log.targetType === "budget" && /^[0-9]+$/.test(log.targetId)) {
+    return `/admin/budgets/${log.targetId}` as Href;
+  }
   return null;
 }
 

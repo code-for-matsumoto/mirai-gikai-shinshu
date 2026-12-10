@@ -6,6 +6,7 @@ import { formatSessionPeriod } from "#src/features/assembly-sessions/shared/util
 import { BillList } from "#src/features/bills/client/components/bill-list.tsx";
 import { BillListFilterNav } from "#src/features/bills/client/components/bill-list-filter.tsx";
 import { BILL_LIST_ANCHOR } from "#src/features/bills/shared/utils/public-paths.ts";
+import { BudgetSummaryCard } from "#src/features/budgets/client/components/budget-summary-card.tsx";
 import { GlossaryTerm } from "#src/features/glossary/client/components/glossary-term.tsx";
 import { petitionListHref } from "#src/features/petitions/shared/utils/petition-hrefs.ts";
 import { questionNoticeListHref } from "#src/features/question-notices/shared/utils/question-notice-hrefs.ts";
@@ -19,6 +20,7 @@ export default function SessionPage({
   groups,
   petitionCount,
   questionNoticeCount,
+  budget,
 }: Props) {
   const period = formatSessionPeriod(session);
   return (
@@ -52,6 +54,20 @@ export default function SessionPage({
           </p>
         </div>
       </div>
+
+      {budget && (
+        <section aria-labelledby="budget-heading" className="space-y-3">
+          <h2 id="budget-heading" className="text-xl font-bold">
+            当初予算
+          </h2>
+          <p className="leading-relaxed">
+            この会期では、
+            <GlossaryTerm term="当初予算" />
+            を審議します。何にいくら使うのかを、分野ごとにまとめています。
+          </p>
+          <BudgetSummaryCard summary={budget} />
+        </section>
+      )}
 
       <section
         id={BILL_LIST_ANCHOR}

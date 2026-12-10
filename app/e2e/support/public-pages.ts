@@ -71,6 +71,13 @@ export const PUBLIC_PAGES = [
     h1: "見本 太郎",
   },
   { path: "/committees", title: "委員会の一覧", h1: "委員会の一覧" },
+  // 当初予算（数字は架空のもの。db/seed/sample-budgets.ts）。
+  { path: "/budgets", title: "当初予算", h1: "当初予算" },
+  {
+    path: "/budgets/2026",
+    title: "令和8年度の当初予算",
+    h1: "令和8年度の当初予算案",
+  },
   // テーマ（初期のテーマは、マイグレーションが入れる）と検索。
   { path: "/themes", title: "テーマから探す", h1: "テーマから探す" },
   {

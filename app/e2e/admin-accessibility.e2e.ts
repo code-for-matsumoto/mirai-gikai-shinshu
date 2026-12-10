@@ -13,6 +13,7 @@ const ADMIN_PAGES = [
   "/admin/petitions",
   "/admin/question-notices",
   "/admin/sessions",
+  "/admin/budgets",
   "/admin/imports",
   "/admin/error-reports",
   "/admin/error-reports?status=all",
@@ -119,6 +120,23 @@ test("アクセシビリティ: AI の下書きのある、解説の編集の画
   );
   await waitForHydration(page);
   await expect(page.getByText("AI の下書きの見出し（くわしく）")).toBeVisible();
+  await checkAccessibility(page);
+});
+
+test("アクセシビリティ: 当初予算の編集の画面（公開している予算）", async ({
+  page,
+}) => {
+  await signInAsAdmin(page);
+  await page.goto("/admin/budgets");
+  // db/seed/sample-budgets.ts の見本（数字は架空のもの。公開している）。
+  await page.getByRole("link", { name: "令和8年度", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "令和8年度の当初予算"
+  );
+  await waitForHydration(page);
+  await expect(
+    page.getByRole("group", { name: "公開ページに出す前に確かめる項目" })
+  ).toBeVisible();
   await checkAccessibility(page);
 });
 

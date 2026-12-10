@@ -5,6 +5,7 @@ import type { PageParams } from "void/routes";
 import { toJapanDate } from "#src/features/assembly-sessions/shared/utils/japan-today.ts";
 import { loadSessionPage } from "#src/features/bills/server/services/public-bill-pages.ts";
 import { parseBillListFilter } from "#src/features/bills/shared/utils/bill-list-filter.ts";
+import { loadSessionBudgetSummary } from "#src/features/budgets/server/services/public-budget-pages.ts";
 import { sessionShareImageCard } from "#src/features/share-images/shared/utils/share-image-cards.ts";
 import {
   sessionShareImagePath,
@@ -26,16 +27,15 @@ export const loader = defineHandler(async (c) => {
     kind: c.req.query("kind"),
     result: c.req.query("result"),
   });
-  const data = await loadSessionPage(
-    db,
-    sessionSlug,
-    filter,
-    toJapanDate(new Date())
-  );
+  const [data, budget] = await Promise.all([
+    loadSessionPage(db, sessionSlug, filter, toJapanDate(new Date())),
+    // この会期で審議する当初予算（公開しているときだけ）。
+    loadSessionBudgetSummary(db, sessionSlug),
+  ]);
   if (!data) {
     throw new HTTPException(404);
   }
-  return data;
+  return { ...data, budget };
 });
 
 export const head = defineHead<Props>((_c, { session }) => {
