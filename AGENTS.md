@@ -36,6 +36,7 @@
 | `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く |
 | `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る |
 | `workflows/` | Cloudflare Workflows |
+| `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
 | `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts` |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
@@ -192,6 +193,18 @@ pnpm test
 - プロンプトと、モデルが返した本文を、ログ・エラーの文言・外部の監視サービスに出さない。確かめるときは、トークン数や長さだけを出す
 - `ai` は v7。構造化出力は `generateText` の `output: Output.object({ schema })` で書く（`generateObject` はない）。system のメッセージは `messages` ではなく `instructions` に渡す（Anthropic のプロンプトキャッシュの指定も `instructions` の `providerOptions` に書く）
 - Gateway 経由で、OpenAI の Web 検索、Anthropic のプロンプトキャッシュ、ストリーミング、推論トークンを含む使用量、構造化出力が通ることを確かめてある（Issue #3）。`pnpm ai:verify` でもう一度確かめられる
+
+## 県議会サイトの取得
+
+会期と議案は、県議会サイトから取り込む（`app/src/features/assembly-site/`）。
+
+- **流れ:** `crons/fetch-assembly-site.ts`（1日2回）か `POST /api/admin/assembly-site-imports` が `workflows/fetch-assembly-site.ts` を起動する。定例会等の一覧 → 会期のページ → 会期日程・議案の一覧（知事提出・議員提出・委員会提出）の順に、リンクの文字を手がかりに辿る。URL は起点（`server/assembly-site-settings.ts`）のほかは組み立てない
+- **対象:** 開会中と閉会から60日以内の会期、一覧に新しく現れた会期（`shared/utils/select-target-sessions.ts`）。API の本文に `terms`（会期の種別・年・月、4つまで）を渡すと、日付に関係なくその会期だけを1回読む（過去の会期の取り込み）
+- **上限:** 1ステップで1ページ、ページの間は2秒あける。1回の実行で24ページまで（`server/assembly-site-settings.ts`）
+- **取り込みの決まり**（`shared/utils/plan-bill-import.ts`）: DB にない議案は下書きで作る。下書きの議案は読んだ内容で更新する（`bills.kind_set_manually` が立っている種類は上書きしない）。公開済みの議案は書き換えず、違いを `bill_change_candidates` に残す（判断待ちは1議案に1つ。反映しないとした違いは再び候補にしない）。議決は、DB の議決日より後のものだけで更新する（継続審査の議案は、後の会期のページに最終の結果が載る）。ページから消えた議案は消さない。会期の開会日・閉会日・出典は、読んだ事実で更新する
+- **記録:** 取得のたびに `fetch_records` に1行残す（URL・日時・HTTP の状態・本文のハッシュ・変わったか・結果）。本文は保存しない。出典の「最終確認日」は `findLatestSucceededFetchRecord` で引く
+- **県のサイトの形が変わったら:** `fetch_records` の `outcome = 'unreadable'` の行の `error_kind` と `error_message` に、どのページのどこで読めなかったかが残る。読み取りは `shared/utils/parse-*.ts`（表や見出しを探す規則）と `html-outline.ts`（HTML の読み取り）にある。直したら、実物から切り出した HTML を `shared/utils/fixtures/` に足してテストする。テストから県のサイトにアクセスしない（取得の関数は `PageFetcher` で差し替える）
+- `nagano.gijiroku.com`（会議録検索システム）は robots.txt が禁止しているので、対象にしない
 
 ## コーディング規約
 

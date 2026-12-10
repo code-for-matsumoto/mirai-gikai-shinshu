@@ -73,3 +73,55 @@ export function formatJapaneseDate(isoDate: string): string {
   const day = Number(isoDate.slice(8, 10));
   return `${formatJapaneseEraYear(eraYear)}${month}月${day}日`;
 }
+
+/** 全角の数字を半角にする。 */
+export function toHalfWidthDigits(text: string): string {
+  return text.replace(/[０-９]/g, (digit) =>
+    String.fromCharCode(digit.charCodeAt(0) - 0xfee0)
+  );
+}
+
+/**
+ * 元号と年（「令和」「8」、元年は 1）を西暦の年にする。
+ * 知らない元号なら null を返す。
+ */
+export function toGregorianYear(era: string, eraYear: number): number | null {
+  const found = ERAS.find((candidate) => candidate.name === era);
+  if (!found || eraYear < 1) {
+    return null;
+  }
+  return Number(found.start.slice(0, 4)) + eraYear - 1;
+}
+
+/** `YYYY-MM-DD` の形にする。暦にない日付なら null。 */
+export function toIsoDate(
+  year: number,
+  month: number,
+  day: number
+): string | null {
+  const iso = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return isIsoDate(iso) ? iso : null;
+}
+
+const JAPANESE_DATE_PATTERN =
+  /^(令和|平成|昭和)(元|[0-9]+)年([0-9]+)月([0-9]+)日$/;
+
+/**
+ * 「令和8年12月4日」「令和元年５月１日」を `YYYY-MM-DD` にする。
+ * 前後と途中の空白は無視する。読めないか、暦にない日付なら null。
+ */
+export function parseJapaneseDate(text: string): string | null {
+  const normalized = toHalfWidthDigits(text).replace(/\s/g, "");
+  const match = JAPANESE_DATE_PATTERN.exec(normalized);
+  if (!match) {
+    return null;
+  }
+  const year = toGregorianYear(
+    match[1],
+    match[2] === "元" ? 1 : Number(match[2])
+  );
+  if (year === null) {
+    return null;
+  }
+  return toIsoDate(year, Number(match[3]), Number(match[4]));
+}

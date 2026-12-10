@@ -40,6 +40,10 @@ export const bills = sqliteTable(
     number: integer("number").notNull(),
     title: text("title").notNull(),
     kind: text("kind", { enum: BILL_KINDS }).notNull().default("unknown"),
+    // 管理者が種類を手で直したか。直した種類は、取り込みで上書きしない。
+    kindSetManually: integer("kind_set_manually", { mode: "boolean" })
+      .notNull()
+      .default(false),
     submitter: text("submitter", { enum: BILL_SUBMITTERS }).notNull(),
     // 委員会提出議案を出した委員会の名前（例: 農政林務委員会）。
     submittingCommittee: text("submitting_committee"),
