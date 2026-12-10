@@ -1,7 +1,7 @@
 import { accountTable, userTable } from "@auth-schema";
 import { hashPassword } from "better-auth/crypto";
 import { defineSeed } from "void/seed";
-import type { smokeChecks } from "./schema";
+import type { smokeChecks } from "./schema.ts";
 
 /**
  * ローカル開発用の初期データ。`void db seed` はローカルの DB を作り直す。

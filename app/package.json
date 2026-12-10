@@ -26,16 +26,20 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.3.11",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@void/react": "1.13.1",
+    "miniflare": "5.20261127.1-beta",
     "oxc-transform-react": ">=0.152.0 <0.157.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.0.10",
     "vitest": "^4.1.12",
-    "void": "1.13.1",
-    "@biomejs/biome": "2.3.11"
+    "void": "1.13.1"
+  },
+  "imports": {
+    "#src/*": "./src/*"
   }
 }

@@ -1,12 +1,7 @@
-import { formatCheckedAt } from "../src/features/smoke-check/shared/utils/format-checked-at";
-import { SITE_NAME } from "../src/lib/site";
-import type { Props } from "./index.server";
-
-const SOURCE_LABELS = {
-  admin: "管理画面",
-  workflow: "Workflow",
-  seed: "初期データ",
-} as const;
+import { SmokeCheckList } from "#src/features/smoke-check/client/components/smoke-check-list.tsx";
+import { formatCheckedAt } from "#src/features/smoke-check/shared/utils/format-checked-at.ts";
+import { SITE_NAME } from "#src/lib/site.ts";
+import type { Props } from "./index.server.ts";
 
 export default function HomePage({ smokeChecks, renderedAt }: Props) {
   return (
@@ -24,23 +19,7 @@ export default function HomePage({ smokeChecks, renderedAt }: Props) {
           このページを描画した時刻: {formatCheckedAt(renderedAt)}（{renderedAt}
           ）
         </p>
-        {smokeChecks.length === 0 ? (
-          <p className="text-ink-muted">記録はまだありません。</p>
-        ) : (
-          <ul className="divide-y divide-line border-y border-line">
-            {smokeChecks.map((check) => (
-              <li key={check.id} className="flex gap-3 py-2 text-sm">
-                <span className="w-24 shrink-0 text-ink-muted">
-                  {SOURCE_LABELS[check.source]}
-                </span>
-                <span className="flex-1">{check.note}</span>
-                <time className="shrink-0 text-ink-muted">
-                  {formatCheckedAt(check.createdAt)}
-                </time>
-              </li>
-            ))}
-          </ul>
-        )}
+        <SmokeCheckList smokeChecks={smokeChecks} />
       </section>
     </div>
   );

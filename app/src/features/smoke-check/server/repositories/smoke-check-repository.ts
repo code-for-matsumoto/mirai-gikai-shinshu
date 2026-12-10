@@ -1,12 +1,15 @@
 import { smokeChecks } from "@schema";
-import { db, desc } from "void/db";
+import { desc } from "void/db";
+import type { Database } from "#src/lib/database.ts";
 
 export type SmokeCheck = typeof smokeChecks.$inferSelect;
 export type SmokeCheckSource = SmokeCheck["source"];
 
 const RECENT_LIMIT = 20;
 
-export async function findRecentSmokeChecks(): Promise<SmokeCheck[]> {
+export async function findRecentSmokeChecks(
+  db: Database
+): Promise<SmokeCheck[]> {
   return db
     .select()
     .from(smokeChecks)
@@ -14,9 +17,9 @@ export async function findRecentSmokeChecks(): Promise<SmokeCheck[]> {
     .limit(RECENT_LIMIT);
 }
 
-export async function createSmokeCheck(input: {
-  source: SmokeCheckSource;
-  note: string;
-}): Promise<void> {
+export async function createSmokeCheck(
+  db: Database,
+  input: { source: SmokeCheckSource; note: string }
+): Promise<void> {
   await db.insert(smokeChecks).values(input);
 }

@@ -1,7 +1,8 @@
+import { db } from "void/db";
 import { revalidate } from "void/isr";
 import { defineWorkflow } from "void/workflows";
 import { z } from "zod";
-import { createSmokeCheck } from "../src/features/smoke-check/server/smoke-check-repository";
+import { createSmokeCheck } from "#src/features/smoke-check/server/repositories/smoke-check-repository.ts";
 
 /**
  * Workflows の疎通確認。
@@ -14,7 +15,7 @@ export default defineWorkflow({
   }),
   async run({ payload }, step) {
     await step.do("開始を記録する", async () => {
-      await createSmokeCheck({
+      await createSmokeCheck(db, {
         source: "workflow",
         note: `開始: ${payload.note}`,
       });
@@ -23,7 +24,7 @@ export default defineWorkflow({
     await step.sleep("少し待つ", "3 seconds");
 
     await step.do("終了を記録する", async () => {
-      await createSmokeCheck({
+      await createSmokeCheck(db, {
         source: "workflow",
         note: `終了: ${payload.note}`,
       });

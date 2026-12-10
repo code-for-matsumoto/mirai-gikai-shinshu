@@ -1,12 +1,13 @@
 import { defineHandler, defineHead, type InferProps } from "void";
+import { db } from "void/db";
 import { revalidate as purgeCache } from "void/isr";
 import { z } from "zod";
-import { requireAdmin } from "../../src/features/auth/server/require-admin";
+import { requireAdmin } from "#src/features/auth/server/require-admin.ts";
 import {
   createSmokeCheck,
   findRecentSmokeChecks,
-} from "../../src/features/smoke-check/server/smoke-check-repository";
-import SmokeCheckWorkflow from "../../workflows/smoke-check";
+} from "#src/features/smoke-check/server/repositories/smoke-check-repository.ts";
+import SmokeCheckWorkflow from "../../workflows/smoke-check.ts";
 
 export type Props = InferProps<typeof loader>;
 
@@ -17,10 +18,10 @@ const noteSchema = z.object({
 });
 
 export const loader = defineHandler(async (c) => {
-  const user = requireAdmin(c);
+  const admin = requireAdmin(c);
   return {
-    adminName: user.name,
-    smokeChecks: await findRecentSmokeChecks(),
+    adminName: admin.name,
+    smokeChecks: await findRecentSmokeChecks(db),
   };
 });
 
@@ -29,7 +30,7 @@ export const actions = {
   record: defineHandler.withValidator({ body: noteSchema })(
     async (c, { body }) => {
       requireAdmin(c);
-      await createSmokeCheck({ source: "admin", note: body.note });
+      await createSmokeCheck(db, { source: "admin", note: body.note });
       await purgeCache({ paths: ["/"] });
     }
   ),
