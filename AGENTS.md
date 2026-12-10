@@ -122,7 +122,7 @@ pnpm db:seed      # ローカルの DB を作り直し、初期データとロ�
 pnpm dev          # http://localhost:5173 。管理画面は /admin
 pnpm lint         # Biome（format + lint）。pnpm lint:fix で直せるものを直す
 pnpm typecheck
-pnpm test         # ローカルの DB は使わない（テストごとに D1 を作る）
+pnpm test         # ローカルの DB は使わない（テストの中で D1 を作る）
 pnpm build
 pnpm db:generate  # スキーマか認証の設定を変えたあと、マイグレーションを作る
 ```
@@ -145,7 +145,7 @@ pnpm test
 - **`pages/` と `routes/` は薄くする。** 入力を受け取り、権限を確かめ、feature の関数を呼んで、結果を返すだけにする。部品・計算・クエリは `src/` に置く
 - **DB に触るコードは repository に集める。** `server/repositories/<名前>-repository.ts` に置き、画面やハンドラから直接クエリを書かない。関数は第1引数で `db: Database`（`src/lib/database.ts`）を受け取る。`src/` の中で `void/db` の `db` を import しない（lint でエラーになる）。`eq`・`desc` などの演算子と型は `void/db` から import してよい
 - **外部に依存しない計算・変換・判定は純粋関数に切り出す。** `utils/` に置き、同じ階層に `*.test.ts` を書く
-- **repository のテストは、実物の D1 で動かす。** `createTestDb()`（`src/test-utils/create-test-db.ts`）が、Miniflare の D1 を作って `db/migrations/` を当てる。テストごとに作り、終わったら `dispose()` で片づける。DB をモックしない
+- **repository のテストは、実物の D1 で動かす。** `createTestDb()`（`src/test-utils/create-test-db.ts`）が、Miniflare の D1 を作って `db/migrations/` を当てる。テストファイルごとに作り、終わったら `dispose()` で片づける。DB をモックしない
 - **モックは最小限にする。** テストしたいロジックを純粋関数に切り出してからテストする。LLM などの外部 API は、インターフェースを定義して差し替える
 - **LLM は Vercel AI SDK（`ai`）で呼ぶ。** `void/ai` を主経路にしない（構造化出力とツール呼び出しの仕組みがないため）
 - **公開ページの応答に `Set-Cookie` を付けない。** エッジキャッシュが効かなくなる。匿名セッションは、チャットやインタビューを始めた時点で API から発行する
