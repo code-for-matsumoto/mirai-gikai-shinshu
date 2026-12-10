@@ -4,7 +4,9 @@
  *   node scripts/ensure-local-auth-secret.ts
  *
  * ビルドしたものを手元で動かす（`vite preview`）には、この secret が要る。
- * 開発サーバー（`pnpm dev`）には要らない。通しのテスト（`pnpm test:e2e`）が
+ * `pnpm db:seed` も、先にこれを実行する（ローカル用の管理者の2要素認証の鍵を、
+ * この secret で暗号にして入れるため。db/seed/local-admin.ts）。開発サーバー
+ * （`pnpm dev`）も、`.env` にあればこの値を使う。通しのテスト（`pnpm test:e2e`）も
  * 起動の前に実行する。CI でも、毎回ここで作る。
  * 値は表示しない。すでにあるときは何もしない。
  */

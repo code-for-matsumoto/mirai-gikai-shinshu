@@ -1,4 +1,5 @@
 import { AdminShell } from "#src/features/admin/client/components/admin-shell.tsx";
+import { AccountSetupGuide } from "#src/features/auth/client/components/account-setup-guide.tsx";
 import { ChangePasswordForm } from "#src/features/auth/client/components/change-password-form.tsx";
 import { TwoFactorPanel } from "#src/features/auth/client/components/two-factor-panel.tsx";
 import type { Props } from "./account.server.ts";
@@ -8,6 +9,7 @@ export default function AdminAccountPage({
   email,
   mustChangePassword,
   twoFactor,
+  setupChecklist,
   reveal,
 }: Props) {
   return (
@@ -16,6 +18,10 @@ export default function AdminAccountPage({
       title="アカウント"
       description={<p>ログインしている管理者: {email}</p>}
     >
+      {setupChecklist.length > 0 && (
+        <AccountSetupGuide items={setupChecklist} />
+      )}
+
       <section aria-labelledby="password-heading" className="space-y-3">
         <h2 id="password-heading" className="text-lg font-bold">
           パスワードの変更
@@ -34,6 +40,7 @@ export default function AdminAccountPage({
         </h2>
         <TwoFactorPanel
           status={twoFactor}
+          mustChangePasswordFirst={mustChangePassword}
           setupUri={reveal?.kind === "setup" ? reveal.totpUri : null}
           backupCodes={
             reveal?.kind === "backup_codes"

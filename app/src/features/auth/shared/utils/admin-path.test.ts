@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  getAdminPathKind,
-  isAllowedBeforePasswordChange,
-} from "./admin-path.ts";
+import { getAdminPathKind, isAllowedDuringAccountSetup } from "./admin-path.ts";
 
 describe("getAdminPathKind", () => {
   it.each([
@@ -51,13 +48,13 @@ describe("getAdminPathKind", () => {
   });
 });
 
-describe("isAllowedBeforePasswordChange", () => {
+describe("isAllowedDuringAccountSetup", () => {
   it.each([
     "/admin/account",
     "/admin/account/",
     "/ADMIN/Account",
-  ])("%s は、仮のパスワードのままでも開ける", (pathname) => {
-    expect(isAllowedBeforePasswordChange(pathname)).toBe(true);
+  ])("%s は、アカウントの画面で済ませることが残っていても開ける", (pathname) => {
+    expect(isAllowedDuringAccountSetup(pathname)).toBe(true);
   });
 
   it.each([
@@ -65,7 +62,7 @@ describe("isAllowedBeforePasswordChange", () => {
     "/admin/users",
     "/admin/accounts",
     "/admin/account/x",
-  ])("%s は、パスワードを変えるまで開けない", (pathname) => {
-    expect(isAllowedBeforePasswordChange(pathname)).toBe(false);
+  ])("%s は、アカウントの画面で済ませるまで開けない", (pathname) => {
+    expect(isAllowedDuringAccountSetup(pathname)).toBe(false);
   });
 });

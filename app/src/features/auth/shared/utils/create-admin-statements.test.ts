@@ -1,4 +1,4 @@
-import { accountTable, userTable } from "@auth-schema";
+import { accountTable, twoFactorTable, userTable } from "@auth-schema";
 import { auditLogs } from "@schema";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { eq, sql } from "void/db";
@@ -50,6 +50,15 @@ describe("buildCreateAdminStatements", () => {
       role: "admin",
     });
     expect(user.createdAt.getTime()).toBe(now);
+    // 2要素認証は有効にしない（鍵を入れない）。本人が最初のログインのあと、
+    // アカウントの画面で設定する（済ませるまで、ほかの管理画面は使えない）。
+    expect(user.twoFactorEnabled).not.toBe(true);
+    expect(
+      await testDb.db
+        .select()
+        .from(twoFactorTable)
+        .where(eq(twoFactorTable.userId, "user-1"))
+    ).toEqual([]);
 
     const [account] = await testDb.db
       .select()

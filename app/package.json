@@ -16,10 +16,11 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "db:generate": "void db generate",
-    "db:seed": "void db seed",
+    "db:seed": "node scripts/ensure-local-auth-secret.ts && void db seed",
     "deploy:staging": "node scripts/with-target.ts staging void deploy --platform cloudflare",
     "deploy:production": "node scripts/with-target.ts production void deploy --platform cloudflare",
     "admin:create": "node scripts/create-admin.ts",
+    "admin:local-totp": "node scripts/show-local-totp.ts",
     "ai:verify": "node --env-file-if-exists=.env scripts/verify-ai-gateway.ts",
     "postinstall": "void prepare"
   },
