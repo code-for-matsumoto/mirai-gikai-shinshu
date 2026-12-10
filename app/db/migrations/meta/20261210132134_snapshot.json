@@ -1,0 +1,864 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "e0998447-1635-4e7a-9c3c-9a144d4acfa7",
+  "prevId": "d8da71d6-7f07-4d62-98c2-e021e2a811ef",
+  "tables": {
+    "assembly_sessions": {
+      "name": "assembly_sessions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "year": {
+          "name": "year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "month": {
+          "name": "month",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "session_number": {
+          "name": "session_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "opened_on": {
+          "name": "opened_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "closed_on": {
+          "name": "closed_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "assembly_sessions_kind_year_month_unique": {
+          "name": "assembly_sessions_kind_year_month_unique",
+          "columns": [
+            "kind",
+            "year",
+            "month"
+          ],
+          "isUnique": true
+        },
+        "assembly_sessions_session_number_unique": {
+          "name": "assembly_sessions_session_number_unique",
+          "columns": [
+            "session_number"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "assembly_sessions_kind_check": {
+          "name": "assembly_sessions_kind_check",
+          "value": "\"assembly_sessions\".\"kind\" in ('regular', 'extraordinary')"
+        },
+        "assembly_sessions_year_check": {
+          "name": "assembly_sessions_year_check",
+          "value": "\"assembly_sessions\".\"year\" between 1947 and 9999"
+        },
+        "assembly_sessions_month_check": {
+          "name": "assembly_sessions_month_check",
+          "value": "\"assembly_sessions\".\"month\" between 1 and 12"
+        },
+        "assembly_sessions_session_number_check": {
+          "name": "assembly_sessions_session_number_check",
+          "value": "\"assembly_sessions\".\"session_number\" is null or \"assembly_sessions\".\"session_number\" >= 1"
+        },
+        "assembly_sessions_opened_on_check": {
+          "name": "assembly_sessions_opened_on_check",
+          "value": "\"assembly_sessions\".\"opened_on\" is null or date(\"assembly_sessions\".\"opened_on\") is \"assembly_sessions\".\"opened_on\""
+        },
+        "assembly_sessions_closed_on_check": {
+          "name": "assembly_sessions_closed_on_check",
+          "value": "\"assembly_sessions\".\"closed_on\" is null or date(\"assembly_sessions\".\"closed_on\") is \"assembly_sessions\".\"closed_on\""
+        },
+        "assembly_sessions_period_check": {
+          "name": "assembly_sessions_period_check",
+          "value": "\"assembly_sessions\".\"opened_on\" is null or \"assembly_sessions\".\"closed_on\" is null or \"assembly_sessions\".\"closed_on\" >= \"assembly_sessions\".\"opened_on\""
+        }
+      }
+    },
+    "bill_deliberation_steps": {
+      "name": "bill_deliberation_steps",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "bill_id": {
+          "name": "bill_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "step": {
+          "name": "step",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "occurred_on": {
+          "name": "occurred_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "committee_name": {
+          "name": "committee_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "bill_deliberation_steps_bill_id_idx": {
+          "name": "bill_deliberation_steps_bill_id_idx",
+          "columns": [
+            "bill_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "bill_deliberation_steps_bill_id_bills_id_fk": {
+          "name": "bill_deliberation_steps_bill_id_bills_id_fk",
+          "tableFrom": "bill_deliberation_steps",
+          "tableTo": "bills",
+          "columnsFrom": [
+            "bill_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "bill_deliberation_steps_step_check": {
+          "name": "bill_deliberation_steps_step_check",
+          "value": "\"bill_deliberation_steps\".\"step\" in ('introduced', 'referred', 'committee_decided', 'decided')"
+        },
+        "bill_deliberation_steps_occurred_on_check": {
+          "name": "bill_deliberation_steps_occurred_on_check",
+          "value": "\"bill_deliberation_steps\".\"occurred_on\" is null or date(\"bill_deliberation_steps\".\"occurred_on\") is \"bill_deliberation_steps\".\"occurred_on\""
+        },
+        "bill_deliberation_steps_committee_name_check": {
+          "name": "bill_deliberation_steps_committee_name_check",
+          "value": "(\"bill_deliberation_steps\".\"step\" in ('referred', 'committee_decided')) = (\"bill_deliberation_steps\".\"committee_name\" is not null)"
+        },
+        "bill_deliberation_steps_result_check": {
+          "name": "bill_deliberation_steps_result_check",
+          "value": "\"bill_deliberation_steps\".\"result\" in ('passed', 'passed_as_is', 'passed_amended', 'rejected', 'consented', 'not_consented', 'certified', 'not_certified', 'passed_as_is_and_certified', 'approved', 'not_approved', 'continued', 'withdrawn', 'unfinished')"
+        },
+        "bill_deliberation_steps_result_step_check": {
+          "name": "bill_deliberation_steps_result_step_check",
+          "value": "(\"bill_deliberation_steps\".\"step\" in ('committee_decided', 'decided')) = (\"bill_deliberation_steps\".\"result\" is not null)"
+        }
+      }
+    },
+    "bills": {
+      "name": "bills",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "number_series": {
+          "name": "number_series",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'unknown'"
+        },
+        "submitter": {
+          "name": "submitter",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "submitting_committee": {
+          "name": "submitting_committee",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "introduced_on": {
+          "name": "introduced_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "decided_on": {
+          "name": "decided_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "publish_status": {
+          "name": "publish_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'draft'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
+        }
+      },
+      "indexes": {
+        "bills_session_number_unique": {
+          "name": "bills_session_number_unique",
+          "columns": [
+            "session_id",
+            "number_series",
+            "number"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "bills_session_id_assembly_sessions_id_fk": {
+          "name": "bills_session_id_assembly_sessions_id_fk",
+          "tableFrom": "bills",
+          "tableTo": "assembly_sessions",
+          "columnsFrom": [
+            "session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "bills_number_series_check": {
+          "name": "bills_number_series_check",
+          "value": "\"bills\".\"number_series\" in ('governor', 'report', 'member', 'committee')"
+        },
+        "bills_number_check": {
+          "name": "bills_number_check",
+          "value": "\"bills\".\"number\" >= 1"
+        },
+        "bills_title_check": {
+          "name": "bills_title_check",
+          "value": "length(trim(\"bills\".\"title\")) > 0"
+        },
+        "bills_kind_check": {
+          "name": "bills_kind_check",
+          "value": "\"bills\".\"kind\" in ('budget', 'ordinance', 'case', 'personnel', 'accounts', 'opinion', 'resolution', 'rule', 'report', 'other', 'unknown')"
+        },
+        "bills_submitter_check": {
+          "name": "bills_submitter_check",
+          "value": "\"bills\".\"submitter\" in ('governor', 'member', 'committee')"
+        },
+        "bills_submitter_by_series_check": {
+          "name": "bills_submitter_by_series_check",
+          "value": "(\"bills\".\"number_series\" = 'governor' and \"bills\".\"submitter\" = 'governor') or (\"bills\".\"number_series\" = 'report' and \"bills\".\"submitter\" = 'governor') or (\"bills\".\"number_series\" = 'member' and \"bills\".\"submitter\" = 'member') or (\"bills\".\"number_series\" = 'committee' and \"bills\".\"submitter\" = 'committee')"
+        },
+        "bills_submitting_committee_check": {
+          "name": "bills_submitting_committee_check",
+          "value": "\"bills\".\"submitting_committee\" is null or \"bills\".\"submitter\" = 'committee'"
+        },
+        "bills_introduced_on_check": {
+          "name": "bills_introduced_on_check",
+          "value": "\"bills\".\"introduced_on\" is null or date(\"bills\".\"introduced_on\") is \"bills\".\"introduced_on\""
+        },
+        "bills_decided_on_check": {
+          "name": "bills_decided_on_check",
+          "value": "\"bills\".\"decided_on\" is null or date(\"bills\".\"decided_on\") is \"bills\".\"decided_on\""
+        },
+        "bills_decided_after_introduced_check": {
+          "name": "bills_decided_after_introduced_check",
+          "value": "\"bills\".\"introduced_on\" is null or \"bills\".\"decided_on\" is null or \"bills\".\"decided_on\" >= \"bills\".\"introduced_on\""
+        },
+        "bills_result_check": {
+          "name": "bills_result_check",
+          "value": "\"bills\".\"result\" in ('passed', 'passed_as_is', 'passed_amended', 'rejected', 'consented', 'not_consented', 'certified', 'not_certified', 'passed_as_is_and_certified', 'approved', 'not_approved', 'continued', 'withdrawn', 'unfinished')"
+        },
+        "bills_result_decided_on_check": {
+          "name": "bills_result_decided_on_check",
+          "value": "(\"bills\".\"result\" is null) = (\"bills\".\"decided_on\" is null)"
+        },
+        "bills_publish_status_check": {
+          "name": "bills_publish_status_check",
+          "value": "\"bills\".\"publish_status\" in ('draft', 'published')"
+        }
+      }
+    },
+    "smoke_checks": {
+      "name": "smoke_checks",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "account": {
+      "name": "account",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "accountId": {
+          "name": "accountId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "providerId": {
+          "name": "providerId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "userId": {
+          "name": "userId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "accessToken": {
+          "name": "accessToken",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refreshToken": {
+          "name": "refreshToken",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "idToken": {
+          "name": "idToken",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "accessTokenExpiresAt": {
+          "name": "accessTokenExpiresAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refreshTokenExpiresAt": {
+          "name": "refreshTokenExpiresAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "account_userId_idx": {
+          "name": "account_userId_idx",
+          "columns": [
+            "userId"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "account_userId_user_id_fk": {
+          "name": "account_userId_user_id_fk",
+          "tableFrom": "account",
+          "tableTo": "user",
+          "columnsFrom": [
+            "userId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "session": {
+      "name": "session",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expiresAt": {
+          "name": "expiresAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ipAddress": {
+          "name": "ipAddress",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "userAgent": {
+          "name": "userAgent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "userId": {
+          "name": "userId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "impersonatedBy": {
+          "name": "impersonatedBy",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "session_token_unique": {
+          "name": "session_token_unique",
+          "columns": [
+            "token"
+          ],
+          "isUnique": true
+        },
+        "session_userId_idx": {
+          "name": "session_userId_idx",
+          "columns": [
+            "userId"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "session_userId_user_id_fk": {
+          "name": "session_userId_user_id_fk",
+          "tableFrom": "session",
+          "tableTo": "user",
+          "columnsFrom": [
+            "userId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "user": {
+      "name": "user",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "emailVerified": {
+          "name": "emailVerified",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "image": {
+          "name": "image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "banned": {
+          "name": "banned",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "banReason": {
+          "name": "banReason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "banExpires": {
+          "name": "banExpires",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "user_email_unique": {
+          "name": "user_email_unique",
+          "columns": [
+            "email"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "verification": {
+      "name": "verification",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "identifier": {
+          "name": "identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expiresAt": {
+          "name": "expiresAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "verification_identifier_idx": {
+          "name": "verification_identifier_idx",
+          "columns": [
+            "identifier"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

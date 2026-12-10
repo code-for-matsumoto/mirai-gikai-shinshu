@@ -1,0 +1,61 @@
+import { assemblySessions } from "@schema";
+import { and, desc, eq } from "void/db";
+import type { Database } from "#src/lib/database.ts";
+import type { AssemblySessionKind } from "../../shared/types/assembly-session-values.ts";
+
+export type AssemblySession = typeof assemblySessions.$inferSelect;
+export type NewAssemblySession = Omit<
+  typeof assemblySessions.$inferInsert,
+  "id" | "createdAt" | "updatedAt"
+>;
+
+/**
+ * 会期を作る。同じ種別・年・月の会期がすでにあれば、一意制約で失敗する。
+ * 会期には公開の状態がない（日付と回次は県議会が公表している事実のため）。
+ */
+export async function createAssemblySession(
+  db: Database,
+  input: NewAssemblySession
+): Promise<AssemblySession> {
+  const [created] = await db.insert(assemblySessions).values(input).returning();
+  return created;
+}
+
+/** 会期を、新しい順にすべて返す。 */
+export async function findAssemblySessions(
+  db: Database
+): Promise<AssemblySession[]> {
+  return db
+    .select()
+    .from(assemblySessions)
+    .orderBy(desc(assemblySessions.year), desc(assemblySessions.month));
+}
+
+export async function findAssemblySessionById(
+  db: Database,
+  id: number
+): Promise<AssemblySession | null> {
+  const [session] = await db
+    .select()
+    .from(assemblySessions)
+    .where(eq(assemblySessions.id, id));
+  return session ?? null;
+}
+
+/** 種別・年・月（令和8年11月定例会なら regular・2026・11）で会期を探す。 */
+export async function findAssemblySessionByTerm(
+  db: Database,
+  term: { kind: AssemblySessionKind; year: number; month: number }
+): Promise<AssemblySession | null> {
+  const [session] = await db
+    .select()
+    .from(assemblySessions)
+    .where(
+      and(
+        eq(assemblySessions.kind, term.kind),
+        eq(assemblySessions.year, term.year),
+        eq(assemblySessions.month, term.month)
+      )
+    );
+  return session ?? null;
+}
