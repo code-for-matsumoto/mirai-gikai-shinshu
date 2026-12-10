@@ -45,6 +45,7 @@
 | `src/styles/` | `globals.css`（カラートークン） |
 | `public/` | そのまま配信するファイル。ロゴのマーク（`logo-mark.svg`）、`apple-touch-icon.png`、共有用の画像（`ogp.png`） |
 | `src/test-utils/` | テストの道具（`create-test-db.ts`） |
+| `e2e/` | ブラウザでの通しのテスト（Playwright）。`*.e2e.ts` と、共通の点検・ログインなどの道具（`support/`）。設定は `playwright.config.ts` |
 | `scripts/` | 手元と CI で実行するスクリプト（デプロイ、管理者の作成、AI Gateway の確認） |
 | `deploy/` | デプロイ先ごとの、Cloudflare のリソースの ID の記録（`staging.lock.json`・`production.lock.json`）。Void が書く。コミットする |
 | `.void/` | Void が生成するファイルと、ローカルの DB。コミットしない |
@@ -129,6 +130,7 @@ pnpm dev          # http://localhost:5173 。管理画面は /admin
 pnpm lint         # Biome（format + lint）。pnpm lint:fix で直せるものを直す
 pnpm typecheck
 pnpm test         # ローカルの DB は使わない（テストの中で D1 を作る）
+pnpm test:e2e     # ブラウザでの通しのテスト。ビルドし、ローカルの DB を作り直して起動する（下の「通しのテスト」）
 pnpm build
 pnpm db:generate  # スキーマか認証の設定を変えたあと、マイグレーションを作る
 pnpm deploy:staging                # ステージングにデプロイする（下の「デプロイ」）
@@ -137,6 +139,15 @@ pnpm ai:verify    # AI Gateway 経由で LLM の機能が通るかを確かめ�
 ```
 
 ローカルの環境変数は `app/.env` に置く（コミットしない。Void は `.env.example` などほかの名前のファイルを読まないので、変数の名前は `env.ts` で確かめる）。`pnpm dev` は Void が `.env` を読む。`scripts/` のスクリプトは `node --env-file-if-exists=.env` で読む（`pnpm ai:verify` はそうしてある）。`.env` の中身を表示しない。
+
+### 通しのテスト（`pnpm test:e2e`）
+
+- ビルドしたもの（`vite preview`）を、`pnpm db:seed` で作り直したローカルの DB で動かす。本番のビルドに近く、画面の JavaScript が動き出す前後の違いによる不具合を見つけやすい。毎回 DB を作り直すので、動いている `pnpm dev` のローカルの DB も消える
+- `vite preview` には `BETTER_AUTH_SECRET` が要る。`.env` になければ、`scripts/ensure-local-auth-secret.ts` がランダムな値で足す（CI でも同じ）
+- ポートは 4173。変えるときは `E2E_PORT=5205 pnpm test:e2e`
+- 手元では、入っている Chrome を使う（`channel: "chrome"`）。CI では chromium を入れて使う
+- 失敗すると、トレースとスクリーンショットが `test-results/` に残る（`pnpm exec playwright show-trace <trace.zip>` で開く）。CI では artifact に残る
+- PC（幅1280）とスマホ（幅390）の2つで走る。スマホの幅で走らせるファイルは、`playwright.config.ts` の `mobile` の `testMatch` で決める
 
 移行元（本家の構成）。リポジトリのルートで実行する。
 
@@ -161,6 +172,12 @@ pnpm test
 - **日付は `YYYY-MM-DD` の文字列で持つ。** タイムゾーンで日がずれないようにするため。和暦の表示は `assembly-sessions/shared/utils/japanese-date.ts` を使う
 - **下書き／公開を持つデータは、読み出しを公開ページ用と管理画面用に分ける。** 公開ページ用（`findPublished…`）は公開したものだけを返し、管理画面用（`…ForAdmin`）は下書きも返す。公開ページ用が下書きを返さないことをテストする（例: `bills/server/repositories/bill-repository.ts`）
 - **モックは最小限にする。** テストしたいロジックを純粋関数に切り出してからテストする。LLM などの外部 API は、インターフェースを定義して差し替える
+- **画面をまたぐ流れと、ブラウザでしか起きない不具合は、通しのテスト（`app/e2e/`）で確かめる。** 次のときに足す
+  - 公開ページを足したら、`e2e/support/public-pages.ts` に足す。表示・タイトル・h1・`Set-Cookie` がないこと・`noindex`・本文へのスキップと、アクセシビリティの自動点検（axe、WCAG 2.1 の A・AA）が、PC とスマホの幅で走る。データで URL が決まるページは、`db/seed.ts` の初期データにあるものを1つ選ぶ
+  - 管理画面で作ったものが公開ページに出る、ログインして操作する、のように画面をまたぐ流れを足したら、その流れを1本書く（ログインは `e2e/support/admin.ts` の `signInAsAdmin`）
+  - フォーム、画面の JavaScript が動き出す前後で振る舞いが変わるもの、ブラウザの既定の動き（送信・アンカーへの移動・フォーカス）に頼るものを足したら、その振る舞いを書く
+  - 純粋関数や repository で確かめられることは、通しのテストに書かない（遅く、壊れやすいため）
+- **通しのテストは `e2e/support/fixtures.ts` の `test` を使う。** ページの JavaScript のエラーと `console.error`（ハイドレーションの食い違いを含む）が出たら失敗にする。わざと起こすエラーは `test.use({ allowedConsoleErrors: [...] })` で許す。DB を作り直すのは起動のときの1回だけなので、テストが作るデータは、ほかのテストと重ならない値にする
 - **LLM は Vercel AI SDK（`ai`）で呼ぶ。** `void/ai` を主経路にしない（構造化出力とツール呼び出しの仕組みがないため）。呼び方は下の「LLM の呼び方」
 - **規約・方針のページ（利用規約・プライバシーポリシー・免責事項・編集方針・訂正の履歴）の文面は、`app/src/features/site-policies/shared/data/` に置く。** 情報を集める機能（AI チャット・インタビュー・誤りの報告・計測など）を作るときは、始める前にプライバシーポリシーを書き換える。いまは案で、`policy-status.ts` の `LEGAL_PAGES_ARE_DRAFT` が `true` の間は「このページは案です」と、決まっていない箇所（`tentative`）に「確認中」を出す。運営者の確認が済んだら、`tentative` をすべて外してから `false` にする（残っているとテストが失敗する）
 - **公開ページの応答に `Set-Cookie` を付けない。** エッジキャッシュが効かなくなる。匿名セッションは、チャットやインタビューを始めた時点で API から発行する
@@ -191,7 +208,7 @@ pnpm test
 
 | ファイル | 中身 |
 |---|---|
-| `.github/workflows/app_check.yml` | 移行先（`app/`）の lint・型チェック・テスト・ビルド |
+| `.github/workflows/app_check.yml` | 移行先（`app/`）の lint・型チェック・テスト・ビルド（`check`）と、通しのテスト（`e2e`）。2つのジョブは並べて走る。`e2e` が失敗したときは、トレースとスクリーンショットが artifact（`playwright-test-results`）に残る |
 | `.github/workflows/app_deploy.yml` | 移行先（`app/`）のデプロイ。`develop` への push でステージング、`main` への push で本番 |
 | `.github/workflows/code_check.yml`・`integration_test.yml` | 移行元の lint・型チェック・ビルド・テスト。移行元を変えたときだけ走る |
 | `.github/workflows/pinact_check.yml`・`.pinact.yaml` | ワークフローが使う action を、コミットのハッシュで固定してあるかを確かめる（`actions/*` は対象外） |

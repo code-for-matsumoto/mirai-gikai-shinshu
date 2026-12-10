@@ -17,7 +17,7 @@ export function SmokeCheckNoteForm({ action, inputLabel, submitLabel }: Props) {
         aria-label={inputLabel}
         required
         maxLength={200}
-        className="flex-1 rounded border border-line px-3 py-2"
+        className="flex-1 rounded border border-line-strong px-3 py-2"
         value={form.data.note}
         onChange={(event) => form.setData("note", event.target.value)}
       />

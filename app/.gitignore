@@ -10,3 +10,6 @@ dist
 .env.*
 *.tsbuildinfo
 .DS_Store
+# 通しのテスト（Playwright）の出力
+/test-results
+/playwright-report

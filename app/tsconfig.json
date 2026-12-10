@@ -24,6 +24,7 @@
     "workflows",
     "db",
     "scripts",
+    "e2e",
     "*.config.ts"
   ]
 }

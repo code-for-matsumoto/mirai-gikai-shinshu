@@ -44,7 +44,7 @@ export function AdminLoginForm() {
           type="email"
           autoComplete="username"
           required
-          className="w-full rounded border border-line px-3 py-2"
+          className="w-full rounded border border-line-strong px-3 py-2"
         />
       </div>
       <div className="space-y-1">
@@ -57,14 +57,17 @@ export function AdminLoginForm() {
           type="password"
           autoComplete="current-password"
           required
-          className="w-full rounded border border-line px-3 py-2"
+          className="w-full rounded border border-line-strong px-3 py-2"
         />
       </div>
-      {failed && (
-        <p className="text-sm text-danger" role="alert">
-          ログインできませんでした。メールアドレスとパスワードを確かめてください。
-        </p>
-      )}
+      {/*
+       * 読み上げで伝わるように、知らせる場所（role="alert"）は最初から置いておき、
+       * 中身だけを入れ替える。あとから要素ごと足すと、読み上げないことがある。
+       */}
+      <p className="text-sm text-danger empty:hidden" role="alert">
+        {failed &&
+          "ログインできませんでした。メールアドレスとパスワードを確かめてください。"}
+      </p>
       <button
         type="submit"
         disabled={!ready || pending}

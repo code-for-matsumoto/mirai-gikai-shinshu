@@ -14,6 +14,7 @@
     "lint:fix": "biome format --write . && biome lint --write .",
     "typecheck": "void prepare && tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "db:generate": "void db generate",
     "db:seed": "void db seed",
     "deploy:staging": "node scripts/with-target.ts staging void deploy --platform cloudflare",
@@ -33,7 +34,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.3.11",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
