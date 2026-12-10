@@ -1,3 +1,4 @@
+import { PolicyLinkList } from "#src/features/site-policies/client/components/policy-link-list.tsx";
 import {
   OPERATOR_NAME,
   REPOSITORY_URL,
@@ -37,6 +38,14 @@ export default function AboutPage() {
             のソースコードを、ライセンスに従って改変して使っています。
           </li>
         </ul>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold">方針と規約</h2>
+        <p>
+          解説の作り方と、このサイトを使うときの決まりごとは、次のページに書いています。
+        </p>
+        <PolicyLinkList />
       </section>
 
       <section className="space-y-3">

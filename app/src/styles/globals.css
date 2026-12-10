@@ -19,6 +19,10 @@
   --color-gradient-from: #3565b5;
   --color-gradient-to: #203d78;
   --color-danger: #b91c1c;
+  /* 注意をうながす表示（「このページは案です」など）。文字は caution、面は caution-surface。 */
+  --color-caution: #92400e;
+  --color-caution-surface: #fffbeb;
+  --color-caution-line: #d97706;
 }
 
 /* 面を塗るときのグラデーション。上に置く文字は text-primary-ink にする。 */
