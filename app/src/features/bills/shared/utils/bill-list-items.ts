@@ -22,6 +22,8 @@ export type BillListItem = {
   decided: boolean;
   publishStatus: BillPublishStatus;
   hasPendingCandidate: boolean;
+  /** 注目の議案に指定しているか。 */
+  featured: boolean;
 };
 
 /** 議案の一覧の1行を、画面に出す形にする。 */
@@ -36,6 +38,7 @@ export function toBillListItem(
     decidedOn: string | null;
     result: BillResult | null;
     publishStatus: BillPublishStatus;
+    featuredAt?: string | null;
   },
   context: {
     sessions: Map<
@@ -63,5 +66,6 @@ export function toBillListItem(
     decided: bill.result !== null,
     publishStatus: bill.publishStatus,
     hasPendingCandidate: context.pendingBillIds.has(bill.id),
+    featured: Boolean(bill.featuredAt),
   };
 }

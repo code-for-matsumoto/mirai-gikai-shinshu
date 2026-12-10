@@ -29,6 +29,11 @@ export const AUDIT_LOG_ACTION_LABELS: Record<AuditLogAction, string> = {
   petition_unpublished: "請願・陳情を非公開に",
   error_report_resolved: "誤りの報告を対応済みに",
   error_report_reopened: "誤りの報告を未対応に戻す",
+  bill_featured: "注目の議案に指定",
+  bill_unfeatured: "注目の議案から外す",
+  theme_created: "テーマを追加",
+  theme_updated: "テーマを編集",
+  theme_deleted: "テーマを削除",
 };
 
 /** 対象の種類の表示名。 */
@@ -39,4 +44,5 @@ export const AUDIT_LOG_TARGET_TYPE_LABELS: Record<AuditLogTargetType, string> =
     roster: "名簿",
     petition: "請願・陳情",
     error_report: "誤りの報告",
+    theme: "テーマ",
   };

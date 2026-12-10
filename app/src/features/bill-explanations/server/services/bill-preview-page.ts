@@ -4,6 +4,8 @@ import {
   buildBillPageData,
 } from "#src/features/bills/server/services/public-bill-pages.ts";
 import { findCorrectionsByBillId } from "#src/features/corrections/server/repositories/correction-repository.ts";
+import { findThemesForBill } from "#src/features/themes/server/repositories/theme-repository.ts";
+import { toThemeLink } from "#src/features/themes/shared/types/theme-summary.ts";
 import type { Database } from "#src/lib/database.ts";
 import type {
   ExplanationLevel,
@@ -65,9 +67,10 @@ export async function loadBillPreviewPage(
   if (!detail) {
     return null;
   }
-  const [rows, corrections] = await Promise.all([
+  const [rows, corrections, themes] = await Promise.all([
     findExplanationsForAdmin(db, billId),
     findCorrectionsByBillId(db, billId),
+    findThemesForBill(db, billId),
   ]);
   const page = buildBillPageData(detail, today, {
     explanations: buildExplanationPanels(
@@ -83,6 +86,7 @@ export async function loadBillPreviewPage(
       }))
     ),
     corrections,
+    themes: themes.map(toThemeLink),
   });
   return {
     ...page,

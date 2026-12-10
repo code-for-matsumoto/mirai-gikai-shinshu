@@ -11,6 +11,7 @@ type NavItem = {
     | "/admin/bills"
     | "/admin/petitions"
     | "/admin/sessions"
+    | "/admin/themes"
     | "/admin/roster"
     | "/admin/imports"
     | "/admin/error-reports"
@@ -26,6 +27,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/bills", label: "議案" },
   { href: "/admin/petitions", label: "請願・陳情" },
   { href: "/admin/sessions", label: "会期" },
+  { href: "/admin/themes", label: "テーマ・注目" },
   { href: "/admin/roster", label: "名簿" },
   { href: "/admin/imports", label: "取り込み" },
   { href: "/admin/error-reports", label: "誤りの報告" },

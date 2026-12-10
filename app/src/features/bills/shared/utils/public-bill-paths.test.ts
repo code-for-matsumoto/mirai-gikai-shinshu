@@ -33,6 +33,15 @@ describe("getPublicPathsForBill", () => {
     ]);
   });
 
+  it("テーマが付いていれば、テーマの一覧とそのテーマのページも返す", () => {
+    expect(
+      getPublicPathsForBill({
+        ...source(1),
+        themeSlugs: ["childcare", "education"],
+      }).slice(6)
+    ).toEqual(["/themes", "/themes/childcare", "/themes/education"]);
+  });
+
   it("議案の番号の区分ごとに、詳細のパスが変わる", () => {
     expect(
       getPublicBillPath({

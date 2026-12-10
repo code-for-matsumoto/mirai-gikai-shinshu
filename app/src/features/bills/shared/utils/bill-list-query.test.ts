@@ -12,9 +12,21 @@ describe("billListQuerySchema", () => {
     ).toEqual({ session: 3, status: "draft", kind: "budget" });
   });
 
+  it("注目の議案だけ（featured=1）を読む", () => {
+    expect(billListQuerySchema.parse({ featured: "1" })).toEqual({
+      featured: "1",
+    });
+    expect(toBillListQuery({ featured: "1" })).toEqual({ featured: "1" });
+  });
+
   it("空と読めない値は、絞らないにする", () => {
     expect(
-      billListQuerySchema.parse({ session: "", status: "secret", kind: "x" })
+      billListQuerySchema.parse({
+        session: "",
+        status: "secret",
+        kind: "x",
+        featured: "yes",
+      })
     ).toEqual({});
     expect(billListQuerySchema.parse({})).toEqual({});
   });

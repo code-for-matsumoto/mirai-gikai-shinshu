@@ -34,10 +34,10 @@
 |---|---|
 | `pages/` | 画面。`*.tsx` と、`loader`・`action`・`head`・`revalidate` を書く `*.server.ts` の組。`pages/admin/` が管理画面。`_not-found.tsx` は 404 の画面 |
 | `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く。`routes/og/` はページごとの共有用の画像（下の「共有用の画像」）。`routes/feed.xml.ts` は更新情報のフィード `/feed.xml`（下の「更新情報のフィード」）。`routes/api/error-reports.ts` は読んだ人からの誤りの報告を受ける（下の「誤りの報告」） |
-| `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る。`02.preview-headers.ts` が解説のプレビュー（`/preview/`）をキャッシュさせず、検索エンジンに載せないようにする |
+| `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る。`02.preview-headers.ts` が解説のプレビュー（`/preview/`）を、`03.search-headers.ts` が検索のページ（`/search`）を、キャッシュさせず、検索エンジンに載せないようにする |
 | `workflows/` | Cloudflare Workflows |
 | `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
-| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`、誤りの報告の見本は `seed/sample-error-reports.ts`） |
+| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`、誤りの報告の見本は `seed/sample-error-reports.ts`、議案のテーマと注目の議案の見本は `seed/sample-themes.ts`） |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
@@ -204,7 +204,7 @@ pnpm test
 
 ### 共有用の画像（og:image）
 
-議案と会期のページには、件名入りの画像（1200×630 の PNG）を付けている。ほかのページは、サイト共通の `public/ogp.png` のまま。コードは `src/features/share-images/`。
+議案・会期・テーマのページには、件名入りの画像（1200×630 の PNG）を付けている。ほかのページは、サイト共通の `public/ogp.png` のまま。コードは `src/features/share-images/`。
 
 - 画像は `void/image` の `renderOgImage` で、HTML を Cloudflare Browser Run（手元の `pnpm dev`・`pnpm preview` では、Miniflare が取ってくる Chromium）で描く。Worker の CPU はほとんど使わない。satori と resvg を Worker の中で動かす方法は、1枚に数十 ms の CPU がかかり、Workers Free の上限（1リクエスト 10ms）を超えるので使わない
 - Workers Free の Browser Run は「10秒に1回・1日10分」まで。そのため、画像は `void.config.ts` の `routing.revalidate` の `"/og/*"`（1日）でキャッシュから返す。描けなかったとき（上限に当たったときなど）は、`/ogp.png` へ転送し、その応答はキャッシュさせない
@@ -213,14 +213,14 @@ pnpm test
 - 画像に、議決の結果・件数のように、あとで変わる値を入れない。SNS は画像を長く持ち続けるので、変わったあとに古い画像が誤りになる
 - 画像の中身は、ページと同じ公開ページ用の読み出し（`loadBillPage` など）から作る。ページが 404 になるもの（下書き・ない議案）は、画像も 404 にする
 
-新しい種類のページ（テーマなど）に付けるときの手順。
+新しい種類のページに付けるときの手順（テーマのページ `/og/themes/<テーマ>` が、この手順で足した例）。
 
 1. `shared/utils/share-image-cards.ts` に、ページのデータから `ShareImageCard`（`eyebrow` と `title`）を作る関数を足す（テストも）
 2. `server/services/public-share-images.ts` に、公開ページ用の読み出しからカードを作る関数を足す。下書き・ないものが `null` になることを、実物の D1 でテストする
 3. `routes/og/<ページと同じ形のパス>.ts` に、カードを読んで `renderShareImageResponse` を返すハンドラを書く。`null` なら `c.notFound()`
 4. `shared/utils/share-image-meta.ts` に画像のパスの関数を足し、ページの `*.server.ts` の `head` の `meta` に `...shareImageMeta(パス, カード)` を足す（パスは相対で書く。Void が絶対 URL にする）
 5. `e2e/share-images.e2e.ts` に、そのページの `og:image` が 200 の `image/png` を返すことを足す
-6. ページのキャッシュを消すところ（`bills/shared/utils/public-bill-paths.ts`）に、画像のパスも足す。議案の画像は、議案を公開・保存・非公開にしたときに、会期の画像は、会期を保存したときに消している
+6. ページのキャッシュを消すところ（`bills/shared/utils/public-bill-paths.ts`）に、画像のパスも足す。議案の画像は、議案を公開・保存・非公開にしたときに、会期の画像は、会期を保存したときに、テーマの画像は、テーマを直したとき・消したとき（`themes/shared/utils/public-theme-paths.ts`）に消している
 
 ### 更新情報のフィード（`/feed.xml`）
 
@@ -236,6 +236,23 @@ pnpm test
 - **キャッシュを消す:** 議案と会期のパス（`bills/shared/utils/public-bill-paths.ts`）にフィードを入れてあるので、議案・解説の公開・更新・非公開、変更の候補の反映、会期の保存で消える。訂正の記録を足したときは `corrections/shared/utils/public-correction-paths.ts`（訂正の履歴・フィード・トップ）で消す。フィードに載せるものを足したら、それを変える action でもフィードとトップを消す
 - **案内:** ページの `<head>` の `<link rel="alternate" type="application/atom+xml">`（`void.config.ts` の `head.link`。全ページ共通）、フッターの「更新情報（RSS）」、トップの「最近の更新」の下のリンク
 - メールや LINE での通知は作らない（連絡先を預かることになるため）
+
+### テーマ・注目の議案・検索
+
+議案の番号を知らない人が、関心のあることから議案を探せるようにする（#24）。コードは `src/features/themes/`（テーマ）、`src/features/search/`（検索）、`bills/server/services/bill-cards.ts`（トップと検索の結果のカード）。
+
+- **テーマ:** `themes`（slug・名前・短い説明・並び順）と、議案との組の `bill_themes`（`db/schema/themes.ts`）。議案には、管理画面で手で付ける（自動で付けない）。初期のテーマ（子育て・医療・福祉・教育・交通・防災・産業・環境・税・財政）は、マイグレーション（`20261210195924_dapper_randall_flagg.sql` の最後の `INSERT OR IGNORE`）が入れる。ステージング・本番でも、同じ slug（＝同じ URL）のテーマが、手の作業なしにそろうようにするため。あとから足すテーマは管理画面で足す
+- **slug:** テーマのページの URL（`/themes/childcare`）。足すときに決め、あとから変えない（共有された URL が切れないようにするため）。名前・説明・並び順は直せる
+- **テーマを消す:** 確認の画面をはさんで消せる。付いていた議案からは外れる（`bill_themes` の行は `ON DELETE CASCADE` で消える。議案は消えない）。テーマのページは 404 になる
+- **ほかのものに付けるとき:** 請願・陳情（#22）や一般質問（#23）にテーマを付けるときは、同じ `themes` を使い、`petition_themes` のような組の表を足す。テーマのページに出すものを足したら、`public-theme-pages.ts` の読み出しと、そのものを公開・非公開にする action で消すパス（`getPublicPathsForBillThemes` と同じ形）を足す
+- **注目の議案:** `bills.featured_at`（指定した時刻。空なら指定していない）。議案の管理画面の「テーマと注目」で指定し、外すときは確認の画面をはさむ。トップに、公開している議案だけを、新しく指定した順に6件まで出す（`HOME_FEATURED_BILL_LIMIT`）。下書きの議案を指定しておくと、公開したときに出る。指定がなければ、トップの「注目の議案」の欄は出さない。議案を評価したり順位を付けたりする欄にしない（「運営者が選んだ」と書く）
+- **検索（`/search?q=`）:** 公開している議案の件名と、公開している解説（`published_headline`・`published_summary`・`published_body`）から探す（`search/server/repositories/bill-search-repository.ts`）。下書きの議案、下書きの解説、公開中の解説の書きかけの版は出さない（実物の D1 でテストしている）
+  - D1 の FTS5 は使わない。trigram のトークナイザは3文字より短い語（「予算」「除雪」）で何も返さず、unicode61 は日本語を語に分けないため。代わりに `instr(lower(列), lower(語)) > 0` で探す。`LIKE` ではないので、`%` と `_` を特別な文字として扱わない（エスケープは要らない）
+  - 語は空白（全角も）で区切り、すべてを含むものを出す（5語まで、全体で50文字まで。`search/shared/utils/search-query.ts`）。全角・半角の英数字は両方の書き方で探す。結果は新しい会期から50件まで
+  - 検索語を、ログ・エラーの文言・`audit_logs`・DB・外のサービスに残さない
+  - **キャッシュしない:** ページは `revalidate = 0` で、`q` を `routing.revalidateQueryAllowlist` に入れない。`middleware/03.search-headers.ts` が `Cache-Control: private, no-store` と `X-Robots-Tag: noindex` を付ける。検索語の入った URL をエッジキャッシュに残さないため、語の組み合わせに限りがなく同じ URL が繰り返されにくいため、解説を公開・非公開にしたときに検索語ごとのキャッシュを消せないため
+  - フォームは、ふつうの GET のフォーム（`search/client/components/search-form.tsx`）。画面の JavaScript が動く前でも動く（`e2e/themes-search.e2e.ts`）
+- **キャッシュを消す:** テーマを足す・直す・消すと、トップ・テーマの一覧・そのテーマのページと画像（`themes/shared/utils/public-theme-paths.ts`）を消す。テーマを消したときは、付いていた議案のページも消す。議案のテーマを変えると（公開している議案だけ）、議案のパスと、外したテーマのページを消す。議案のパス（`getPublicPathsForBill`）には、その議案のテーマのページが入っている。注目の議案の指定・解除は、公開している議案ならトップを消す
 
 ## 県議会サイトの取得
 
@@ -277,27 +294,28 @@ pnpm test
 |---|---|
 | `/admin` | 取り込みの状態（気づくべきこと）、判断待ちの変更の候補・下書きの議案・未対応の誤りの報告の数、最後の取り込み、最近の会期、採決の日の手順 |
 | `/admin/changes` | 変更の候補。会期ごとに「全部反映」・選んだものを反映／反映しない・1件ずつ。下に「反映しないとした候補」（取り消せる） |
-| `/admin/bills` | 議案の一覧（会期・公開の状態・種類で絞る）。選んだ下書き、または会期の下書きを全部、公開する（確認の画面で、確かめる項目にチェックする） |
-| `/admin/bills/[id]` | 議案の編集・審議の経過・確かめる項目つきの公開／非公開・その議案の変更の候補・解説（ふつう／くわしく）の状態と公開の履歴・プレビューの URL・訂正の記録 |
+| `/admin/bills` | 議案の一覧（会期・公開の状態・種類・注目の議案だけで絞る）。選んだ下書き、または会期の下書きを全部、公開する（確認の画面で、確かめる項目にチェックする） |
+| `/admin/bills/[id]` | 議案の編集・テーマの付け外しと注目の議案の指定／解除・審議の経過・確かめる項目つきの公開／非公開・その議案の変更の候補・解説（ふつう／くわしく）の状態と公開の履歴・プレビューの URL・訂正の記録 |
 | `/admin/bills/[id]/explanations/[level]` | 解説の編集・公開する前に確かめる項目つきの公開・非公開に戻す（`level` は `standard`（ふつう）か `detailed`（くわしく）） |
 | `/admin/petitions` | 請願・陳情の一覧（会期・公開の状態・区分で絞る）。選んだ下書き、または会期の下書きを全部、公開する（確かめる項目 1・3・5・6）。判断待ちの変更の候補の反映／反映しない |
 | `/admin/petitions/[id]` | 請願・陳情の編集（件名・付託された委員会・結果・決まった日・出典）・確かめる項目つきの公開／非公開・その請願・陳情の変更の候補 |
 | `/admin/sessions`・`/admin/sessions/[id]` | 会期の一覧と編集（種別・年・月・回次・日程・出典） |
+| `/admin/themes`・`/admin/themes/[id]` | テーマの一覧（付いている議案の数）・追加・編集（名前・短い説明・並び順。slug は変えない）・削除（確認の画面をはさむ）、注目の議案の一覧（下書きも出す） |
 | `/admin/imports` | 取り込みの起動（開会中の会期／会期を指定／名簿）、最近の実行、取得の記録（失敗したものだけにも絞れる） |
 | `/admin/roster` | 名簿の下書きの版（公開している版との違い・確かめてほしいこと・中身の全部）の公開／公開しない、版の記録 |
 | `/admin/users` | 管理者の一覧・追加・停止・再開、ほかの管理者の2要素認証を外す・仮のパスワードを設定し直す |
 | `/admin/account` | 自分のパスワードの変更、2要素認証の設定・端末を替えるときの設定し直し・バックアップコードの作り直し。済ませることが残っている人（仮のパスワード・2要素認証なし）には、上に案内を出す |
 | `/admin/error-reports`・`/admin/error-reports/[id]` | 読んだ人からの誤りの報告の一覧（未対応・対応済み・すべて）と1件（本文・報告されたページと議案・対応済みにする／未対応に戻す・メモ） |
-| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す） |
+| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除） |
 | `/admin/smoke-check` | 疎通確認（仮） |
 
-- **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す・自分の2要素認証の設定し直し）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
+- **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す・自分の2要素認証の設定し直し・注目の議案から外す・テーマを消す）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
 - **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
-- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL の作成・作り直し・削除、誤りの報告を対応済みにする・未対応に戻すは、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正や誤りの報告の本文・管理者のメモ・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
+- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL の作成・作り直し・削除、誤りの報告を対応済みにする・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正や誤りの報告の本文・管理者のメモ・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
 - **操作のあとの知らせ:** action は `redirectWithNotice` で同じ画面に戻し、知らせ（件数など）を URL のクエリで渡す。文言は `src/features/admin/shared/utils/admin-notice.ts`
 - **変更の候補の反映**（`assembly-site/server/repositories/change-candidate-repository.ts` の `applyChangeCandidates`）: 候補の「変更前」が議案のいまの値と同じときだけ、候補の変更をまとめて書く（議決日と議決の結果は一緒に）。違えば反映せず、候補を残して知らせる。書き込みは1回の `db.batch` で、SQL の条件でも「変更前」を確かめる（同時に直されたときに上書きしないため）
 - **「反映しない」:** 確認の画面をはさみ、「反映しないとした候補」から取り消せる（判断待ちに戻す。その議案にすでに判断待ちの候補があれば、「反映しない」の記録だけを消す。同じ違いが、また候補に出るようになる）
-- **公開ページのキャッシュ:** 公開・非公開・保存・候補の反映・解説の公開と更新と非公開・訂正の記録の追加のあとに、`bills/shared/utils/public-bill-paths.ts` の URL を `revalidate({ paths })` で消す。公開ページに議案や会期の URL を足したら、ここに足す
+- **公開ページのキャッシュ:** 公開・非公開・保存・候補の反映・解説の公開と更新と非公開・訂正の記録の追加のあとに、`bills/shared/utils/public-bill-paths.ts` の URL を `revalidate({ paths })` で消す。公開ページに議案や会期の URL を足したら、ここに足す。テーマと注目の議案は、上の「テーマ・注目の議案・検索」の「キャッシュを消す」
 
 ### 採決の日の手順
 

@@ -10,6 +10,7 @@ import { BillPublishControls } from "#src/features/bills/client/components/bill-
 import { DeliberationStepsForm } from "#src/features/bills/client/components/deliberation-steps-form.tsx";
 import { BILL_SUBMITTER_LABELS } from "#src/features/bills/shared/utils/bill-labels.ts";
 import { CorrectionAdminPanel } from "#src/features/corrections/client/components/correction-admin-panel.tsx";
+import { BillThemesPanel } from "#src/features/themes/client/components/bill-themes-panel.tsx";
 import type { Props } from "./[id].server.ts";
 
 export default function AdminBillPage({
@@ -23,6 +24,8 @@ export default function AdminBillPage({
   previewUrl,
   events,
   corrections,
+  themes,
+  selectedThemeIds,
   today,
   now,
 }: Props) {
@@ -75,6 +78,19 @@ export default function AdminBillPage({
         previewUrl={previewUrl}
         events={events}
         now={now}
+      />
+
+      <BillThemesPanel
+        billId={bill.id}
+        billLabel={billLabel}
+        themes={themes}
+        selectedThemeIds={selectedThemeIds}
+        featuredAt={
+          bill.featuredAt
+            ? formatJapanDateTime(bill.featuredAt, new Date(now))
+            : null
+        }
+        published={bill.publishStatus === "published"}
       />
 
       <section aria-labelledby="bill-edit-heading" className="space-y-3">

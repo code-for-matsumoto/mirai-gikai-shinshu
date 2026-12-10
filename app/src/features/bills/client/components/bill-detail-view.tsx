@@ -7,6 +7,7 @@ import { BillExplanationSection } from "#src/features/bill-explanations/client/c
 import { BillCorrectionList } from "#src/features/corrections/client/components/bill-correction-list.tsx";
 import { ErrorReportSection } from "#src/features/error-reports/client/components/error-report-section.tsx";
 import { GlossaryTerm } from "#src/features/glossary/client/components/glossary-term.tsx";
+import { ThemeTags } from "#src/features/themes/client/components/theme-list.tsx";
 import type { BillPageData } from "../../server/services/public-bill-pages.ts";
 import { glossaryTermForBillKind } from "../../shared/utils/bill-glossary-terms.ts";
 import {
@@ -30,6 +31,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * 議案の詳細のページの中身。公開ページと、プレビューのページで使う。
+ * 件名の下にテーマ（あれば。テーマのページへのリンク）を出し、
  * 解説（あれば）・訂正（あれば）・基本情報・審議の流れ・出典の順に並べる。
  * 解説のない議案は、基本情報だけで成り立つ。
  * 公開ページでは、最後に「誤りを知らせる」のフォームを出す（showErrorReport）。
@@ -41,6 +43,7 @@ export function BillDetailView({
   progress,
   explanations,
   corrections,
+  themes,
   showErrorReport = false,
 }: BillPageData & { showErrorReport?: boolean }) {
   const kindTerm = glossaryTermForBillKind(bill.kind, bill.title);
@@ -75,6 +78,12 @@ export function BillDetailView({
               {describeBillStatus(bill, bill.status, session)}
             </p>
           </div>
+          {themes.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="text-sm font-bold text-ink-muted">テーマ</p>
+              <ThemeTags themes={themes} label="この議案のテーマ" />
+            </div>
+          )}
         </div>
       </div>
 

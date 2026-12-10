@@ -2,11 +2,13 @@ import {
   loadBillPage,
   loadSessionPage,
 } from "#src/features/bills/server/services/public-bill-pages.ts";
+import { findThemeBySlug } from "#src/features/themes/server/repositories/theme-repository.ts";
 import type { Database } from "#src/lib/database.ts";
 import type { ShareImageCard } from "../../shared/types/share-image-card.ts";
 import {
   billShareImageCard,
   sessionShareImageCard,
+  themeShareImageCard,
 } from "../../shared/utils/share-image-cards.ts";
 
 /*
@@ -37,4 +39,13 @@ export async function loadSessionShareImageCard(
     today
   );
   return page ? sessionShareImageCard(page.session) : null;
+}
+
+/** テーマのページの画像。ないテーマなら null（ページと同じく 404）。 */
+export async function loadThemeShareImageCard(
+  db: Database,
+  themeSlug: string
+): Promise<ShareImageCard | null> {
+  const theme = await findThemeBySlug(db, themeSlug);
+  return theme ? themeShareImageCard(theme) : null;
 }

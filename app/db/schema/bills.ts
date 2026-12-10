@@ -61,6 +61,9 @@ export const bills = sqliteTable(
     // 議決日・議決の結果を、公開中に書き換えた日時（変更の候補の反映と、管理画面での編集）。
     // 更新情報のフィードの「議決結果」に使う。公開の前に入った議決は、公開した日時で出す。
     resultUpdatedAt: text("result_updated_at"),
+    // 「注目の議案」に指定した日時。指定していなければ空。運営者の編集上の判断で、
+    // トップに新しく指定した順に出す（公開している議案だけ）。下書きのまま指定してもよい。
+    featuredAt: text("featured_at"),
     createdAt: text("created_at").notNull().default(NOW),
     updatedAt: text("updated_at").notNull().default(NOW),
   },

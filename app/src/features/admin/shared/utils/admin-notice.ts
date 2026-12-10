@@ -32,6 +32,13 @@ export const ADMIN_NOTICE_KINDS = [
   "error_report_resolved",
   "error_report_reopened",
   "error_report_note_saved",
+  // テーマと注目の議案
+  "theme_created",
+  "theme_saved",
+  "theme_deleted",
+  "bill_themes_saved",
+  "featured",
+  "unfeatured",
   // 管理者の画面（/admin/users）
   "admin_created",
   "admin_suspended",
@@ -312,6 +319,42 @@ export function describeNotice(
       };
     case "error_report_note_saved":
       return { tone: "success", lines: ["メモを保存しました。"] };
+    case "theme_created":
+      return {
+        tone: "success",
+        lines: [
+          "テーマを足しました。トップとテーマの一覧に出ます。議案の画面で、議案に付けてください。",
+        ],
+      };
+    case "theme_saved":
+      return { tone: "success", lines: ["テーマを保存しました。"] };
+    case "theme_deleted":
+      return {
+        tone: "success",
+        lines: [
+          `テーマを消しました。付いていた議案${count}件から外れました（議案は消えていません）。`,
+        ],
+      };
+    case "bill_themes_saved":
+      return { tone: "success", lines: ["議案のテーマを保存しました。"] };
+    case "featured":
+      return {
+        tone: "success",
+        lines: [
+          count === 0
+            ? "すでに注目の議案になっていました。"
+            : "注目の議案にしました。公開している議案なら、トップに出ます。",
+        ],
+      };
+    case "unfeatured":
+      return {
+        tone: "success",
+        lines: [
+          count === 0
+            ? "すでに注目の議案から外れていました。"
+            : "注目の議案から外しました。トップに出なくなります。",
+        ],
+      };
     case "import_running":
       return {
         tone: "caution",

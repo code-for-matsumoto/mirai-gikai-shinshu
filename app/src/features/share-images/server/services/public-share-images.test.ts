@@ -8,6 +8,7 @@ import { createTestDb, type TestDb } from "#src/test-utils/create-test-db.ts";
 import {
   loadBillShareImageCard,
   loadSessionShareImageCard,
+  loadThemeShareImageCard,
 } from "./public-share-images.ts";
 
 const SITE = "https://www.pref.nagano.lg.jp/gikai";
@@ -132,6 +133,21 @@ describe("共有用の画像の中身", () => {
       ).toBeNull();
       expect(
         await loadSessionShareImageCard(testDb.db, "2026-12-regular", TODAY)
+      ).toBeNull();
+    });
+  });
+
+  describe("loadThemeShareImageCard", () => {
+    it("あるテーマは、テーマの名前を返す", async () => {
+      expect(await loadThemeShareImageCard(testDb.db, "childcare")).toEqual({
+        eyebrow: "長野県議会 テーマから探す",
+        title: "子育てに関わる議案",
+      });
+    });
+
+    it("ないテーマは null", async () => {
+      expect(
+        await loadThemeShareImageCard(testDb.db, "no-such-theme")
       ).toBeNull();
     });
   });

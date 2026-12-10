@@ -3,7 +3,7 @@ import {
   billExplanations,
   billPreviewTokens,
 } from "@schema";
-import { and, desc, eq, sql } from "void/db";
+import { and, desc, eq, inArray, sql } from "void/db";
 import type { Database } from "#src/lib/database.ts";
 import type {
   ExplanationLevel,
@@ -89,6 +89,50 @@ export async function findPublishedExplanations(
             sources: row.sources,
             firstPublishedAt: row.firstPublishedAt,
             publishedAt: row.publishedAt,
+          },
+        ]
+      : []
+  );
+}
+
+/** 一覧に出す、公開した版の見出しと要約。 */
+export type PublishedExplanationDigest = {
+  billId: number;
+  level: ExplanationLevel;
+  headline: string;
+  summary: string;
+};
+
+/**
+ * 公開ページ用。議案ごとの、公開した解説の公開した版の見出しと要約
+ * （トップの「注目の議案」と検索の結果に出す）。書きかけの版は返さない。
+ * 議案の id は80件まで（D1 の1つのクエリに渡せる値は100個まで）。
+ */
+export async function findPublishedExplanationDigests(
+  db: Database,
+  billIds: number[]
+): Promise<PublishedExplanationDigest[]> {
+  const ids = [...new Set(billIds)].slice(0, 80);
+  if (ids.length === 0) {
+    return [];
+  }
+  const rows = await db
+    .select({
+      billId: billExplanations.billId,
+      level: billExplanations.level,
+      headline: billExplanations.publishedHeadline,
+      summary: billExplanations.publishedSummary,
+    })
+    .from(billExplanations)
+    .where(and(inArray(billExplanations.billId, ids), isPublished));
+  return rows.flatMap((row) =>
+    row.headline !== null && row.summary !== null
+      ? [
+          {
+            billId: row.billId,
+            level: row.level,
+            headline: row.headline,
+            summary: row.summary,
           },
         ]
       : []

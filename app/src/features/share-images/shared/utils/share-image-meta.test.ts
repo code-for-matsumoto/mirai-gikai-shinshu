@@ -4,6 +4,7 @@ import {
   sessionShareImagePath,
   shareImageAlt,
   shareImageMeta,
+  themeShareImagePath,
 } from "./share-image-meta.ts";
 
 const CARD = {
@@ -18,6 +19,9 @@ describe("画像の URL", () => {
     );
     expect(billShareImagePath("2026-11-regular", "governor-1")).toBe(
       "/og/sessions/2026-11-regular/bills/governor-1"
+    );
+    expect(themeShareImagePath("health-welfare")).toBe(
+      "/og/themes/health-welfare"
     );
   });
 });

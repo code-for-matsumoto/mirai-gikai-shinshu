@@ -23,6 +23,11 @@ export function billShareImagePath(sessionSlug: string, billSlug: string) {
   });
 }
 
+/** テーマのページの画像（`/og/themes/childcare`）。 */
+export function themeShareImagePath(themeSlug: string) {
+  return routeUrl("/og/themes/[themeSlug]", { params: { themeSlug } });
+}
+
 /** 画像の代わりの文。画像では省略した件名も、ここには全部入れる。 */
 export function shareImageAlt(card: ShareImageCard): string {
   return `${card.eyebrow}「${card.title}」`;

@@ -6,6 +6,7 @@ import {
   sessionShareImagePath,
 } from "#src/features/share-images/shared/utils/share-image-meta.ts";
 import { FEED_PATH } from "#src/features/site-updates/shared/utils/feed-settings.ts";
+import { getPublicPathsForBillThemes } from "#src/features/themes/shared/utils/public-theme-paths.ts";
 import type { BillNumberSeries } from "../types/bill-values.ts";
 import { formatBillSlug } from "./bill-slug.ts";
 
@@ -18,6 +19,8 @@ export type BillPathSource = {
     year: number;
     month: number;
   };
+  /** 議案に付いているテーマの slug（テーマの一覧とテーマのページも消すため）。 */
+  themeSlugs?: string[];
 };
 
 /** 会期の公開ページのパス（`/sessions/2026-11-regular`）。 */
@@ -43,6 +46,7 @@ export function getPublicBillPath(source: BillPathSource): RouteUrl {
  * 議案を公開・更新・非公開にしたときに、キャッシュを消す公開ページのパス。
  * トップ（会期の状況・最近の議決・最近の更新）、更新情報のフィード、会期の一覧（件数）、
  * 会期のページ（議案の一覧）、議案の詳細と、その共有用の画像（件名が入る。非公開にしたら 404 にする）。
+ * 議案にテーマが付いていれば（themeSlugs）、テーマの一覧とそのテーマのページも消す。
  * 解説の公開・更新・非公開、議決結果の反映、訂正の記録の追加でも、これで消す。
  * 公開ページを足して、議案の情報を載せたら、ここにも足す。
  * 絞り込みのクエリつきの一覧は、revalidate の秒数（5分）まで古いものが残ることがある。
@@ -59,6 +63,7 @@ export function getPublicPathsForBill(source: BillPathSource): RouteUrl[] {
       formatAssemblySessionSlug(source.session),
       billSlugOf(source)
     ),
+    ...getPublicPathsForBillThemes(source.themeSlugs ?? []),
   ];
 }
 

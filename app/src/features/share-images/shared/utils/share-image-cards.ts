@@ -17,6 +17,14 @@ export function billShareImageCard(
   };
 }
 
+/** テーマ（子育て・医療・福祉など）。件数は変わるので入れない。 */
+export function themeShareImageCard(theme: { name: string }): ShareImageCard {
+  return {
+    eyebrow: "長野県議会 テーマから探す",
+    title: `${theme.name}に関わる議案`,
+  };
+}
+
 /** 会期（定例会・臨時会）。 */
 export function sessionShareImageCard(session: {
   name: string;
