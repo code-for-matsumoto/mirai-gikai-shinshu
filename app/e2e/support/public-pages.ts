@@ -1,3 +1,4 @@
+import { POLICY_DOCUMENTS } from "#src/features/site-policies/shared/data/policy-documents.ts";
 import { SITE_NAME } from "#src/lib/site.ts";
 
 /**
@@ -10,4 +11,10 @@ export const PUBLIC_PAGES = [
   { path: "/", title: "準備中", h1: SITE_NAME },
   { path: "/about", title: "このサイトについて", h1: "このサイトについて" },
   { path: "/glossary", title: "議会の用語集", h1: "議会の用語集" },
-] as const;
+  // 規約・方針のページ（利用規約、プライバシーポリシーなど）。
+  ...POLICY_DOCUMENTS.map((document) => ({
+    path: document.path,
+    title: document.title,
+    h1: document.title,
+  })),
+];
