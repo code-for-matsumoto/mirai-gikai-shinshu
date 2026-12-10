@@ -1,5 +1,5 @@
 import { Link } from "@void/react";
-import { CircleAlert, Send } from "lucide-react";
+import { CircleAlert, Send, Star } from "lucide-react";
 import {
   ActionForm,
   FieldError,
@@ -136,6 +136,12 @@ export function BillPublishList({
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     <PublishStatusBadge status={item.publishStatus} />
+                    {item.featured && (
+                      <span className="inline-flex items-center gap-1 rounded border border-primary px-2 py-0.5 text-xs text-primary">
+                        <Star aria-hidden="true" className="size-3" />
+                        注目
+                      </span>
+                    )}
                     <span className="rounded border border-line px-2 py-0.5 text-xs">
                       {item.kindLabel}
                     </span>

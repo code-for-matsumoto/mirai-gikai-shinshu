@@ -1,5 +1,6 @@
 import { Link } from "@void/react";
 import { ArrowRight, BookOpen, ExternalLink } from "lucide-react";
+import { BillCard } from "#src/features/bills/client/components/bill-card.tsx";
 import { SessionStatusTag } from "#src/features/assembly-sessions/client/components/session-status-tag.tsx";
 import {
   countSessionDays,
@@ -9,7 +10,9 @@ import { BillListRow } from "#src/features/bills/client/components/bill-list.tsx
 import { SessionList } from "#src/features/bills/client/components/session-list.tsx";
 import { StatusBreakdown } from "#src/features/bills/client/components/status-breakdown.tsx";
 import { sessionHref } from "#src/features/bills/shared/utils/public-paths.ts";
+import { SearchForm } from "#src/features/search/client/components/search-form.tsx";
 import { RecentUpdates } from "#src/features/site-updates/client/components/recent-updates.tsx";
+import { ThemeButtons } from "#src/features/themes/client/components/theme-list.tsx";
 import { SITE_DESCRIPTION, SITE_NAME } from "#src/lib/site.ts";
 import type { Props } from "./index.server.ts";
 
@@ -105,17 +108,86 @@ function FeaturedSession({
   );
 }
 
+/**
+ * テーマから探す。本家のトップの「カテゴリのタブ」にあたる。
+ * 並びは運営者が決めた並び順（件数の多い順にしない）。
+ */
+function ThemeSection({ themes }: { themes: Props["themes"] }) {
+  if (themes.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="find-by-theme" className="space-y-3">
+      <div className="space-y-1">
+        <h2 id="find-by-theme" className="text-xl font-bold">
+          テーマから探す
+        </h2>
+        <p className="text-sm text-ink-muted">
+          議案の番号を知らなくても、関心のあることから探せます。
+        </p>
+      </div>
+      <ThemeButtons themes={themes} />
+      <p>
+        <Link
+          href="/themes"
+          className="text-primary underline underline-offset-4"
+        >
+          テーマの説明を見る
+        </Link>
+      </p>
+    </section>
+  );
+}
+
+/**
+ * 注目の議案。運営者が管理画面で指定した、公開している議案（新しく指定した順に6件まで）。
+ * 指定がなければ、この欄は出さない（空の見出しを出さない）。
+ */
+function FeaturedBills({ bills }: { bills: Props["featuredBills"] }) {
+  if (bills.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="featured-bills" className="space-y-3">
+      <div className="space-y-1">
+        <h2 id="featured-bills" className="text-xl font-bold">
+          注目の議案
+        </h2>
+        <p className="text-sm text-ink-muted">
+          暮らしへの関わりが大きいものなどを、このサイトの運営者が選んでいます。
+        </p>
+      </div>
+      <ul className="grid gap-4 sm:grid-cols-2">
+        {bills.map((card) => (
+          <li key={`${card.session.slug}-${card.bill.slug}`}>
+            <BillCard card={card} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function HomePage({
   featured,
+  featuredBills,
+  themes,
   recentDecisions,
   recentUpdates,
   sessions,
 }: Props) {
   return (
     <div className="space-y-12">
-      <section className="space-y-3 rounded-xl bg-brand-gradient px-5 py-7 text-primary-ink sm:px-8">
-        <h1 className="text-2xl font-bold sm:text-3xl">{SITE_NAME}</h1>
-        <p className="leading-relaxed">{SITE_DESCRIPTION}</p>
+      {/*
+       * サイトの名前と説明、検索の入口。AI チャット（#36）を足すときは、
+       * この帯の検索の近くに入口を置く。
+       */}
+      <section className="space-y-5 rounded-xl bg-brand-gradient px-5 py-7 text-primary-ink sm:px-8">
+        <div className="space-y-3">
+          <h1 className="text-2xl font-bold sm:text-3xl">{SITE_NAME}</h1>
+          <p className="leading-relaxed">{SITE_DESCRIPTION}</p>
+        </div>
+        <SearchForm tone="onBrand" />
         <p>
           <Link
             href="/glossary"
@@ -133,7 +205,9 @@ export default function HomePage({
         <p>議案の情報を準備しています。</p>
       )}
 
-      <RecentUpdates updates={recentUpdates} />
+      <ThemeSection themes={themes} />
+
+      <FeaturedBills bills={featuredBills} />
 
       {recentDecisions.length > 0 && (
         <section aria-labelledby="recent-decisions" className="space-y-2">
@@ -152,6 +226,8 @@ export default function HomePage({
           </ul>
         </section>
       )}
+
+      <RecentUpdates updates={recentUpdates} />
 
       {sessions.length > 0 && (
         <section aria-labelledby="sessions" className="space-y-3">

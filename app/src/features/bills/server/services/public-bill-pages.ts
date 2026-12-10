@@ -26,6 +26,11 @@ import {
 import { findCorrectionsByBillId } from "#src/features/corrections/server/repositories/correction-repository.ts";
 import { countPublishedPetitionsBySessionId } from "#src/features/petitions/server/repositories/petition-repository.ts";
 import type { Correction } from "#src/features/site-policies/shared/types/policy-document.ts";
+import { findThemesForBill } from "#src/features/themes/server/repositories/theme-repository.ts";
+import {
+  type ThemeLink,
+  toThemeLink,
+} from "#src/features/themes/shared/types/theme-summary.ts";
 import type { Database } from "#src/lib/database.ts";
 import {
   BILL_STATUSES,
@@ -162,10 +167,30 @@ function groupBySeries(items: readonly BillListItem[]): BillSeriesGroup[] {
   return groups;
 }
 
-export type RecentDecision = {
+/** 会期をまたぐ一覧（最近の議決・注目の議案・テーマ・検索）の1件。会期の名前も出す。 */
+export type SessionBillEntry = {
   session: { slug: string; name: string };
   bill: BillListItem;
 };
+
+export type RecentDecision = SessionBillEntry;
+
+/** 議案と会期を、会期をまたぐ一覧の1件にする。 */
+export function toSessionBillEntry(
+  { bill, session }: { bill: Bill; session: AssemblySession },
+  today: string
+): SessionBillEntry {
+  return {
+    session: {
+      slug: formatAssemblySessionSlug(session),
+      name: formatAssemblySessionName(session),
+    },
+    bill: toBillListItem(
+      bill,
+      getAssemblySessionStatus(session, today) === "closed"
+    ),
+  };
+}
 
 export type HomePageData = {
   featured: {
@@ -218,16 +243,7 @@ export async function loadHomePage(
 
   return {
     featured,
-    recentDecisions: recent.map(({ bill, session }) => ({
-      session: {
-        slug: formatAssemblySessionSlug(session),
-        name: formatAssemblySessionName(session),
-      },
-      bill: toBillListItem(
-        bill,
-        getAssemblySessionStatus(session, today) === "closed"
-      ),
-    })),
+    recentDecisions: recent.map((entry) => toSessionBillEntry(entry, today)),
     sessions: sessions.map((session) =>
       toSessionSummary(session, today, countBySession.get(session.id) ?? 0)
     ),
@@ -322,6 +338,8 @@ export type BillPageData = {
   explanations: ExplanationPanels | null;
   /** この議案の訂正の記録（新しい順）。 */
   corrections: Correction[];
+  /** この議案に付いているテーマ（並び順）。 */
+  themes: ThemeLink[];
 };
 
 /**
@@ -331,7 +349,7 @@ export type BillPageData = {
 export function buildBillPageData(
   detail: BillDetail,
   today: string,
-  extras: Pick<BillPageData, "explanations" | "corrections">
+  extras: Pick<BillPageData, "explanations" | "corrections" | "themes">
 ): BillPageData {
   const summary = toSessionSummary(detail.session, today, 0);
   const item = toBillListItem(detail.bill, summary.status === "closed");
@@ -374,12 +392,14 @@ export async function loadBillPage(
     return null;
   }
   // 解説は、公開したものの公開した版だけを読む。
-  const [explanations, corrections] = await Promise.all([
+  const [explanations, corrections, themes] = await Promise.all([
     findPublishedExplanations(db, detail.bill.id),
     findCorrectionsByBillId(db, detail.bill.id),
+    findThemesForBill(db, detail.bill.id),
   ]);
   return buildBillPageData(detail, today, {
     explanations: buildExplanationPanels(explanations),
     corrections,
+    themes: themes.map(toThemeLink),
   });
 }

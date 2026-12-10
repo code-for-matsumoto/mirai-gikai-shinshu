@@ -37,6 +37,7 @@ export const loader = defineHandler(async (c) => {
       sessionId: filter.session,
       publishStatus: filter.status,
       kind: filter.kind,
+      featured: filter.featured === "1",
     }),
     findPendingCandidatesForAdmin(db, { sessionId: filter.session }),
   ]);

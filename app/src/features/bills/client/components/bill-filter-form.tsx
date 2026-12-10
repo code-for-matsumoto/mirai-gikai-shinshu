@@ -27,7 +27,7 @@ export function BillFilterForm({
     <form
       method="get"
       action="/admin/bills"
-      className="grid gap-3 rounded bg-surface-muted p-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end"
+      className="grid gap-3 rounded bg-surface-muted p-3 sm:grid-cols-[1fr_auto_auto_auto_auto] sm:items-end"
     >
       <div className="space-y-1">
         <label htmlFor="filter-session" className="block text-sm">
@@ -82,6 +82,19 @@ export function BillFilterForm({
             </option>
           ))}
         </select>
+      </div>
+      <div className="flex min-h-11 items-center gap-2">
+        <input
+          id="filter-featured"
+          type="checkbox"
+          name="featured"
+          value="1"
+          defaultChecked={filter.featured === "1"}
+          className="size-5"
+        />
+        <label htmlFor="filter-featured" className="text-sm">
+          注目の議案だけ
+        </label>
       </div>
       <button type="submit" className={buttonClassName("secondary")}>
         <Filter aria-hidden="true" className="size-4" />

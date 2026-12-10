@@ -29,6 +29,7 @@ import {
   findBillDetailForAdmin,
   findBillPathSources,
   replaceBillDeliberationSteps,
+  setBillFeatured,
   updateBillForAdmin,
   updateBillPublishStatus,
 } from "#src/features/bills/server/repositories/bill-repository.ts";
@@ -53,6 +54,13 @@ import {
 } from "#src/features/corrections/server/repositories/correction-repository.ts";
 import { correctionFormSchema } from "#src/features/corrections/shared/utils/correction-form.ts";
 import { getPublicPathsForCorrection } from "#src/features/corrections/shared/utils/public-correction-paths.ts";
+import {
+  findThemes,
+  findThemesForBill,
+  replaceBillThemes,
+} from "#src/features/themes/server/repositories/theme-repository.ts";
+import { getPublicPathsForBillThemes } from "#src/features/themes/shared/utils/public-theme-paths.ts";
+import { billThemesFormSchema } from "#src/features/themes/shared/utils/theme-forms.ts";
 
 export type Props = InferProps<typeof loader>;
 
@@ -78,15 +86,25 @@ export const loader = defineHandler(async (c) => {
   if (!detail) {
     return c.notFound();
   }
-  const [shell, candidates, explanations, previewToken, events, corrections] =
-    await Promise.all([
-      loadAdminShell(db, admin, c.req.query()),
-      findPendingCandidatesForAdmin(db, { billId: detail.bill.id }),
-      findExplanationsForAdmin(db, detail.bill.id),
-      findPreviewToken(db, detail.bill.id),
-      findPublishEventsForAdmin(db, detail.bill.id),
-      findCorrectionsByBillId(db, detail.bill.id),
-    ]);
+  const [
+    shell,
+    candidates,
+    explanations,
+    previewToken,
+    events,
+    corrections,
+    themes,
+    billThemes,
+  ] = await Promise.all([
+    loadAdminShell(db, admin, c.req.query()),
+    findPendingCandidatesForAdmin(db, { billId: detail.bill.id }),
+    findExplanationsForAdmin(db, detail.bill.id),
+    findPreviewToken(db, detail.bill.id),
+    findPublishEventsForAdmin(db, detail.bill.id),
+    findCorrectionsByBillId(db, detail.bill.id),
+    findThemes(db),
+    findThemesForBill(db, detail.bill.id),
+  ]);
   const { bill, session, steps } = detail;
   return {
     shell,
@@ -122,6 +140,8 @@ export const loader = defineHandler(async (c) => {
       : null,
     events,
     corrections,
+    themes: themes.map((theme) => ({ id: theme.id, name: theme.name })),
+    selectedThemeIds: billThemes.map((theme) => theme.id),
     today: toJapanDate(new Date()),
     now: new Date().toISOString(),
   };
@@ -300,6 +320,89 @@ export const actions = {
       });
     }
   ),
+
+  // テーマを、チェックしたものに置き換える。議案の保存と同じく、操作の記録には残さない。
+  saveThemes: defineHandler.withValidator({ body: billThemesFormSchema })(
+    async (c, { body }) => {
+      requireAdmin(c);
+      const billId = billIdOf(c);
+      const detail =
+        billId === null ? null : await findBillDetailForAdmin(db, billId);
+      if (!detail) {
+        return c.notFound();
+      }
+      const { added, removed } = await replaceBillThemes(
+        db,
+        detail.bill.id,
+        body.themeIds
+      );
+      if (
+        detail.bill.publishStatus === "published" &&
+        added.length + removed.length > 0
+      ) {
+        // 議案のページ（テーマのリンク）、トップ（テーマの件数）、付いている・外したテーマのページ。
+        await purgeBillPages(detail.bill.id);
+        await purgeCache({
+          paths: getPublicPathsForBillThemes(
+            removed.map((theme) => theme.slug)
+          ),
+        });
+      }
+      return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
+        kind: "bill_themes_saved",
+      });
+    }
+  ),
+
+  // 注目の議案にする（トップの「注目の議案」に出す。公開している議案だけが出る）。
+  feature: defineHandler(async (c) => {
+    const admin = requireAdmin(c);
+    const billId = billIdOf(c);
+    const detail =
+      billId === null ? null : await findBillDetailForAdmin(db, billId);
+    if (!detail) {
+      return c.notFound();
+    }
+    const changed = await setBillFeatured(db, detail.bill.id, true);
+    if (changed) {
+      await recordAuditLog(
+        db,
+        billAuditEntry(admin, detail.bill, "bill_featured")
+      );
+      if (detail.bill.publishStatus === "published") {
+        await purgeCache({ paths: ["/"] });
+      }
+    }
+    return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
+      kind: "featured",
+      count: changed ? 1 : 0,
+    });
+  }),
+
+  // 注目の議案から外す。
+  unfeature: defineHandler(async (c) => {
+    const admin = requireAdmin(c);
+    const billId = billIdOf(c);
+    const detail =
+      billId === null ? null : await findBillDetailForAdmin(db, billId);
+    if (!detail) {
+      return c.notFound();
+    }
+    const changed = await setBillFeatured(db, detail.bill.id, false);
+    if (changed) {
+      await recordAuditLog(
+        db,
+        billAuditEntry(admin, detail.bill, "bill_unfeatured")
+      );
+      if (detail.bill.publishStatus === "published") {
+        await purgeCache({ paths: ["/"] });
+      }
+    }
+    return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
+      kind: "unfeatured",
+      count: changed ? 1 : 0,
+    });
+  }),
 
   // この議案の変更の候補を反映する。
   applyCandidate: defineHandler.withValidator({ body: candidateSchema })(

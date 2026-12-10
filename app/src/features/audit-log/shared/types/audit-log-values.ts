@@ -15,6 +15,8 @@
  * - roster_*: 名簿の版の公開・「公開しない」
  * - petition_*: 請願・陳情の公開の状態の変更
  * - error_report_*: 読んだ人からの誤りの報告を対応済みにした・未対応に戻した（本文は残さない）
+ * - bill_featured・bill_unfeatured: 「注目の議案」の指定と解除（トップに出すかどうか）
+ * - theme_*: テーマの追加・編集・削除（議案への付け外しは、議案の保存と同じく残さない）
  */
 export const AUDIT_LOG_ACTIONS = [
   "admin_created",
@@ -41,11 +43,16 @@ export const AUDIT_LOG_ACTIONS = [
   "petition_unpublished",
   "error_report_resolved",
   "error_report_reopened",
+  "bill_featured",
+  "bill_unfeatured",
+  "theme_created",
+  "theme_updated",
+  "theme_deleted",
 ] as const;
 export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
 
 /**
- * 何に対してか。解説・訂正・プレビューは、その議案（bill）を対象にする。
+ * 何に対してか。解説・訂正・プレビュー・注目の指定は、その議案（bill）を対象にする。
  * error_report は誤りの報告（error_reports.id）。
  */
 export const AUDIT_LOG_TARGET_TYPES = [
@@ -54,5 +61,6 @@ export const AUDIT_LOG_TARGET_TYPES = [
   "roster",
   "petition",
   "error_report",
+  "theme",
 ] as const;
 export type AuditLogTargetType = (typeof AUDIT_LOG_TARGET_TYPES)[number];

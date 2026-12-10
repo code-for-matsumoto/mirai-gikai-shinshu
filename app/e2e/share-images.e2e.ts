@@ -5,7 +5,11 @@ import { expect, test } from "./support/fixtures.ts";
 
 const NOVEMBER = "/sessions/2026-11-regular";
 
-for (const path of [NOVEMBER, `${NOVEMBER}/bills/governor-1`]) {
+for (const path of [
+  NOVEMBER,
+  `${NOVEMBER}/bills/governor-1`,
+  "/themes/childcare",
+]) {
   test(`${path} の og:image は、件名入りの PNG を返す`, async ({
     page,
     request,
@@ -15,7 +19,8 @@ for (const path of [NOVEMBER, `${NOVEMBER}/bills/governor-1`]) {
       .locator('meta[property="og:image"]')
       .getAttribute("content");
     // SNS が取りに行けるよう、絶対 URL にする。サイト共通の画像ではない。
-    expect(imageUrl).toMatch(/^https?:\/\/[^/]+\/og\/sessions\//);
+    expect(imageUrl).toMatch(`/og${path}`);
+    expect(imageUrl).toMatch(/^https?:\/\/[^/]+\/og\//);
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
       "content",
       "summary_large_image"
@@ -60,6 +65,7 @@ test.describe("下書き・ない議案の画像", () => {
     `/og${NOVEMBER}/bills/governor-999`,
     "/og/sessions/2026-12-regular",
     "/og/sessions/not-a-session",
+    "/og/themes/no-such-theme",
   ]) {
     test(`${path} は 404 で、画像を返さない`, async ({ request }) => {
       const response = await request.get(path, { maxRedirects: 0 });

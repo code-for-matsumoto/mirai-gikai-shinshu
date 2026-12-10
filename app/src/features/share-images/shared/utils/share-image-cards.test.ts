@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   billShareImageCard,
   sessionShareImageCard,
+  themeShareImageCard,
 } from "./share-image-cards.ts";
 
 describe("billShareImageCard", () => {
@@ -39,5 +40,14 @@ describe("sessionShareImageCard", () => {
       sessionShareImageCard({ name: "令和8年5月臨時会", numberLabel: null })
         .eyebrow
     ).toBe("長野県議会");
+  });
+});
+
+describe("themeShareImageCard", () => {
+  it("テーマの名前を件名にする（件数は入れない）", () => {
+    expect(themeShareImageCard({ name: "医療・福祉" })).toEqual({
+      eyebrow: "長野県議会 テーマから探す",
+      title: "医療・福祉に関わる議案",
+    });
   });
 });

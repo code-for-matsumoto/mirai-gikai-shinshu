@@ -1,5 +1,11 @@
-import { assemblySessions, billDeliberationSteps, bills } from "@schema";
-import { and, count, desc, eq, inArray, isNotNull, sql } from "void/db";
+import {
+  assemblySessions,
+  billDeliberationSteps,
+  billThemes,
+  bills,
+  themes,
+} from "@schema";
+import { and, count, desc, eq, inArray, isNotNull, isNull, sql } from "void/db";
 import type { AssemblySession } from "#src/features/assembly-sessions/server/repositories/assembly-session-repository.ts";
 import type { Database } from "#src/lib/database.ts";
 import {
@@ -21,6 +27,7 @@ export type NewBill = Omit<
   | "publishStatus"
   | "publishedAt"
   | "resultUpdatedAt"
+  | "featuredAt"
   | "createdAt"
   | "updatedAt"
 >;
@@ -267,6 +274,8 @@ export type BillFilterForAdmin = {
   sessionId?: number;
   publishStatus?: BillPublishStatus;
   kind?: BillKind;
+  /** true なら、注目の議案に指定したものだけ。 */
+  featured?: boolean;
 };
 
 /**
@@ -292,7 +301,8 @@ export async function findBillsForAdmin(
         filter.publishStatus === undefined
           ? undefined
           : eq(bills.publishStatus, filter.publishStatus),
-        filter.kind === undefined ? undefined : eq(bills.kind, filter.kind)
+        filter.kind === undefined ? undefined : eq(bills.kind, filter.kind),
+        filter.featured ? isNotNull(bills.featuredAt) : undefined
       )
     );
   return rows
@@ -442,6 +452,71 @@ export async function findBillPathSources(
         .innerJoin(assemblySessions, eq(bills.sessionId, assemblySessions.id))
         .where(inArray(bills.id, idChunk)))
     );
+    // 付いているテーマ（テーマの一覧とテーマのページも消すため）。
+    const themeRows = await db
+      .select({ billId: billThemes.billId, slug: themes.slug })
+      .from(billThemes)
+      .innerJoin(themes, eq(billThemes.themeId, themes.id))
+      .where(inArray(billThemes.billId, idChunk));
+    for (const source of sources) {
+      const slugs = themeRows
+        .filter((row) => row.billId === source.bill.id)
+        .map((row) => row.slug);
+      if (slugs.length > 0) {
+        source.themeSlugs = slugs;
+      }
+    }
   }
   return sources;
+}
+
+/**
+ * 注目の議案に指定する・外す。状態が変わったときだけ true を返す
+ * （指定済みの議案をもう一度指定しても、指定した日時は変えない）。
+ */
+export async function setBillFeatured(
+  db: Database,
+  billId: number,
+  featured: boolean
+): Promise<boolean> {
+  const changed = await db
+    .update(bills)
+    .set({ featuredAt: featured ? NOW : null })
+    .where(
+      and(
+        eq(bills.id, billId),
+        featured ? isNull(bills.featuredAt) : isNotNull(bills.featuredAt)
+      )
+    )
+    .returning({ id: bills.id });
+  return changed.length > 0;
+}
+
+/**
+ * 公開ページ用。注目の議案のうち、公開しているものを、新しく指定した順に返す。
+ * 下書きのまま指定した議案は、公開するまで出さない。
+ */
+export async function findFeaturedPublishedBills(
+  db: Database,
+  limit: number
+): Promise<BillWithSession[]> {
+  return db
+    .select({ bill: bills, session: assemblySessions })
+    .from(bills)
+    .innerJoin(assemblySessions, eq(bills.sessionId, assemblySessions.id))
+    .where(and(isPublished, isNotNull(bills.featuredAt)))
+    .orderBy(desc(bills.featuredAt), desc(bills.id))
+    .limit(limit);
+}
+
+/** 管理画面用。注目の議案を、下書きも含めて、新しく指定した順に返す。 */
+export async function findFeaturedBillsForAdmin(
+  db: Database
+): Promise<BillWithSession[]> {
+  return db
+    .select({ bill: bills, session: assemblySessions })
+    .from(bills)
+    .innerJoin(assemblySessions, eq(bills.sessionId, assemblySessions.id))
+    .where(isNotNull(bills.featuredAt))
+    .orderBy(desc(bills.featuredAt), desc(bills.id));
 }

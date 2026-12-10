@@ -20,6 +20,7 @@ describe("toBillListItem", () => {
           decidedOn: "2026-12-04",
           result: "passed_as_is",
           publishStatus: "published",
+          featuredAt: "2026-12-10T01:00:00Z",
         },
         context
       )
@@ -34,6 +35,7 @@ describe("toBillListItem", () => {
       decided: true,
       publishStatus: "published",
       hasPendingCandidate: true,
+      featured: true,
     });
   });
 
@@ -54,5 +56,6 @@ describe("toBillListItem", () => {
     );
     expect(item.resultLabel).toBe("審議中");
     expect(item.hasPendingCandidate).toBe(false);
+    expect(item.featured).toBe(false);
   });
 });
