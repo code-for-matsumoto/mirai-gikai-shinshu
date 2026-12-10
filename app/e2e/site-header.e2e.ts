@@ -1,0 +1,117 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./support/fixtures.ts";
+import { waitForHydration } from "./support/page-checks.ts";
+
+// ヘッダーの案内。スマホの幅では「メニュー」のボタンで開閉し、PC の幅では並べて出す。
+
+const NAV_LABELS = [
+  "定例会",
+  "当初予算",
+  "テーマ",
+  "検索",
+  "議員・会派",
+  "用語集",
+  "このサイトについて",
+];
+
+function siteNav(page: Page) {
+  return page.getByRole("navigation", { name: "サイト内の案内" });
+}
+
+function menuButton(page: Page) {
+  return siteNav(page).locator("summary");
+}
+
+test.describe("スマホの幅", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("「メニュー」を押すと案内が開き、選ぶとそのページに移って閉じる", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    // 選んだあとに閉じるのは、画面の JavaScript が動き出してから。
+    await waitForHydration(page);
+    const nav = siteNav(page);
+    await expect(menuButton(page)).toHaveText("メニュー");
+    // 閉じている間は、案内のリンクは見えず、キーボードでも止まらない。
+    await expect(nav.getByRole("link")).toHaveCount(0);
+
+    await menuButton(page).click();
+    await expect(nav.getByRole("link")).toHaveText(NAV_LABELS);
+
+    await nav.getByRole("link", { name: "用語集" }).click();
+    await expect(page).toHaveURL(/\/glossary$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // ヘッダーはページを移っても残るので、開いたままにならないことを確かめる。
+    await expect(nav.getByRole("link")).toHaveCount(0);
+  });
+
+  test("キーボードで開け、Esc で閉じるとボタンにフォーカスが戻る", async ({
+    page,
+  }) => {
+    await page.goto("/glossary");
+    // Esc で閉じるのは、画面の JavaScript が動き出してから。
+    await waitForHydration(page);
+    const nav = siteNav(page);
+    await menuButton(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(nav.getByRole("link")).toHaveCount(NAV_LABELS.length);
+
+    await page.keyboard.press("Tab");
+    await expect(nav.getByRole("link", { name: "定例会" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(nav.getByRole("link")).toHaveCount(0);
+    await expect(menuButton(page)).toBeFocused();
+  });
+
+  // 幅 320 は、WCAG 2.1 の 1.4.10（リフロー）が求める幅。
+  for (const width of [320, 390]) {
+    test(`幅 ${width} で、サイト名と「メニュー」が重ならずに1行に並ぶ`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto("/");
+      const home = page.getByRole("banner").getByRole("link").first();
+      const homeBox = await home.boundingBox();
+      const buttonBox = await menuButton(page).boundingBox();
+      if (!homeBox || !buttonBox) {
+        throw new Error("ヘッダーの部品の位置を取れませんでした。");
+      }
+      expect(buttonBox.x).toBeGreaterThan(homeBox.x + homeBox.width);
+      expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(width);
+      // 押しやすい大きさ（44px 以上）にしてある。
+      expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+      const scrollWidth = await page.evaluate(
+        () => document.documentElement.scrollWidth
+      );
+      expect(scrollWidth).toBeLessThanOrEqual(width);
+    });
+  }
+
+  test.describe("画面の JavaScript が動かないとき", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("「メニュー」で案内が開き、リンクで移れる", async ({ page }) => {
+      await page.goto("/");
+      const nav = siteNav(page);
+      await menuButton(page).click();
+      await expect(nav.getByRole("link")).toHaveText(NAV_LABELS);
+      await nav.getByRole("link", { name: "議員・会派" }).click();
+      await expect(page).toHaveURL(/\/members$/);
+      // 読み込み直したページでは、閉じた状態から始まる。
+      await expect(nav.getByRole("link")).toHaveCount(0);
+    });
+  });
+});
+
+test.describe("PC の幅", () => {
+  test("案内を並べて出し、「メニュー」のボタンは出さない", async ({ page }) => {
+    await page.goto("/");
+    const nav = siteNav(page);
+    await expect(nav.getByRole("link")).toHaveText(NAV_LABELS);
+    await expect(menuButton(page)).toBeHidden();
+
+    await nav.getByRole("link", { name: "当初予算" }).click();
+    await expect(page).toHaveURL(/\/budgets$/);
+  });
+});
