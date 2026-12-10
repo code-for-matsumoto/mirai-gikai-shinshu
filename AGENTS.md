@@ -225,7 +225,12 @@ Void は Cloudflare の名前付き環境を扱えず、作ったリソースの
 | `BETTER_AUTH_SECRET` | Cloudflare（Worker の secret） | セッションの署名。最初のデプロイで Void が作る。デプロイ先ごとに別の値 |
 | LLM の API キーなど | Cloudflare（Worker の secret） | `node scripts/with-target.ts <デプロイ先> void secret put <名前>` で入れる。値は聞かれてから入力する |
 
-`CLOUDFLARE_API_TOKEN` は、Cloudflare のダッシュボードで作る（プロフィール → API トークン）。テンプレート「Edit Cloudflare Workers」を元に、D1 の Edit を足し、アカウントを Code for Matsumoto のものに絞る。GitHub には、リポジトリの Settings → Secrets and variables → Actions で登録する。
+`CLOUDFLARE_API_TOKEN` は、Cloudflare のダッシュボードの「Account API tokens」の画面で作る。
+
+1. 「Create Token」を押し、テンプレート「Edit Cloudflare Workers」を選ぶ
+2. 権限に「D1 Edit」を足す（テンプレートには D1 が入っていない。デプロイのときにマイグレーションを当てるのに要る）
+3. 対象のアカウントを、Code for Matsumoto のものだけにする
+4. できたトークンを、GitHub のリポジトリの Settings → Secrets and variables → Actions に、`CLOUDFLARE_API_TOKEN` の名前で登録する
 
 手元からのデプロイは、ブラウザでログインして行う（`npx void cloudflare login`。確認は `npx void cloudflare status`）。API トークンは要らない。
 
