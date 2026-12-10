@@ -1,5 +1,5 @@
 import { assemblySessions } from "@schema";
-import { and, desc, eq } from "void/db";
+import { and, desc, eq, sql } from "void/db";
 import type { Database } from "#src/lib/database.ts";
 import type { AssemblySessionKind } from "../../shared/types/assembly-session-values.ts";
 
@@ -58,4 +58,27 @@ export async function findAssemblySessionByTerm(
       )
     );
   return session ?? null;
+}
+
+/**
+ * 県議会サイトから読んだ事実（出典の URL・開会日・閉会日）で会期を更新する。
+ * 渡した列だけを変える。
+ */
+export async function updateAssemblySessionFacts(
+  db: Database,
+  id: number,
+  values: Partial<
+    Pick<NewAssemblySession, "sourceUrl" | "openedOn" | "closedOn">
+  >
+): Promise<void> {
+  if (Object.keys(values).length === 0) {
+    return;
+  }
+  await db
+    .update(assemblySessions)
+    .set({
+      ...values,
+      updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`,
+    })
+    .where(eq(assemblySessions.id, id));
 }

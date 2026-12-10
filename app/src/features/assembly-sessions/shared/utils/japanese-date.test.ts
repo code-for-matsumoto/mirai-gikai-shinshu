@@ -3,6 +3,7 @@ import {
   formatJapaneseDate,
   formatJapaneseEraYear,
   isIsoDate,
+  parseJapaneseDate,
   toJapaneseEraYear,
 } from "./japanese-date.ts";
 
@@ -63,5 +64,24 @@ describe("formatJapaneseDate", () => {
 
   it("読めない日付はそのまま返す", () => {
     expect(formatJapaneseDate("未定")).toBe("未定");
+  });
+});
+
+describe("parseJapaneseDate", () => {
+  it("和暦の日付を YYYY-MM-DD にする", () => {
+    expect(parseJapaneseDate("令和8年12月4日")).toBe("2026-12-04");
+    expect(parseJapaneseDate("平成31年4月30日")).toBe("2019-04-30");
+  });
+
+  it("元年・全角の数字・空白を読む", () => {
+    expect(parseJapaneseDate("令和元年５月１日")).toBe("2019-05-01");
+    expect(parseJapaneseDate(" 令和8年 10月6日 ")).toBe("2026-10-06");
+  });
+
+  it("読めないものと暦にない日付は null", () => {
+    expect(parseJapaneseDate("12月4日")).toBeNull();
+    expect(parseJapaneseDate("令和8年2月30日")).toBeNull();
+    expect(parseJapaneseDate("大正8年1月1日")).toBeNull();
+    expect(parseJapaneseDate("")).toBeNull();
   });
 });

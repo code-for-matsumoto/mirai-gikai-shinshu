@@ -1,0 +1,119 @@
+import { sql } from "void/db";
+import {
+  check,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "void/schema-d1";
+import {
+  BILL_CHANGE_CANDIDATE_STATUSES,
+  type BillFieldChange,
+} from "#src/features/assembly-site/shared/types/bill-change-candidate-values.ts";
+import {
+  FETCH_OUTCOMES,
+  FETCHED_PAGE_KINDS,
+} from "#src/features/assembly-site/shared/types/fetch-record-values.ts";
+import { assemblySessions } from "./assembly-sessions.ts";
+import { bills } from "./bills.ts";
+import { isOneOf } from "./sql-checks.ts";
+
+const NOW = sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`;
+
+/**
+ * 県議会サイトの取得記録。取得するたびに1行足す。ページの本文は保存しない。
+ * 更新の検知（内容のハッシュ）と、出典の「最終確認日」の表示に使う。
+ */
+export const fetchRecords = sqliteTable(
+  "fetch_records",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    url: text("url").notNull(),
+    pageKind: text("page_kind", { enum: FETCHED_PAGE_KINDS }).notNull(),
+    // 会期のページ・会期日程・議案の一覧なら、その会期。
+    sessionId: integer("session_id").references(() => assemblySessions.id, {
+      onDelete: "set null",
+    }),
+    fetchedAt: text("fetched_at").notNull().default(NOW),
+    // 通信に失敗したときは空。
+    httpStatus: integer("http_status"),
+    // 本文の SHA-256（16進）。本文を受け取れなかったときは空。
+    contentHash: text("content_hash"),
+    // 前回うまく読めたときから、本文が変わったか。本文がなければ空。
+    changed: integer("changed", { mode: "boolean" }),
+    outcome: text("outcome", { enum: FETCH_OUTCOMES }).notNull(),
+    // 失敗の種類（ParseErrorKind など）と内容。
+    errorKind: text("error_kind"),
+    errorMessage: text("error_message"),
+    // 反映した件数など（JSON）。
+    summary: text("summary", { mode: "json" }).$type<Record<string, unknown>>(),
+  },
+  (table) => [
+    index("fetch_records_url_fetched_at_idx").on(table.url, table.fetchedAt),
+    check(
+      "fetch_records_page_kind_check",
+      isOneOf(table.pageKind, FETCHED_PAGE_KINDS)
+    ),
+    check(
+      "fetch_records_outcome_check",
+      isOneOf(table.outcome, FETCH_OUTCOMES)
+    ),
+    check(
+      "fetch_records_changed_check",
+      sql`${table.changed} is null or ${table.changed} in (0, 1)`
+    ),
+    check(
+      "fetch_records_error_check",
+      sql`(${table.outcome} = 'succeeded') = (${table.errorKind} is null)`
+    ),
+    check(
+      "fetch_records_summary_check",
+      sql`${table.summary} is null or json_valid(${table.summary})`
+    ),
+  ]
+);
+
+/**
+ * 公開済みの議案について、県議会サイトの内容が DB と違うときに残す「変更の候補」。
+ * 公開済みの議案は取り込みで書き換えず、管理者が反映する・しないを選ぶ。
+ * changes は、どの列が何から何に変わるかの配列（JSON）。
+ */
+export const billChangeCandidates = sqliteTable(
+  "bill_change_candidates",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    billId: integer("bill_id")
+      .notNull()
+      .references(() => bills.id, { onDelete: "cascade" }),
+    changes: text("changes", { mode: "json" })
+      .notNull()
+      .$type<BillFieldChange[]>(),
+    // 違いを見つけたページ。
+    sourceUrl: text("source_url").notNull(),
+    status: text("status", { enum: BILL_CHANGE_CANDIDATE_STATUSES })
+      .notNull()
+      .default("pending"),
+    detectedAt: text("detected_at").notNull().default(NOW),
+    resolvedAt: text("resolved_at"),
+  },
+  (table) => [
+    index("bill_change_candidates_bill_id_idx").on(table.billId),
+    // 判断待ちの候補は、1つの議案に1つまで。
+    uniqueIndex("bill_change_candidates_pending_unique")
+      .on(table.billId)
+      .where(sql`${table.status} = 'pending'`),
+    check(
+      "bill_change_candidates_status_check",
+      isOneOf(table.status, BILL_CHANGE_CANDIDATE_STATUSES)
+    ),
+    check(
+      "bill_change_candidates_changes_check",
+      sql`json_valid(${table.changes}) and json_type(${table.changes}) = 'array' and json_array_length(${table.changes}) > 0`
+    ),
+    check(
+      "bill_change_candidates_resolved_at_check",
+      sql`(${table.status} = 'pending') = (${table.resolvedAt} is null)`
+    ),
+  ]
+);
