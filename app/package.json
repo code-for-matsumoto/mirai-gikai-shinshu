@@ -19,9 +19,13 @@
     "deploy:staging": "node scripts/with-target.ts staging void deploy --platform cloudflare",
     "deploy:production": "node scripts/with-target.ts production void deploy --platform cloudflare",
     "admin:create": "node scripts/create-admin.ts",
+    "ai:verify": "node --env-file-if-exists=.env scripts/verify-ai-gateway.ts",
     "postinstall": "void prepare"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.115",
+    "@ai-sdk/openai": "^4.0.130",
+    "ai": "^7.1.1",
     "better-auth": "^1.7.29",
     "hono": "^4.11.9",
     "react": "^19.2.4",

@@ -38,13 +38,14 @@
 | `workflows/` | Cloudflare Workflows |
 | `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts` |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
+| `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
 | `src/components/` | 複数の feature で使う部品。`layout/`（ヘッダー・フッター）と `ui/`（ボタンなどの汎用の部品） |
-| `src/lib/` | 共通の定数と型（`site.ts`、`database.ts`） |
+| `src/lib/` | 共通の定数と型（`site.ts`、`database.ts`、`cloudflare-account.ts`） |
 | `src/styles/` | `globals.css`（カラートークン） |
 | `public/` | そのまま配信するファイル。ロゴのマーク（`logo-mark.svg`）、`apple-touch-icon.png`、共有用の画像（`ogp.png`） |
 | `src/test-utils/` | テストの道具（`create-test-db.ts`） |
-| `scripts/` | 手元と CI で実行するスクリプト（デプロイ、管理者の作成） |
+| `scripts/` | 手元と CI で実行するスクリプト（デプロイ、管理者の作成、AI Gateway の確認） |
 | `deploy/` | デプロイ先ごとの、Cloudflare のリソースの ID の記録（`staging.lock.json`・`production.lock.json`）。Void が書く。コミットする |
 | `.void/` | Void が生成するファイルと、ローカルの DB。コミットしない |
 
@@ -132,7 +133,10 @@ pnpm build
 pnpm db:generate  # スキーマか認証の設定を変えたあと、マイグレーションを作る
 pnpm deploy:staging                # ステージングにデプロイする（下の「デプロイ」）
 pnpm admin:create --target local --email <メールアドレス> --name <表示名>  # 管理者を作る
+pnpm ai:verify    # AI Gateway 経由で LLM の機能が通るかを確かめる（実際に API を呼ぶ。料金がかかる）
 ```
+
+ローカルの環境変数は `app/.env` に置く（コミットしない。Void は `.env.example` などほかの名前のファイルを読まないので、変数の名前は `env.ts` で確かめる）。`pnpm dev` は Void が `.env` を読む。`scripts/` のスクリプトは `node --env-file-if-exists=.env` で読む（`pnpm ai:verify` はそうしてある）。`.env` の中身を表示しない。
 
 移行元（本家の構成）。リポジトリのルートで実行する。
 
@@ -157,9 +161,20 @@ pnpm test
 - **日付は `YYYY-MM-DD` の文字列で持つ。** タイムゾーンで日がずれないようにするため。和暦の表示は `assembly-sessions/shared/utils/japanese-date.ts` を使う
 - **下書き／公開を持つデータは、読み出しを公開ページ用と管理画面用に分ける。** 公開ページ用（`findPublished…`）は公開したものだけを返し、管理画面用（`…ForAdmin`）は下書きも返す。公開ページ用が下書きを返さないことをテストする（例: `bills/server/repositories/bill-repository.ts`）
 - **モックは最小限にする。** テストしたいロジックを純粋関数に切り出してからテストする。LLM などの外部 API は、インターフェースを定義して差し替える
-- **LLM は Vercel AI SDK（`ai`）で呼ぶ。** `void/ai` を主経路にしない（構造化出力とツール呼び出しの仕組みがないため）
+- **LLM は Vercel AI SDK（`ai`）で呼ぶ。** `void/ai` を主経路にしない（構造化出力とツール呼び出しの仕組みがないため）。呼び方は下の「LLM の呼び方」
 - **規約・方針のページ（利用規約・プライバシーポリシー・免責事項・編集方針・訂正の履歴）の文面は、`app/src/features/site-policies/shared/data/` に置く。** 情報を集める機能（AI チャット・インタビュー・誤りの報告・計測など）を作るときは、始める前にプライバシーポリシーを書き換える。いまは案で、`policy-status.ts` の `LEGAL_PAGES_ARE_DRAFT` が `true` の間は「このページは案です」と、決まっていない箇所（`tentative`）に「確認中」を出す。運営者の確認が済んだら、`tentative` をすべて外してから `false` にする（残っているとテストが失敗する）
 - **公開ページの応答に `Set-Cookie` を付けない。** エッジキャッシュが効かなくなる。匿名セッションは、チャットやインタビューを始めた時点で API から発行する
+
+### LLM の呼び方
+
+- すべての呼び出しを、Cloudflare AI Gateway のプロバイダ別のネイティブ経路に通す。モデルは `src/features/ai/server/create-language-model.ts` の `createLanguageModel(モデルの ID, 設定)` で作る。`@ai-sdk/openai`・`@ai-sdk/anthropic` の `openai`・`anthropic`（既定のインスタンス）や、`createOpenAI`・`createAnthropic` を、ほかの場所で直接使わない。プロバイダ固有のツール（OpenAI の Web 検索など）は、`createOpenAIProvider`・`createAnthropicProvider` で作ったプロバイダから使う
+- 使ってよいモデルは `src/features/ai/shared/types/ai-model-values.ts` の `AI_MODELS`。用途ごとのモデルは、ここの ID から選ぶ。足すときは、プロバイダの API で ID が使えることを確かめてから足す
+- 設定は、`pages/`・`routes/`・`workflows/` で `void/env` の `env` を `readAiGatewayConfig(env)` に渡して作る（`src/features/ai/server/ai-gateway-settings.ts`）。`src/` の中で `process.env` や Worker の `env` を読まない
+- すべてのリクエストに、`cf-aig-authorization`（Gateway の認証）と `cf-aig-collect-log-payload: false`（Gateway のログに本文を残さない）を付ける。Anthropic には `anthropic-workspace-id` も付ける（今のキーは、これがないと 400 になる）。どれも `createLanguageModel` が付けるので、呼ぶ側で足さない
+- 環境変数: `CLOUDFLARE_AI_GATEWAY_ID`・`CLOUDFLARE_AI_GATEWAY_TOKEN`・`OPENAI_API_KEY`・`ANTHROPIC_API_KEY`・`ANTHROPIC_WORKSPACE_ID`（`env.ts` に宣言してある。アカウントの ID は `src/lib/cloudflare-account.ts`）。足りないと、欠けている変数の名前つきのエラーになる
+- プロンプトと、モデルが返した本文を、ログ・エラーの文言・外部の監視サービスに出さない。確かめるときは、トークン数や長さだけを出す
+- `ai` は v7。構造化出力は `generateText` の `output: Output.object({ schema })` で書く（`generateObject` はない）。system のメッセージは `messages` ではなく `instructions` に渡す（Anthropic のプロンプトキャッシュの指定も `instructions` の `providerOptions` に書く）
+- Gateway 経由で、OpenAI の Web 検索、Anthropic のプロンプトキャッシュ、ストリーミング、推論トークンを含む使用量、構造化出力が通ることを確かめてある（Issue #3）。`pnpm ai:verify` でもう一度確かめられる
 
 ## コーディング規約
 
@@ -228,7 +243,7 @@ Void は Cloudflare の名前付き環境を扱えず、作ったリソースの
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | GitHub の Actions の secret | CI がデプロイに使う Cloudflare の API トークン |
 | `BETTER_AUTH_SECRET` | Cloudflare（Worker の secret） | セッションの署名。最初のデプロイで Void が作る。デプロイ先ごとに別の値 |
-| LLM の API キーなど | Cloudflare（Worker の secret） | `node scripts/with-target.ts <デプロイ先> void secret put <名前>` で入れる。値は聞かれてから入力する |
+| LLM の API キーなど（`env.ts` に宣言した名前） | Cloudflare（Worker の secret） | `node scripts/with-target.ts <デプロイ先> void secret put <名前>` で入れる。値は聞かれてから入力する。LLM を使う機能をデプロイする前に入れる |
 
 `CLOUDFLARE_API_TOKEN` は、Cloudflare のダッシュボードの「Account API tokens」の画面で作る。
 
