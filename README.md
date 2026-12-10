@@ -21,6 +21,7 @@ AGPL-3.0 第5条 (a) に基づき、改変の内容と日付をここに記録�
 |---|---|
 | 2026-12-08 | fork。README に fork 元と運営主体を明記（コードは本家と同一） |
 | 2026-12-08 | 本家向けのデプロイ用ワークフロー（Vercel・Cloud Run・Supabase プレビュー）と CODEOWNERS を削除。開発ルール（`AGENTS.md`）を長野県版向けに書き直し |
+| 2026-12-08 | 移行先のアプリの土台を `app/` に追加（Void（Hono + React + Vite）、Cloudflare D1、Better Auth、Cloudflare Workflows）。本家のコード（`web/`・`admin/` など）は、移し終えるまで参照用に残す |
 
 今後、次の改変を予定しています。
 

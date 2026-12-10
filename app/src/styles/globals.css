@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+/*
+ * カラートークン。色はここで定義し、画面では text-ink のように名前で使う。
+ * 仮の無彩色。ロゴ・primary カラーを決める Issue で差し替える。
+ */
+@theme {
+  --color-surface: #ffffff;
+  --color-surface-muted: #f4f4f5;
+  --color-ink: #18181b;
+  --color-ink-muted: #52525b;
+  --color-line: #d4d4d8;
+  --color-primary: #27272a;
+  --color-primary-ink: #ffffff;
+  --color-danger: #b91c1c;
+}
+
+body {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-family:
+    system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
