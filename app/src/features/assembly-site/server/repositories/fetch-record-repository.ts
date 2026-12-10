@@ -1,5 +1,5 @@
 import { fetchRecords } from "@schema";
-import { and, desc, eq } from "void/db";
+import { and, desc, eq, ne } from "void/db";
 import type { Database } from "#src/lib/database.ts";
 
 export type FetchRecord = typeof fetchRecords.$inferSelect;
@@ -48,4 +48,22 @@ export async function findFetchRecordsByUrl(
     .where(eq(fetchRecords.url, url))
     .orderBy(desc(fetchRecords.fetchedAt), desc(fetchRecords.id))
     .limit(limit);
+}
+
+/**
+ * 取得記録を、新しい順に返す（管理画面の「直近の取得記録」）。
+ * problemsOnly を立てると、うまく読めなかったもの（succeeded 以外）だけを返す。
+ */
+export async function findRecentFetchRecords(
+  db: Database,
+  options: { limit?: number; problemsOnly?: boolean } = {}
+): Promise<FetchRecord[]> {
+  return db
+    .select()
+    .from(fetchRecords)
+    .where(
+      options.problemsOnly ? ne(fetchRecords.outcome, "succeeded") : undefined
+    )
+    .orderBy(desc(fetchRecords.fetchedAt), desc(fetchRecords.id))
+    .limit(options.limit ?? 50);
 }

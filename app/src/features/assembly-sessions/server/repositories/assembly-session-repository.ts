@@ -1,7 +1,8 @@
 import { assemblySessions } from "@schema";
-import { and, desc, eq, sql } from "void/db";
+import { and, desc, eq, ne, sql } from "void/db";
 import type { Database } from "#src/lib/database.ts";
 import type { AssemblySessionKind } from "../../shared/types/assembly-session-values.ts";
+import type { SessionEditValues } from "../../shared/utils/session-edit-form.ts";
 
 export type AssemblySession = typeof assemblySessions.$inferSelect;
 export type NewAssemblySession = Omit<
@@ -81,4 +82,56 @@ export async function updateAssemblySessionFacts(
       updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`,
     })
     .where(eq(assemblySessions.id, id));
+}
+
+export type UpdateAssemblySessionResult =
+  | { ok: true }
+  | { ok: false; reason: "duplicate_term" | "duplicate_number" | "not_found" };
+
+/**
+ * 管理画面で編集した値で、会期を更新する。
+ * 同じ種別・年・月の会期、同じ回次の会期がほかにあれば、更新せずに理由を返す。
+ */
+export async function updateAssemblySessionForAdmin(
+  db: Database,
+  id: number,
+  values: SessionEditValues
+): Promise<UpdateAssemblySessionResult> {
+  const [sameTerm] = await db
+    .select({ id: assemblySessions.id })
+    .from(assemblySessions)
+    .where(
+      and(
+        eq(assemblySessions.kind, values.kind),
+        eq(assemblySessions.year, values.year),
+        eq(assemblySessions.month, values.month),
+        ne(assemblySessions.id, id)
+      )
+    );
+  if (sameTerm) {
+    return { ok: false, reason: "duplicate_term" };
+  }
+  if (values.sessionNumber !== null) {
+    const [sameNumber] = await db
+      .select({ id: assemblySessions.id })
+      .from(assemblySessions)
+      .where(
+        and(
+          eq(assemblySessions.sessionNumber, values.sessionNumber),
+          ne(assemblySessions.id, id)
+        )
+      );
+    if (sameNumber) {
+      return { ok: false, reason: "duplicate_number" };
+    }
+  }
+  const updated = await db
+    .update(assemblySessions)
+    .set({
+      ...values,
+      updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`,
+    })
+    .where(eq(assemblySessions.id, id))
+    .returning({ id: assemblySessions.id });
+  return updated.length > 0 ? { ok: true } : { ok: false, reason: "not_found" };
 }

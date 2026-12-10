@@ -1,48 +1,42 @@
 import { defineHandler, defineHead, type InferProps } from "void";
 import { db } from "void/db";
-import { revalidate as purgeCache } from "void/isr";
-import { z } from "zod";
+import { loadAdminShell } from "#src/features/admin/server/load-admin-shell.ts";
+import { findSessionOverviews } from "#src/features/assembly-sessions/server/services/session-overviews.ts";
+import { findRecentImportRuns } from "#src/features/assembly-site/server/repositories/import-run-repository.ts";
+import { reconcileImportRuns } from "#src/features/assembly-site/server/services/import-runs.ts";
+import { toImportRunView } from "#src/features/assembly-site/shared/utils/import-views.ts";
 import { requireAdmin } from "#src/features/auth/server/require-admin.ts";
-import {
-  createSmokeCheck,
-  findRecentSmokeChecks,
-} from "#src/features/smoke-check/server/repositories/smoke-check-repository.ts";
-import SmokeCheckWorkflow from "../../workflows/smoke-check.ts";
+import FetchAssemblySite from "../../workflows/fetch-assembly-site.ts";
 
 export type Props = InferProps<typeof loader>;
 
 export const revalidate = 0;
 
-const noteSchema = z.object({
-  note: z.string().trim().min(1).max(200),
-});
+/** トップに出す会期の数（新しい順）。 */
+const RECENT_SESSIONS = 3;
 
 export const loader = defineHandler(async (c) => {
   const admin = requireAdmin(c);
+  const now = new Date();
+  await reconcileImportRuns(
+    db,
+    async (id) => (await FetchAssemblySite.get(id)).status(),
+    now
+  );
+  const [shell, sessions, [latestRun]] = await Promise.all([
+    loadAdminShell(db, admin, c.req.query()),
+    findSessionOverviews(db),
+    findRecentImportRuns(db, 1),
+  ]);
   return {
-    adminName: admin.name,
-    smokeChecks: await findRecentSmokeChecks(db),
+    shell,
+    drafts: sessions.reduce((sum, session) => sum + session.drafts, 0),
+    recentSessions: sessions.slice(0, RECENT_SESSIONS),
+    sessionCount: sessions.length,
+    latestRun: latestRun ? toImportRunView(latestRun) : null,
+    now: now.toISOString(),
   };
 });
-
-export const actions = {
-  // DB に書いて、公開ページのキャッシュを消す。
-  record: defineHandler.withValidator({ body: noteSchema })(
-    async (c, { body }) => {
-      requireAdmin(c);
-      await createSmokeCheck(db, { source: "admin", note: body.note });
-      await purgeCache({ paths: ["/"] });
-    }
-  ),
-
-  // Workflow を起動する。結果は Workflow が DB に書く。
-  startWorkflow: defineHandler.withValidator({ body: noteSchema })(
-    async (c, { body }) => {
-      requireAdmin(c);
-      await SmokeCheckWorkflow.create({ params: { note: body.note } });
-    }
-  ),
-};
 
 export const head = defineHead(() => {
   return {

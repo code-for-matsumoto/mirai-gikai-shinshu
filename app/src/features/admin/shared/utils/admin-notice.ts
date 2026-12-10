@@ -1,0 +1,166 @@
+import { z } from "zod";
+
+/**
+ * 管理画面の操作のあとに見せる知らせ。action は、知らせの種類と件数を URL の
+ * クエリに入れて、元の画面に移す（JavaScript が動かないまま送ったときも同じ）。
+ * 画面は、クエリから知らせの文を作って見せる。
+ */
+export const ADMIN_NOTICE_KINDS = [
+  "published",
+  "unpublished",
+  "bill_saved",
+  "steps_saved",
+  "applied",
+  "dismissed",
+  "restored",
+  "restored_forgotten",
+  "import_started",
+  "import_running",
+  "session_saved",
+  "not_found",
+] as const;
+export type AdminNoticeKind = (typeof ADMIN_NOTICE_KINDS)[number];
+
+export type AdminNotice = {
+  kind: AdminNoticeKind;
+  count?: number;
+  stale?: number;
+  invalid?: number;
+  skipped?: number;
+};
+
+/** 知らせを、URL のクエリ（文字列の組）にする。0件の数は入れない。 */
+export function toNoticeQuery(notice: AdminNotice): Record<string, string> {
+  const query: Record<string, string> = { notice: notice.kind };
+  for (const key of ["count", "stale", "invalid", "skipped"] as const) {
+    const value = notice[key];
+    if (value !== undefined && (key === "count" || value > 0)) {
+      query[key] = String(value);
+    }
+  }
+  return query;
+}
+
+const countSchema = z.coerce.number().int().min(0).max(100_000).optional();
+
+const noticeQuerySchema = z.object({
+  notice: z.enum(ADMIN_NOTICE_KINDS),
+  count: countSchema,
+  stale: countSchema,
+  invalid: countSchema,
+  skipped: countSchema,
+});
+
+export type NoticeMessage = {
+  /** success は操作が済んだ知らせ、caution は一部できなかったなどの注意。 */
+  tone: "success" | "caution";
+  lines: string[];
+};
+
+/** URL のクエリから、知らせの文を作る。知らせがない・読めないときは null。 */
+export function describeNotice(
+  query: Record<string, string | string[] | undefined>
+): NoticeMessage | null {
+  const single = Object.fromEntries(
+    Object.entries(query).map(([key, value]) => [
+      key,
+      Array.isArray(value) ? value.at(-1) : value,
+    ])
+  );
+  const parsed = noticeQuerySchema.safeParse(single);
+  if (!parsed.success) {
+    return null;
+  }
+  const {
+    notice,
+    count = 0,
+    stale = 0,
+    invalid = 0,
+    skipped = 0,
+  } = parsed.data;
+  switch (notice) {
+    case "published":
+      return count === 0
+        ? { tone: "caution", lines: ["公開する下書きはありませんでした。"] }
+        : {
+            tone: "success",
+            lines: [`${count}件の議案を公開しました。`],
+          };
+    case "unpublished":
+      return {
+        tone: "success",
+        lines: ["議案を非公開（下書き）にしました。公開ページから外れます。"],
+      };
+    case "bill_saved":
+      return { tone: "success", lines: ["議案を保存しました。"] };
+    case "steps_saved":
+      return { tone: "success", lines: ["審議の経過を保存しました。"] };
+    case "session_saved":
+      return { tone: "success", lines: ["会期を保存しました。"] };
+    case "applied": {
+      const lines = [
+        count === 0
+          ? "反映した変更はありません。"
+          : `${count}件の変更を反映しました。`,
+      ];
+      if (stale > 0) {
+        lines.push(
+          `${stale}件は、議案のいまの値が候補の「変更前」と違うため反映しませんでした（先に手で直されています）。候補の一覧で確かめてください。`
+        );
+      }
+      if (invalid > 0) {
+        lines.push(
+          `${invalid}件は、反映すると議決日と結果がそろわないなど、議案の決まりに反するため反映しませんでした。議案の画面で直してください。`
+        );
+      }
+      if (skipped > 0) {
+        lines.push(`${skipped}件は、すでに判断済みでした。`);
+      }
+      return {
+        tone: stale > 0 || invalid > 0 || count === 0 ? "caution" : "success",
+        lines,
+      };
+    }
+    case "dismissed":
+      return {
+        tone: "success",
+        lines: [
+          `${count}件の候補を「反映しない」にしました。同じ違いは、次の取り込みから候補に出ません。`,
+          "取り消すときは、「変更の候補」の画面の下にある「反映しないとした候補」から戻せます。",
+        ],
+      };
+    case "restored":
+      return {
+        tone: "success",
+        lines: ["「反映しない」を取り消し、判断待ちに戻しました。"],
+      };
+    case "restored_forgotten":
+      return {
+        tone: "success",
+        lines: [
+          "「反映しない」を取り消しました。この議案には新しい候補が出ているので、取り消した記録は判断待ちに戻さずに消しました。",
+        ],
+      };
+    case "not_found":
+      return {
+        tone: "caution",
+        lines: [
+          "対象が見つかりませんでした。ほかの人が先に操作したかもしれません。",
+        ],
+      };
+    case "import_started":
+      return {
+        tone: "success",
+        lines: [
+          "取り込みを始めました。ページの間をあけて読むので、数分かかります。",
+        ],
+      };
+    case "import_running":
+      return {
+        tone: "caution",
+        lines: [
+          "取り込みを実行中のため、起動しませんでした。終わってから、もう一度押してください。",
+        ],
+      };
+  }
+}
