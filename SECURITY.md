@@ -2,25 +2,28 @@
 
 ## 脆弱性の報告
 
-team-mirai/mirai-gikai におけるセキュリティ脆弱性を発見された場合は、
-GitHub の Private Vulnerability Reporting よりご報告ください。
+「みらい議会＠長野県」（code-for-matsumoto/mirai-gikai-shinshu）のセキュリティ上の問題を見つけたときは、GitHub の Private Vulnerability Reporting から報告してください。
 
-報告フォーム: https://github.com/team-mirai/mirai-gikai/security/advisories/new
+報告フォーム: https://github.com/code-for-matsumoto/mirai-gikai-shinshu/security/advisories/new
 
-公開 Issue や Pull Request、SNS 等で詳細を共有する前に、
-上記の非公開チャネルからご連絡いただけますと幸いです。
+公開の Issue や Pull Request、SNS に詳しい内容を書く前に、上のフォームから知らせてください。
 
 ## 対応の流れ
 
-1. 報告を受領次第、メンテナが内容を確認します (初回応答の目安: 5 営業日以内)
-2. 影響範囲・再現性の確認、修正方針の検討を行います
-3. 修正をリリースし、必要に応じて Security Advisory を公開します
+1. 運営（Code for Matsumoto の有志）が内容を確かめます。有志で運営しているため、返信に日数がかかることがあります
+2. 影響の範囲と再現の手順を確かめ、直し方を決めます
+3. 修正を公開し、必要に応じて Security Advisory を公開します
 
-## 対象範囲
+## 対象
 
-本ポリシーは team-mirai/mirai-gikai リポジトリおよび、
-本リポジトリのコードからデプロイされている公開アプリケーションを対象とします。
+- このリポジトリのコード
+- このリポジトリのコードから公開しているサイト
+
+次のものは対象ではありません。
+
+- fork 元の「みらい議会」（team-mirai/mirai-gikai）と、そのサイト。fork 元の[セキュリティポリシー](https://github.com/team-mirai/mirai-gikai/security/policy)に従って報告してください
+- 長野県・長野県議会の公式サイト
 
 ## 謝辞
 
-責任ある開示にご協力いただいた報告者の方々に感謝いたします。
+責任ある開示に協力してくださる報告者の方々に感謝します。

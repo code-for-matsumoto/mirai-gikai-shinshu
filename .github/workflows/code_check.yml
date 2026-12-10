@@ -1,10 +1,38 @@
 name: Code Check
 
+# 移行元（web/・admin/・worker/・packages/）の lint・型チェック・ビルド・テスト。
+# 移行元を変えたときだけ走る。移行先（app/）は app_check.yml で確かめる。
+# 移行元のディレクトリを消し終えたら、このファイルも消す。
+
 on:
   push:
     branches: [main, develop]
+    paths:
+      - "web/**"
+      - "admin/**"
+      - "worker/**"
+      - "packages/**"
+      - "supabase/**"
+      - "tests/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "biome.json"
+      - ".github/workflows/code_check.yml"
   pull_request:
     branches: [main, develop]
+    paths:
+      - "web/**"
+      - "admin/**"
+      - "worker/**"
+      - "packages/**"
+      - "supabase/**"
+      - "tests/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "biome.json"
+      - ".github/workflows/code_check.yml"
 
 permissions:
   contents: read
@@ -43,10 +71,3 @@ jobs:
 
       - name: Run Test with Coverage
         run: pnpm run test:coverage
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
-        with:
-          files: ./web/coverage/coverage-final.json
-          disable_search: true
-          token: ${{ secrets.CODECOV_TOKEN }}
