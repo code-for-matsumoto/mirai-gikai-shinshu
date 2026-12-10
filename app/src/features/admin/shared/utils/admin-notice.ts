@@ -66,6 +66,12 @@ export const ADMIN_NOTICE_KINDS = [
   "petition_saved",
   "petition_applied",
   "petition_dismissed",
+  // 発言通告の画面（/admin/question-notices）
+  "question_notices_published",
+  "question_notices_unpublished",
+  "question_notices_discarded",
+  "question_notices_pending",
+  "speaker_linked",
 ] as const;
 export type AdminNoticeKind = (typeof ADMIN_NOTICE_KINDS)[number];
 
@@ -355,6 +361,43 @@ export function describeNotice(
           `${count}件の候補を「反映しない」にしました。同じ違いは、次の取り込みから候補に出ません。`,
         ],
       };
+    case "question_notices_published":
+      return {
+        tone: "success",
+        lines: [
+          "発言通告を公開しました。会期の発言通告のページと、議員のページが、この版に変わります。",
+        ],
+      };
+    case "question_notices_unpublished":
+      return {
+        tone: "success",
+        lines: [
+          "発言通告を非公開にしました。公開ページから外れます。県議会のページが変わらなくても、次の取り込みで同じ内容の下書きができます。",
+        ],
+      };
+    case "question_notices_discarded":
+      return {
+        tone: "success",
+        lines: [
+          "この発言通告の版を「公開しない」にしました。同じ内容は、次の取り込みから下書きになりません。",
+        ],
+      };
+    case "question_notices_pending":
+      return {
+        tone: "caution",
+        lines: [
+          "名簿とつながらない発言者が残っているため、公開しませんでした。議員を選ぶか、「結びつけない」を選んでください。",
+        ],
+      };
+    case "speaker_linked":
+      return count === 0
+        ? {
+            tone: "caution",
+            lines: [
+              "結びつけを変えられませんでした。下書きが作り直されたか、公開されたかもしれません。",
+            ],
+          }
+        : { tone: "success", lines: ["発言者の結びつけを保存しました。"] };
     case "error_report_resolved":
       return {
         tone: "success",

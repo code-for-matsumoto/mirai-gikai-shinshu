@@ -8,6 +8,7 @@ import { BillListFilterNav } from "#src/features/bills/client/components/bill-li
 import { BILL_LIST_ANCHOR } from "#src/features/bills/shared/utils/public-paths.ts";
 import { GlossaryTerm } from "#src/features/glossary/client/components/glossary-term.tsx";
 import { petitionListHref } from "#src/features/petitions/shared/utils/petition-hrefs.ts";
+import { questionNoticeListHref } from "#src/features/question-notices/shared/utils/question-notice-hrefs.ts";
 import type { Props } from "./index.server.ts";
 
 export default function SessionPage({
@@ -17,6 +18,7 @@ export default function SessionPage({
   shownCount,
   groups,
   petitionCount,
+  questionNoticeCount,
 }: Props) {
   const period = formatSessionPeriod(session);
   return (
@@ -81,6 +83,30 @@ export default function SessionPage({
           </>
         )}
       </section>
+
+      {questionNoticeCount > 0 && (
+        <section aria-labelledby="questions-heading" className="space-y-3">
+          <h2 id="questions-heading" className="text-xl font-bold">
+            本会議での質問（発言通告）
+          </h2>
+          <p className="leading-relaxed">
+            この会期の本会議で
+            <GlossaryTerm term="代表質問" />・<GlossaryTerm term="一般質問" />
+            をする議員は{questionNoticeCount}
+            人です。だれが、いつ、何を質問するかを、
+            <GlossaryTerm term="発言通告" />
+            から日ごとにまとめています。
+          </p>
+          <p>
+            <Link
+              href={questionNoticeListHref(session.slug)}
+              className="font-bold text-primary underline underline-offset-4"
+            >
+              {session.name}の発言通告を見る
+            </Link>
+          </p>
+        </section>
+      )}
 
       {petitionCount > 0 && (
         <section aria-labelledby="petitions-heading" className="space-y-3">

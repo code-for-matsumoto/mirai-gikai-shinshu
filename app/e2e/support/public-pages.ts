@@ -56,6 +56,12 @@ export const PUBLIC_PAGES = [
     title: "見本の私学への助成の充実について（令和8年9月定例会 請第9101号）",
     h1: "見本の私学への助成の充実について",
   },
+  // 発言通告（架空の名簿の議員のもの。db/seed/sample-question-notices.ts）。
+  {
+    path: "/sessions/2026-11-regular/questions",
+    title: "令和8年11月定例会の発言通告",
+    h1: "令和8年11月定例会の発言通告",
+  },
   // 名簿のページ。議員は、架空の名簿（db/seed/sample-roster.ts）の見本 太郎。
   { path: "/factions", title: "会派の一覧", h1: "会派の一覧" },
   { path: "/members", title: "議員の一覧", h1: "議員の一覧" },

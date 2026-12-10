@@ -41,6 +41,12 @@ export const MAX_PAGES_PER_RUN = 24;
 export const MAX_PETITION_PAGES_PER_RUN = 4;
 
 /**
+ * 1回の実行で取得する、発言通告のページの上限。会期1つで1ページ、会期は4つまで。
+ * 請願・陳情と同じく、議案の上限（MAX_PAGES_PER_RUN）とは別に数える。
+ */
+export const MAX_QUESTION_NOTICE_PAGES_PER_RUN = 4;
+
+/**
  * 名簿の起点のページ（議員の紹介）。ここから、党派別・選挙区別・委員会別の
  * 名簿へのリンクを、リンクの文字を手がかりに辿る。
  */

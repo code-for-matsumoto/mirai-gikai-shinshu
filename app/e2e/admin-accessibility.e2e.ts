@@ -11,6 +11,7 @@ const ADMIN_PAGES = [
   "/admin/changes",
   "/admin/bills",
   "/admin/petitions",
+  "/admin/question-notices",
   "/admin/sessions",
   "/admin/imports",
   "/admin/error-reports",

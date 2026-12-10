@@ -36,6 +36,9 @@ export const AUDIT_LOG_ACTION_LABELS: Record<AuditLogAction, string> = {
   theme_created: "テーマを追加",
   theme_updated: "テーマを編集",
   theme_deleted: "テーマを削除",
+  question_notices_published: "発言通告の版を公開",
+  question_notices_unpublished: "発言通告の版を非公開に",
+  question_notices_discarded: "発言通告の版を「公開しない」に",
 };
 
 /** 対象の種類の表示名。 */
@@ -47,4 +50,5 @@ export const AUDIT_LOG_TARGET_TYPE_LABELS: Record<AuditLogTargetType, string> =
     petition: "請願・陳情",
     error_report: "誤りの報告",
     theme: "テーマ",
+    question_notices: "発言通告",
   };

@@ -92,6 +92,18 @@ describe("parseHtmlOutline", () => {
     );
     expect(items).toEqual([{ type: "heading", level: 1, text: "z" }]);
   });
+
+  it("リストの項目の中の文に listItem を付ける（項目の中の段落も）", () => {
+    const items = parseHtmlOutline(
+      "<h4>見出し</h4><ul><li>一つ目</li><li><p>二つ目</p></li></ul><p>後ろの文</p>"
+    );
+    expect(items).toEqual([
+      { type: "heading", level: 4, text: "見出し" },
+      { type: "text", text: "一つ目", listItem: true },
+      { type: "text", text: "二つ目", listItem: true },
+      { type: "text", text: "後ろの文" },
+    ]);
+  });
 });
 
 describe("resolveLink", () => {

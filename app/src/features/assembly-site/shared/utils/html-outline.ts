@@ -20,7 +20,8 @@ export type OutlineCell = {
 
 export type OutlineItem =
   | { type: "heading"; level: number; text: string }
-  | { type: "text"; text: string }
+  /** listItem は、リストの項目（`<li>`）の中の文。発言通告の質問の項目を読むのに使う。 */
+  | { type: "text"; text: string; listItem?: true }
   | { type: "link"; href: string; text: string }
   | { type: "table"; rows: OutlineCell[][] };
 
@@ -133,6 +134,8 @@ export function parseHtmlOutline(html: string): OutlineItem[] {
   const tables: TableState[] = [];
   let block = "";
   let headingLevel: number | null = null;
+  // いま `<li>` の中にいるか（入れ子の数）。閉じタグのない `<li>` は数えたままになる。
+  let listItemDepth = 0;
   let link: { href: string; text: string } | null = null;
 
   const currentCell = () => tables.at(-1)?.cell ?? null;
@@ -157,6 +160,8 @@ export function parseHtmlOutline(html: string): OutlineItem[] {
     }
     if (headingLevel !== null) {
       items.push({ type: "heading", level: headingLevel, text });
+    } else if (listItemDepth > 0) {
+      items.push({ type: "text", text, listItem: true });
     } else {
       items.push({ type: "text", text });
     }
@@ -290,6 +295,12 @@ export function parseHtmlOutline(html: string): OutlineItem[] {
         appendText(" ");
       } else if (headingLevel === null) {
         flushBlock();
+      }
+      // 区切りの前の文を出してから、リストの項目の中かどうかを切り替える。
+      if (tag === "li") {
+        listItemDepth = closing
+          ? Math.max(0, listItemDepth - 1)
+          : listItemDepth + 1;
       }
     }
   }

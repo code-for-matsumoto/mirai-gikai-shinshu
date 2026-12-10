@@ -1,5 +1,6 @@
 import { defineSeed, type SqliteSeedContext } from "void/seed";
 import seedLocal from "../../db/seed.ts";
+import { seedQuestionNoticeSnapshot } from "../../db/seed/sample-question-notices.ts";
 import { seedSampleRosterDraft } from "../../db/seed/sample-roster.ts";
 import type {
   aiDraftRuns,
@@ -20,6 +21,7 @@ import type {
  * - 実際の会期と重ならないよう、令和2年8月の臨時会にする（取り込みの対象にならない）
  * - テストごとに別の議案を使う（並べて動かしても、ほかのテストの結果に左右されない）
  * - 名簿は、公開している架空の名簿（db/seed/sample-roster.ts）に1人足した下書きの版を足す
+ * - 発言通告は、名簿と一致しない発言者（確認待ち）を1人含む下書きの版を足す
  */
 const SOURCE_URL = "https://example.com/e2e/bills.html";
 
@@ -163,6 +165,33 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
 
     // 「名簿の下書きを公開する」のテストに使う。公開している架空の名簿に1人足した版。
     await seedSampleRosterDraft(db);
+    // 「発言通告の確認待ちの発言者を結びつけて公開する」のテストに使う（e2e/admin-question-notices.e2e.ts）。
+    // 1人は架空の名簿の議員、もう1人は名簿と表記が違う（確認待ちになる）。
+    await seedQuestionNoticeSnapshot(db, {
+      sessionId: session.id,
+      sourceUrl: "https://example.com/e2e/questions.html",
+      publish: false,
+      entries: [
+        {
+          kind: "general",
+          speakingOn: "2020-08-18",
+          speakingOrder: 1,
+          speakerName: "模擬 三郎",
+          speakerKana: "もぎ さぶろう",
+          factionLabel: "見本会",
+          topics: ["通しのテスト用の項目：橋の点検について"],
+        },
+        {
+          kind: "general",
+          speakingOn: "2020-08-18",
+          speakingOrder: 2,
+          speakerName: "架空 治郎",
+          speakerKana: "かくう じろう",
+          factionLabel: "無所属",
+          topics: ["通しのテスト用の項目：用水路の改修について"],
+        },
+      ],
+    });
     // 下書きの解説（管理画面の解説の画面のアクセシビリティの点検に使う。公開はしない）。
     await db.insert(schema.billExplanations).values({
       billId: byNumber.get(905) as number,

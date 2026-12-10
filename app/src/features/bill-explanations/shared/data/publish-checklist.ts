@@ -90,3 +90,18 @@ export const PETITION_PUBLISH_CHECKLIST: readonly PublishChecklistItem[] =
   PUBLISH_CHECKLIST.filter((item) =>
     (PETITION_CHECKLIST_NUMBERS as readonly number[]).includes(item.number)
   );
+
+/**
+ * 発言通告（会期・日・順位・議員・質問の項目の見出し・出典）を公開するときに見る項目の番号（#23）。
+ * 1（県議会のページと合っている）・5（出典のリンク）・6（私人の名前が入っていない）。
+ * 文書の「発言通告を公開するとき」と同じにする（publish-checklist.test.ts で照らし合わせる）。
+ */
+export const QUESTION_NOTICE_CHECKLIST_NUMBERS = [1, 5, 6] as const;
+
+/** 発言通告を公開するときに確かめる項目。 */
+export const QUESTION_NOTICE_PUBLISH_CHECKLIST: readonly PublishChecklistItem[] =
+  PUBLISH_CHECKLIST.filter((item) =>
+    (QUESTION_NOTICE_CHECKLIST_NUMBERS as readonly number[]).includes(
+      item.number
+    )
+  );

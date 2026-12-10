@@ -2,6 +2,7 @@ import { HTTPException } from "hono/http-exception";
 import { defineHandler, defineHead, type InferProps } from "void";
 import { db } from "void/db";
 import type { PageParams } from "void/routes";
+import { loadMemberQuestionNotices } from "#src/features/question-notices/server/services/public-question-notice-pages.ts";
 import {
   loadPublishedFactionHistory,
   loadPublishedRoster,
@@ -15,7 +16,7 @@ import { SITE_NAME } from "#src/lib/site.ts";
 export type Props = InferProps<typeof loader>;
 
 // 公開ページ。名簿は変わることが少ないので、古いまま見えてよいのは1時間まで。
-// 管理画面で名簿を公開したときは、revalidate({ paths }) で消す。
+// 管理画面で名簿か発言通告を公開したときは、revalidate({ paths }) で消す。
 export const revalidate = 3600;
 
 export const loader = defineHandler(async (c) => {
@@ -26,11 +27,14 @@ export const loader = defineHandler(async (c) => {
   if (!roster || !member) {
     throw new HTTPException(404);
   }
+  const [history, questionNotices] = await Promise.all([
+    loadPublishedFactionHistory(db, member.slug),
+    loadMemberQuestionNotices(db, member.slug),
+  ]);
   return {
     member,
-    history: toFactionHistory(
-      await loadPublishedFactionHistory(db, member.slug)
-    ),
+    history: toFactionHistory(history),
+    questionNotices,
     sources: roster.sources,
   };
 });
