@@ -23,7 +23,10 @@ import {
   toBillEditValues,
 } from "#src/features/bills/shared/utils/bill-edit-form.ts";
 import { formatBillNumber } from "#src/features/bills/shared/utils/bill-number.ts";
-import { getPublicPathsForBills } from "#src/features/bills/shared/utils/public-bill-paths.ts";
+import {
+  getPublicBillPath,
+  getPublicPathsForBills,
+} from "#src/features/bills/shared/utils/public-bill-paths.ts";
 
 export type Props = InferProps<typeof loader>;
 
@@ -64,6 +67,11 @@ export const loader = defineHandler(async (c) => {
       }),
     },
     session: { id: session.id, name: formatAssemblySessionName(session) },
+    // 公開しているときだけ、公開ページへのリンクを出す。
+    publicPath:
+      bill.publishStatus === "published"
+        ? getPublicBillPath({ bill, session })
+        : null,
     steps: steps.map((step) => ({
       step: step.step,
       occurredOn: step.occurredOn,

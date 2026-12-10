@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type BillPathSource,
+  getPublicBillPath,
   getPublicPathsForBill,
   getPublicPathsForBills,
   getPublicPathsForSession,
@@ -21,8 +22,22 @@ function source(id: number): BillPathSource {
 }
 
 describe("getPublicPathsForBill", () => {
-  it("議案の一覧が載るトップページを含む", () => {
-    expect(getPublicPathsForBill(source(1))).toContain("/");
+  it("トップ・会期の一覧・会期のページ・議案の詳細を返す", () => {
+    expect(getPublicPathsForBill(source(1))).toEqual([
+      "/",
+      "/sessions",
+      "/sessions/2026-11-regular",
+      "/sessions/2026-11-regular/bills/governor-1",
+    ]);
+  });
+
+  it("議案の番号の区分ごとに、詳細のパスが変わる", () => {
+    expect(
+      getPublicBillPath({
+        bill: { id: 9, numberSeries: "member", number: 3 },
+        session: SESSION,
+      })
+    ).toBe("/sessions/2026-11-regular/bills/member-3");
   });
 });
 

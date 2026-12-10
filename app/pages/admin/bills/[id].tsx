@@ -16,6 +16,7 @@ export default function AdminBillPage({
   session,
   steps,
   candidate,
+  publicPath,
   now,
 }: Props) {
   const billLabel = `${bill.numberLabel} ${bill.title}`;
@@ -45,6 +46,17 @@ export default function AdminBillPage({
         billLabel={billLabel}
         status={bill.publishStatus}
       />
+
+      {publicPath && (
+        <p className="text-sm">
+          <a
+            href={publicPath}
+            className="text-primary underline underline-offset-4"
+          >
+            公開ページを見る
+          </a>
+        </p>
+      )}
 
       {candidate && (
         <BillCandidatePanel billId={bill.id} candidate={candidate} />

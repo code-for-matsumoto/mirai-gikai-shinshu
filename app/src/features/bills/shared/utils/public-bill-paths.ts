@@ -1,6 +1,8 @@
 import type { RouteUrl } from "void/routes";
 import type { AssemblySessionKind } from "#src/features/assembly-sessions/shared/types/assembly-session-values.ts";
+import { formatAssemblySessionSlug } from "#src/features/assembly-sessions/shared/utils/assembly-session-slug.ts";
 import type { BillNumberSeries } from "../types/bill-values.ts";
+import { formatBillSlug } from "./bill-slug.ts";
 
 /** 公開ページの URL を決めるのに使う、議案と会期の値。 */
 export type BillPathSource = {
@@ -13,14 +15,35 @@ export type BillPathSource = {
   };
 };
 
+/** 会期の公開ページのパス（`/sessions/2026-11-regular`）。 */
+export function getPublicSessionPath(
+  session: BillPathSource["session"]
+): RouteUrl {
+  return `/sessions/${formatAssemblySessionSlug(session)}` as RouteUrl;
+}
+
+/** 議案の公開ページのパス（`/sessions/2026-11-regular/bills/governor-1`）。 */
+export function getPublicBillPath(source: BillPathSource): RouteUrl {
+  const billSlug = formatBillSlug({
+    series: source.bill.numberSeries,
+    number: source.bill.number,
+  });
+  return `${getPublicSessionPath(source.session)}/bills/${billSlug}` as RouteUrl;
+}
+
 /**
  * 議案を公開・更新・非公開にしたときに、キャッシュを消す公開ページのパス。
- * 議案の詳細・会期のページの URL は、公開ページを作る Issue（#19）で決まる。
- * 決まったら、ここに足す（引数には、会期と議案を識別できる値をすべて渡してある）。
- * いまは、議案の一覧が載るトップページだけを返す。
+ * トップ（会期の状況・最近の議決）、会期の一覧（件数）、会期のページ（議案の一覧）、
+ * 議案の詳細。公開ページを足して、議案の情報を載せたら、ここにも足す。
+ * 絞り込みのクエリつきの一覧は、revalidate の秒数（5分）まで古いものが残ることがある。
  */
-export function getPublicPathsForBill(_source: BillPathSource): RouteUrl[] {
-  return ["/"];
+export function getPublicPathsForBill(source: BillPathSource): RouteUrl[] {
+  return [
+    "/",
+    "/sessions",
+    getPublicSessionPath(source.session),
+    getPublicBillPath(source),
+  ];
 }
 
 /** 複数の議案のパスを、重ならないようにまとめる。 */
@@ -30,10 +53,11 @@ export function getPublicPathsForBills(sources: BillPathSource[]): RouteUrl[] {
 
 /**
  * 会期そのもの（名称・開会日・閉会日）を変えたときに、キャッシュを消すパス。
- * 会期のページの URL も #19 で決まる。いまはトップページだけ。
+ * 議案の詳細にも会期の名前が出るが、数が多いので消さない
+ * （revalidate の秒数で入れ替わる）。
  */
 export function getPublicPathsForSession(
-  _session: BillPathSource["session"]
+  session: BillPathSource["session"]
 ): RouteUrl[] {
-  return ["/"];
+  return ["/", "/sessions", getPublicSessionPath(session)];
 }
