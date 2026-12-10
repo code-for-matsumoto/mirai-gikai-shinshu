@@ -2,6 +2,7 @@ import { Link } from "@void/react";
 import { ArrowLeft } from "lucide-react";
 import { AdminShell } from "#src/features/admin/client/components/admin-shell.tsx";
 import { formatJapanDateTime } from "#src/features/admin/shared/utils/format-date-time.ts";
+import { AiDraftPanel } from "#src/features/ai-drafts/client/components/ai-draft-panel.tsx";
 import { ExplanationEditForm } from "#src/features/bill-explanations/client/components/explanation-edit-form.tsx";
 import { ExplanationPublishPanel } from "#src/features/bill-explanations/client/components/explanation-publish-panel.tsx";
 import { ExplanationStatusBadge } from "#src/features/bill-explanations/client/components/explanation-status-badge.tsx";
@@ -16,6 +17,7 @@ export default function AdminExplanationPage({
   explanation,
   previewPath,
   publicPath,
+  ai,
   now,
 }: Props) {
   const billLabel = `${bill.numberLabel} ${bill.title}`;
@@ -124,6 +126,22 @@ export default function AdminExplanationPage({
           level={level}
           values={explanation}
           published={explanation?.publishStatus === "published"}
+        />
+      </section>
+
+      <section aria-labelledby="ai-draft-heading" className="space-y-3">
+        <h2 id="ai-draft-heading" className="text-lg font-bold">
+          AI の下書き
+        </h2>
+        <AiDraftPanel
+          billId={bill.id}
+          billLabel={billLabel}
+          level={level}
+          levelLabel={levelLabel}
+          ai={ai}
+          currentRevision={explanation?.revision ?? null}
+          reloadPath={`/admin/bills/${bill.id}/explanations/${level}#ai-draft-heading`}
+          now={new Date(now)}
         />
       </section>
     </AdminShell>

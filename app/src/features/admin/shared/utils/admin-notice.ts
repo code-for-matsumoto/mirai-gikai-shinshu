@@ -25,6 +25,13 @@ export const ADMIN_NOTICE_KINDS = [
   "explanation_updated",
   "explanation_unpublished",
   "explanation_stale",
+  // AI の下書き（解説の画面）
+  "ai_draft_started",
+  "ai_draft_running",
+  "ai_draft_unavailable",
+  "ai_draft_start_failed",
+  "ai_draft_imported",
+  "ai_draft_stale",
   "preview_created",
   "preview_deleted",
   "correction_added",
@@ -237,6 +244,49 @@ export function describeNotice(
         tone: "caution",
         lines: [
           "公開しませんでした。確かめているあいだに、解説が保存し直されています。新しい内容を確かめてから、もう一度公開してください。",
+        ],
+      };
+    case "ai_draft_started":
+      return {
+        tone: "success",
+        lines: [
+          "AI に下書きを作らせ始めました。数分かかります。しばらくしてから、この画面を読み込み直してください。",
+          "できた下書きは、この画面の「AI の下書き」に出ます。解説には、取り込むまで入りません。",
+        ],
+      };
+    case "ai_draft_running":
+      return {
+        tone: "caution",
+        lines: [
+          "この議案の下書きを作っているところのため、起動しませんでした。終わってから、もう一度押してください。",
+        ],
+      };
+    case "ai_draft_unavailable":
+      return {
+        tone: "caution",
+        lines: [
+          "AI の下書きを作るための設定（キー）がないため、起動しませんでした。",
+        ],
+      };
+    case "ai_draft_start_failed":
+      return {
+        tone: "caution",
+        lines: [
+          "下書きを作る処理を起動できませんでした。しばらくしてから、もう一度押してください。",
+        ],
+      };
+    case "ai_draft_imported":
+      return {
+        tone: "success",
+        lines: [
+          "AI の下書きを解説に取り込みました。出典と照らし合わせて直してから、公開の操作をしてください。公開ページはまだ変わりません。",
+        ],
+      };
+    case "ai_draft_stale":
+      return {
+        tone: "caution",
+        lines: [
+          "取り込みませんでした。見ているあいだに、解説が保存し直されています。画面を読み込み直して、いまの解説を確かめてから、もう一度取り込んでください。",
         ],
       };
     case "preview_created":

@@ -19,6 +19,8 @@ export const AUDIT_LOG_ACTION_LABELS: Record<AuditLogAction, string> = {
   explanation_published: "解説を公開",
   explanation_updated: "公開している解説を更新",
   explanation_unpublished: "解説を非公開に",
+  ai_draft_started: "AI に解説の下書きを作らせた",
+  ai_draft_imported: "AI の下書きを解説に取り込んだ",
   correction_added: "訂正の記録を追加",
   preview_created: "プレビューの URL を作成",
   preview_recreated: "プレビューの URL を作り直し",

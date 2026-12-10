@@ -15,6 +15,7 @@ const ADMIN_PAGES = [
   "/admin/imports",
   "/admin/error-reports",
   "/admin/error-reports?status=all",
+  "/admin/ai-drafts",
   "/admin/roster",
   "/admin/users",
   "/admin/account",
@@ -98,6 +99,25 @@ test("アクセシビリティ: 解説の編集の画面", async ({ page }) => {
   await expect(
     page.getByRole("checkbox", { name: /議案の番号・件名・会期・結果/ })
   ).toBeVisible();
+  await checkAccessibility(page);
+});
+
+test("アクセシビリティ: AI の下書きのある、解説の編集の画面", async ({
+  page,
+}) => {
+  await signInAsAdmin(page);
+  await page.goto("/admin/bills?status=draft");
+  await page
+    .getByRole("link", { name: "通しのテスト用の条例案（AI の下書き）" })
+    .click();
+  await waitForHydration(page);
+  // e2e/support/seed.ts が、この議案に AI の下書きを入れてある（「くわしく」はまだ取り込まない）。
+  await page.getByRole("link", { name: /書く.*くわしく/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "解説「くわしく」"
+  );
+  await waitForHydration(page);
+  await expect(page.getByText("AI の下書きの見出し（くわしく）")).toBeVisible();
   await checkAccessibility(page);
 });
 

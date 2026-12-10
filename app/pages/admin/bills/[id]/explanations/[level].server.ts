@@ -1,9 +1,28 @@
 import type { Context } from "hono";
 import { defineHandler, defineHead, type InferProps } from "void";
 import { db } from "void/db";
+import { env } from "void/env";
 import { revalidate as purgeCache } from "void/isr";
 import type { PageParams } from "void/routes";
 import { z } from "zod";
+import { checkAiAvailability } from "#src/features/ai/server/ai-availability.ts";
+import {
+  findAiDraftRunsForBill,
+  findAiExplanationDraft,
+  findLatestAiExplanationDraft,
+  findRunningAiDraftRun,
+  markAiExplanationDraftImported,
+} from "#src/features/ai-drafts/server/repositories/ai-draft-repository.ts";
+import {
+  reconcileAiDraftRuns,
+  startExplanationDraft,
+} from "#src/features/ai-drafts/server/services/ai-draft-runs.ts";
+import { AI_DRAFT_MODEL } from "#src/features/ai-drafts/shared/types/ai-draft-values.ts";
+import {
+  aiDraftImportFormSchema,
+  aiDraftStartFormSchema,
+} from "#src/features/ai-drafts/shared/utils/ai-draft-form.ts";
+import { toAiDraftRunView } from "#src/features/ai-drafts/shared/utils/ai-draft-views.ts";
 import { loadAdminShell } from "#src/features/admin/server/load-admin-shell.ts";
 import { redirectWithNotice } from "#src/features/admin/server/redirect-with-notice.ts";
 import { formatAssemblySessionName } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
@@ -13,6 +32,7 @@ import {
   findExplanationForAdmin,
   findPreviewToken,
   publishExplanation,
+  replaceExplanationDraft,
   saveExplanationDraft,
   unpublishExplanation,
 } from "#src/features/bill-explanations/server/repositories/bill-explanation-repository.ts";
@@ -39,6 +59,7 @@ import {
   getPublicBillPath,
   getPublicPathsForBills,
 } from "#src/features/bills/shared/utils/public-bill-paths.ts";
+import GenerateExplanationDraft from "../../../../../workflows/generate-explanation-draft.ts";
 
 export type Props = InferProps<typeof loader>;
 
@@ -92,11 +113,26 @@ export const loader = defineHandler(async (c) => {
     return c.notFound();
   }
   const { billId, level, detail } = target;
-  const [shell, explanation, previewToken] = await Promise.all([
-    loadAdminShell(db, admin, c.req.query()),
-    findExplanationForAdmin(db, billId, level),
-    findPreviewToken(db, billId),
-  ]);
+  const now = new Date();
+  // 「実行中」のままの AI の下書きの記録は、Workflow の状態を確かめて直してから出す。
+  await reconcileAiDraftRuns(
+    db,
+    async (id) => {
+      const instance = await GenerateExplanationDraft.get(id);
+      return instance.status();
+    },
+    now
+  );
+  const [shell, explanation, previewToken, running, aiDraft, aiRuns] =
+    await Promise.all([
+      loadAdminShell(db, admin, c.req.query()),
+      findExplanationForAdmin(db, billId, level),
+      findPreviewToken(db, billId),
+      findRunningAiDraftRun(db, billId),
+      findLatestAiExplanationDraft(db, billId, level),
+      findAiDraftRunsForBill(db, billId, 10),
+    ]);
+  const availability = checkAiAvailability(env, AI_DRAFT_MODEL);
   const { bill, session } = detail;
   return {
     shell,
@@ -131,7 +167,32 @@ export const loader = defineHandler(async (c) => {
       bill.publishStatus === "published"
         ? getPublicBillPath({ bill, session })
         : null,
-    now: new Date().toISOString(),
+    ai: {
+      modelId: AI_DRAFT_MODEL,
+      // 足りない環境変数の名前（値は出さない）。そろっていれば空。
+      missing: availability.available ? [] : availability.missing,
+      running: running && {
+        startedAt: running.startedAt,
+        actorName: running.actorName,
+      },
+      draft: aiDraft && {
+        id: aiDraft.id,
+        headline: aiDraft.headline,
+        summary: aiDraft.summary,
+        // 本文は、公開ページと同じ読み方で描く（下書きを見比べるため）。
+        bodyBlocks: parseExplanationMarkdown(aiDraft.body),
+        claims: aiDraft.claims,
+        gaps: aiDraft.gaps,
+        createdAt: aiDraft.createdAt,
+        importedAt: aiDraft.importedAt,
+        importedByName: aiDraft.importedByName,
+        modelId: aiDraft.run.modelId,
+        actorName: aiDraft.run.actorName,
+        sources: aiDraft.run.sources,
+      },
+      runs: aiRuns.map(toAiDraftRunView),
+    },
+    now: now.toISOString(),
   };
 });
 
@@ -195,6 +256,100 @@ export const actions = {
                 : "explanation_updated",
           });
       }
+    }
+  ),
+
+  // AI に、この議案の解説（ふつう・くわしく）の下書きを作らせる。できた下書きは候補として
+  // 残すだけで、書きかけの版にも公開ページにも出ない（キャッシュは消さない）。
+  startAiDraft: defineHandler.withValidator({ body: aiDraftStartFormSchema })(
+    async (c, { body }) => {
+      const admin = requireAdmin(c);
+      const target = await findTarget(c);
+      if (!target) {
+        return c.notFound();
+      }
+      const path = editPath(target.billId, target.level);
+      if (!checkAiAvailability(env, AI_DRAFT_MODEL).available) {
+        return redirectWithNotice(c, path, { kind: "ai_draft_unavailable" });
+      }
+      const started = await startExplanationDraft(
+        db,
+        {
+          billId: target.billId,
+          actor: { id: admin.id, name: admin.name },
+          sources: body.sources,
+        },
+        {
+          create: async ({ id, billId }) => {
+            await GenerateExplanationDraft.create({ id, params: { billId } });
+          },
+        }
+      );
+      if (!started.ok) {
+        return redirectWithNotice(c, path, {
+          kind:
+            started.reason === "running"
+              ? "ai_draft_running"
+              : "ai_draft_start_failed",
+        });
+      }
+      // 起動したことだけを残す（出典の本文は残さない）。
+      await recordAuditLog(
+        db,
+        billAuditEntry(
+          admin,
+          target.detail.bill,
+          "ai_draft_started",
+          `出典${body.sources.length}件`
+        )
+      );
+      return redirectWithNotice(c, path, { kind: "ai_draft_started" });
+    }
+  ),
+
+  // AI の下書きを、解説の書きかけの版に取り込む（置き換える）。公開はしない。
+  importAiDraft: defineHandler.withValidator({ body: aiDraftImportFormSchema })(
+    async (c, { body }) => {
+      const admin = requireAdmin(c);
+      const target = await findTarget(c);
+      if (!target) {
+        return c.notFound();
+      }
+      const path = editPath(target.billId, target.level);
+      const draft = await findAiExplanationDraft(db, {
+        draftId: body.draftId,
+        billId: target.billId,
+        level: target.level,
+      });
+      if (!draft) {
+        return redirectWithNotice(c, path, { kind: "not_found" });
+      }
+      const replaced = await replaceExplanationDraft(db, {
+        billId: target.billId,
+        level: target.level,
+        checkedRevision: body.checkedRevision,
+        version: {
+          headline: draft.headline,
+          summary: draft.summary,
+          body: draft.body,
+          origin: "ai_draft",
+          sources: draft.run.sources,
+        },
+      });
+      if (!replaced) {
+        return redirectWithNotice(c, path, { kind: "ai_draft_stale" });
+      }
+      await markAiExplanationDraftImported(db, draft.id, admin.name);
+      await recordAuditLog(
+        db,
+        billAuditEntry(
+          admin,
+          target.detail.bill,
+          "ai_draft_imported",
+          explanationAuditDetail(target.level)
+        )
+      );
+      return redirectWithNotice(c, path, { kind: "ai_draft_imported" });
     }
   ),
 

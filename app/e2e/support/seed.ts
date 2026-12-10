@@ -1,7 +1,9 @@
-import { defineSeed } from "void/seed";
+import { defineSeed, type SqliteSeedContext } from "void/seed";
 import seedLocal from "../../db/seed.ts";
 import { seedSampleRosterDraft } from "../../db/seed/sample-roster.ts";
 import type {
+  aiDraftRuns,
+  aiExplanationDrafts,
   assemblySessions,
   billChangeCandidates,
   billExplanations,
@@ -28,6 +30,8 @@ type Schema = {
   billExplanations: typeof billExplanations;
   petitions: typeof petitions;
   petitionChangeCandidates: typeof petitionChangeCandidates;
+  aiDraftRuns: typeof aiDraftRuns;
+  aiExplanationDrafts: typeof aiExplanationDrafts;
 };
 
 export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
@@ -86,6 +90,8 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
         bill(912, "通しのテスト用の条例案（誤りの報告）", true),
         // テーマを付け、注目の議案にするテストに使う（e2e/themes-search.e2e.ts）。
         bill(913, "通しのテスト用の条例案（テーマと注目）", true),
+        // AI の下書きを確かめて、解説に取り込むテストに使う（e2e/ai-drafts.e2e.ts）。
+        bill(914, "通しのテスト用の条例案（AI の下書き）", false),
       ])
       .returning();
     const byNumber = new Map(created.map((row) => [row.number, row.id]));
@@ -167,5 +173,82 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
       origin: "human",
       sources: [],
     });
+
+    await seedAiDraft(db, schema, byNumber.get(914) as number);
   }
 );
+
+/**
+ * AI が作り終えた下書き（LLM は呼ばない。文は、テストのために書いた架空のもの）。
+ * 「ふつう」には人が書いた書きかけの版を置き、取り込むと置き換わることを確かめる。
+ */
+async function seedAiDraft(
+  db: SqliteSeedContext<Schema>["db"],
+  schema: Schema,
+  billId: number
+): Promise<void> {
+  const source = {
+    title: "通しのテスト用の説明資料",
+    publisher: "架空の県 総務部",
+    url: "https://example.com/e2e/ai-source.pdf",
+    pageUrl: "https://example.com/e2e/ai-source.html",
+    checkedOn: "2020-08-17",
+  };
+  const [run] = await db
+    .insert(schema.aiDraftRuns)
+    .values({
+      billId,
+      workflowInstanceId: "e2e-ai-draft",
+      status: "succeeded",
+      modelId: "claude-sonnet-5-5",
+      actorUserId: "e2e-seed",
+      actorName: "通しのテストの管理者",
+      sources: [source],
+      sourceTextLength: 120,
+      finishedAt: "2020-08-17T01:02:00Z",
+      startedAt: "2020-08-17T01:00:00Z",
+      durationMs: 83_000,
+      inputTokens: 5_200,
+      outputTokens: 3_100,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      reasoningTokens: 900,
+      estimatedCostMicroUsd: 41_400,
+    })
+    .returning();
+  const claims = [
+    {
+      statement: "手数料を 300 円から 400 円にする",
+      sourceNumbers: [1],
+      excerpt: "手数料の額を300円から400円に改める",
+      excerptFound: true,
+    },
+    {
+      statement: "来年の4月から変わる",
+      sourceNumbers: [1],
+      excerpt: "令和3年4月1日から施行する",
+      excerptFound: false,
+    },
+  ];
+  await db.insert(schema.aiExplanationDrafts).values(
+    (["standard", "detailed"] as const).map((level) => ({
+      runId: run.id,
+      billId,
+      level,
+      headline: `AI の下書きの見出し（${level === "standard" ? "ふつう" : "くわしく"}）`,
+      summary: "架空の手数料を 300 円から 400 円にする条例案です。",
+      body: "## 何が変わるか\n\n架空の手数料が、300 円から 400 円になります。",
+      claims,
+      gaps: ["値上げの理由は、資料に書かれていませんでした。"],
+    }))
+  );
+  await db.insert(schema.billExplanations).values({
+    billId,
+    level: "standard",
+    headline: "人が書いた見出し（AI の下書きで置き換わる）",
+    summary: "人が書いた要約です。",
+    body: "人が書いた本文です。",
+    origin: "human",
+    sources: [],
+  });
+}

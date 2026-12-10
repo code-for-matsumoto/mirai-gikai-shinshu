@@ -1,6 +1,7 @@
 // Void は db/schema.ts をスキーマの入口として読む（`@schema` もここを指す）。
 // テーブルの定義は db/schema/ に機能ごとのファイルで置き、ここから再エクスポートする。
 export * from "./schema/assembly-sessions.ts";
+export * from "./schema/ai-drafts.ts";
 export * from "./schema/assembly-site.ts";
 export * from "./schema/bill-explanations.ts";
 export * from "./schema/audit-logs.ts";

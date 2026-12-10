@@ -11,6 +11,7 @@
  * - password_changed など: 自分のアカウントの操作（アカウントの画面）
  * - bill_*: 議案の公開の状態の変更
  * - explanation_*: 議案の解説（ふつう／くわしく）の公開・更新・非公開
+ * - ai_draft_*: AI に解説の下書きを作らせた（起動）、AI の下書きを解説に取り込んだ
  * - correction_added・preview_*: 議案の訂正の記録、プレビューの URL
  * - roster_*: 名簿の版の公開・「公開しない」
  * - petition_*: 請願・陳情の公開の状態の変更
@@ -33,6 +34,8 @@ export const AUDIT_LOG_ACTIONS = [
   "explanation_published",
   "explanation_updated",
   "explanation_unpublished",
+  "ai_draft_started",
+  "ai_draft_imported",
   "correction_added",
   "preview_created",
   "preview_recreated",
@@ -52,7 +55,7 @@ export const AUDIT_LOG_ACTIONS = [
 export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
 
 /**
- * 何に対してか。解説・訂正・プレビュー・注目の指定は、その議案（bill）を対象にする。
+ * 何に対してか。解説・AI の下書き・訂正・プレビュー・注目の指定は、その議案（bill）を対象にする。
  * error_report は誤りの報告（error_reports.id）。
  */
 export const AUDIT_LOG_TARGET_TYPES = [

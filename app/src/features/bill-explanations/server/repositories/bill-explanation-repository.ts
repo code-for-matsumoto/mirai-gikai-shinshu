@@ -189,6 +189,48 @@ export async function saveExplanationDraft(
   return row;
 }
 
+/**
+ * 書きかけの版を、渡した版で置き換える（AI の下書きを取り込むとき）。
+ * checkedRevision は、置き換える前に見た書きかけの版の版数（まだ解説がなければ 0）。
+ * 見ている間にほかの人が保存していたら（版数が違う・先に作られた）、置き換えずに false を返す
+ * （確かめていない人の書きかけを、黙って上書きしないため）。公開した版は変えない。
+ */
+export async function replaceExplanationDraft(
+  db: Database,
+  input: {
+    billId: number;
+    level: ExplanationLevel;
+    version: ExplanationVersion;
+    checkedRevision: number;
+  }
+): Promise<boolean> {
+  if (input.checkedRevision === 0) {
+    const inserted = await db
+      .insert(billExplanations)
+      .values({ billId: input.billId, level: input.level, ...input.version })
+      .onConflictDoNothing({
+        target: [billExplanations.billId, billExplanations.level],
+      })
+      .returning({ id: billExplanations.id });
+    return inserted.length > 0;
+  }
+  const updated = await db
+    .update(billExplanations)
+    .set({
+      ...input.version,
+      revision: sql`${billExplanations.revision} + 1`,
+      updatedAt: NOW,
+    })
+    .where(
+      and(
+        byBillAndLevel(input.billId, input.level),
+        eq(billExplanations.revision, input.checkedRevision)
+      )
+    )
+    .returning({ id: billExplanations.id });
+  return updated.length > 0;
+}
+
 export type PublishOutcome =
   | { kind: "published" | "updated" }
   | { kind: "stale" | "not_found" };
