@@ -46,6 +46,11 @@ export default defineConfig({
       "/admin": 0,
       "/admin/*": 0,
     },
+    // キャッシュの鍵に入れるクエリ。ほかのクエリは鍵から外れる（同じページを返す）。
+    // 会期のページの議案の絞り込み（src/features/bills/shared/utils/bill-list-filter.ts）。
+    revalidateQueryAllowlist: {
+      "/sessions/*": ["kind", "result"],
+    },
   },
   worker: {
     compatibility_date: "2026-03-24",

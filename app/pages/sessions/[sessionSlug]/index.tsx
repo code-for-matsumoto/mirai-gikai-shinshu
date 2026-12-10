@@ -1,0 +1,82 @@
+import { ExternalLink } from "lucide-react";
+import { Breadcrumbs } from "#src/components/ui/breadcrumbs.tsx";
+import { SessionStatusTag } from "#src/features/assembly-sessions/client/components/session-status-tag.tsx";
+import { formatSessionPeriod } from "#src/features/assembly-sessions/shared/utils/session-period.ts";
+import { BillList } from "#src/features/bills/client/components/bill-list.tsx";
+import { BillListFilterNav } from "#src/features/bills/client/components/bill-list-filter.tsx";
+import { BILL_LIST_ANCHOR } from "#src/features/bills/shared/utils/public-paths.ts";
+import type { Props } from "./index.server.ts";
+
+export default function SessionPage({
+  session,
+  filter,
+  facets,
+  shownCount,
+  groups,
+}: Props) {
+  const period = formatSessionPeriod(session);
+  return (
+    <div className="space-y-8">
+      <div className="space-y-4">
+        <Breadcrumbs
+          items={[
+            { label: "トップ", href: "/" },
+            { label: "定例会・臨時会", href: "/sessions" },
+            { label: session.name },
+          ]}
+        />
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-2xl font-bold">{session.name}</h1>
+            <SessionStatusTag status={session.status} />
+          </div>
+          <p className="text-ink-muted">
+            {[session.numberLabel, period && `会期 ${period}`]
+              .filter(Boolean)
+              .join("　")}
+          </p>
+          <p className="text-sm">
+            <a
+              href={session.sourceUrl}
+              className="inline-flex items-center gap-1 text-primary underline underline-offset-4"
+            >
+              県議会のサイトで、この会期の日程と資料を見る
+              <ExternalLink aria-hidden="true" className="size-4" />
+            </a>
+          </p>
+        </div>
+      </div>
+
+      <section
+        id={BILL_LIST_ANCHOR}
+        aria-labelledby="bill-list-heading"
+        className="scroll-mt-4 space-y-4"
+      >
+        <h2 id="bill-list-heading" className="text-xl font-bold">
+          議案の一覧
+        </h2>
+        {session.billCount === 0 ? (
+          <p>この会期の議案は、まだ載せていません。</p>
+        ) : (
+          <>
+            <p className="text-sm leading-relaxed text-ink-muted">
+              県議会のサイトと同じ番号の順に並べています。件名を選ぶと、提出者や審議の流れを見られます。
+            </p>
+            <BillListFilterNav
+              sessionSlug={session.slug}
+              filter={filter}
+              facets={facets}
+              totalCount={session.billCount}
+              shownCount={shownCount}
+            />
+            {shownCount === 0 ? (
+              <p>この条件に合う議案はありません。</p>
+            ) : (
+              <BillList sessionSlug={session.slug} groups={groups} />
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

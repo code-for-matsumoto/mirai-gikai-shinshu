@@ -1,0 +1,41 @@
+import { HTTPException } from "hono/http-exception";
+import { defineHandler, defineHead, type InferProps } from "void";
+import { db } from "void/db";
+import type { PageParams } from "void/routes";
+import { toJapanDate } from "#src/features/assembly-sessions/shared/utils/japan-today.ts";
+import { loadBillPage } from "#src/features/bills/server/services/public-bill-pages.ts";
+import { SITE_NAME } from "#src/lib/site.ts";
+
+export type Props = InferProps<typeof loader>;
+
+// 公開ページ。古いまま見えてよいのは5分まで。
+export const revalidate = 300;
+
+export const loader = defineHandler(async (c) => {
+  const { sessionSlug, billSlug } =
+    c.req.param() as PageParams<"/sessions/[sessionSlug]/bills/[billSlug]">;
+  // 下書きの議案・ない議案は、公開ページ用の読み出しが null を返すので 404 になる。
+  const data = await loadBillPage(
+    db,
+    sessionSlug,
+    billSlug,
+    toJapanDate(new Date())
+  );
+  if (!data) {
+    throw new HTTPException(404);
+  }
+  return data;
+});
+
+export const head = defineHead<Props>((_c, { session, bill }) => {
+  const title = `${bill.title}（${session.name} ${bill.numberLabel}）`;
+  const description = `長野県議会 ${session.name}の${bill.numberLabel}「${bill.title}」の提出者・審議の流れ・議決の結果。`;
+  return {
+    title,
+    meta: [
+      { name: "description", content: description },
+      { property: "og:title", content: `${title} | ${SITE_NAME}` },
+      { property: "og:description", content: description },
+    ],
+  };
+});

@@ -18,6 +18,14 @@ export function SiteHeader() {
           <ul className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-sm">
             <li>
               <Link
+                href="/sessions"
+                className="text-primary underline-offset-4 hover:underline"
+              >
+                定例会
+              </Link>
+            </li>
+            <li>
+              <Link
                 href="/glossary"
                 className="text-primary underline-offset-4 hover:underline"
               >

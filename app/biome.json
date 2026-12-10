@@ -38,6 +38,7 @@
       "**",
       "!.void",
       "!.cloudflare",
+      "!.wrangler",
       "!dist",
       "!db/migrations",
       "!test-results",

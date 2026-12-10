@@ -5,10 +5,39 @@ import { SITE_NAME } from "#src/lib/site.ts";
  * 公開ページの一覧。ここに足すと、共通の点検（`public-pages.e2e.ts`）と
  * アクセシビリティの自動点検（`accessibility.e2e.ts`）の対象になる。
  * 議案のページのように、データで URL が決まるページは、
- * 初期データ（`db/seed.ts`）にあるものを1つ選んで足す。
+ * 初期データ（`db/seed/sample-bills.ts`）にあるものを選んで足す。
  */
 export const PUBLIC_PAGES = [
-  { path: "/", title: "準備中", h1: SITE_NAME },
+  { path: "/", title: "長野県議会の議案を、わかりやすく", h1: SITE_NAME },
+  {
+    path: "/sessions",
+    title: "定例会・臨時会の一覧",
+    h1: "定例会・臨時会の一覧",
+  },
+  // 会期のページ（令和8年11月定例会）。絞り込みつきも見る。
+  {
+    path: "/sessions/2026-11-regular",
+    title: "令和8年11月定例会の議案",
+    h1: "令和8年11月定例会",
+  },
+  {
+    path: "/sessions/2026-11-regular?kind=ordinance&result=pending",
+    title: "令和8年11月定例会の議案",
+    h1: "令和8年11月定例会",
+  },
+  // 議案の詳細。審議中（11月 第1号）と、議決済み（9月 第14号・継続審査）。
+  {
+    path: "/sessions/2026-11-regular/bills/governor-1",
+    title:
+      "令和８年度長野県一般会計補正予算（第３号）案（令和8年11月定例会 第1号）",
+    h1: "令和８年度長野県一般会計補正予算（第３号）案",
+  },
+  {
+    path: "/sessions/2026-09-regular/bills/governor-14",
+    title:
+      "令和７年度長野県一般会計及び特別会計の決算の認定について（令和8年9月定例会 第14号）",
+    h1: "令和７年度長野県一般会計及び特別会計の決算の認定について",
+  },
   { path: "/about", title: "このサイトについて", h1: "このサイトについて" },
   { path: "/glossary", title: "議会の用語集", h1: "議会の用語集" },
   // 規約・方針のページ（利用規約、プライバシーポリシーなど）。
