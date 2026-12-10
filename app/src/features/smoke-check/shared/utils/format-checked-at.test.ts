@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCheckedAt } from "./format-checked-at";
+import { formatCheckedAt } from "./format-checked-at.ts";
 
 describe("formatCheckedAt", () => {
   it("UTC を日本時間に直して表示する", () => {

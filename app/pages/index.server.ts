@@ -1,5 +1,6 @@
 import { defineHandler, defineHead, type InferProps } from "void";
-import { findRecentSmokeChecks } from "../src/features/smoke-check/server/smoke-check-repository";
+import { db } from "void/db";
+import { findRecentSmokeChecks } from "#src/features/smoke-check/server/repositories/smoke-check-repository.ts";
 
 export type Props = InferProps<typeof loader>;
 
@@ -9,7 +10,7 @@ export const revalidate = 300;
 
 export const loader = defineHandler(async () => {
   return {
-    smokeChecks: await findRecentSmokeChecks(),
+    smokeChecks: await findRecentSmokeChecks(db),
     renderedAt: new Date().toISOString(),
   };
 });

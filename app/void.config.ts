@@ -11,6 +11,11 @@ export default defineConfig({
   },
   routing: {
     typedRoutes: true,
+    // 管理画面はキャッシュしない。公開ページは *.server.ts で個別に指定する。
+    revalidate: {
+      "/admin": 0,
+      "/admin/*": 0,
+    },
   },
   worker: {
     compatibility_date: "2026-03-24",

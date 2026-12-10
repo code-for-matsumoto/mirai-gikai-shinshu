@@ -42,5 +42,27 @@
       "!db/migrations",
       "!pnpm-lock.yaml"
     ]
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "void/db": {
+                    "importNames": ["db"],
+                    "message": "src/ の中では void/db の db を直接使わない。Database 型の引数で受け取る（src/lib/database.ts）。"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
