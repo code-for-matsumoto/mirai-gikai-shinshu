@@ -44,7 +44,7 @@
 | `src/components/` | 複数の feature で使う部品。`layout/`（ヘッダー・フッター）と `ui/`（ボタンなどの汎用の部品） |
 | `src/lib/` | 共通の定数と型（`site.ts`、`database.ts`、`cloudflare-account.ts`） |
 | `src/styles/` | `globals.css`（カラートークン） |
-| `public/` | そのまま配信するファイル。ロゴのマーク（`logo-mark.svg`）、`apple-touch-icon.png`、共有用の画像（`ogp.png`） |
+| `public/` | そのまま配信するファイル。ロゴのマーク（`logo-mark.svg`）、`apple-touch-icon.png`、共有用の画像（`ogp.png`）、配信しているフォントのライセンス（`licenses/`） |
 | `src/test-utils/` | テストの道具（`create-test-db.ts`） |
 | `e2e/` | ブラウザでの通しのテスト（Playwright）。`*.e2e.ts` と、共通の点検・ログインなどの道具（`support/`）。設定は `playwright.config.ts` |
 | `scripts/` | 手元と CI で実行するスクリプト（デプロイ、管理者の作成、AI Gateway の確認、AI の評価） |
@@ -452,6 +452,7 @@ pnpm test
 - `src/` の中のファイルは `#src/` から書いて import する（`import { SITE_NAME } from "#src/lib/site.ts"`）。同じ feature の中は相対パスでよい。どちらも拡張子（`.ts`・`.tsx`）まで書く
 - アイコンは `lucide-react` を使う。インラインの SVG を書かない
 - 色は `globals.css` のカラートークンを使う。`text-[#xxx]` のような直接指定をしない
+- 文字は Noto Sans JP（`globals.css` の `--font-sans`）。`@fontsource-variable/noto-sans-jp` を `pages/layout.tsx` で読み込み、フォントのファイルはビルドに含めて自分のサイトから配信する。Google Fonts などの外のサービスから読み込まない（読んだ人の通信が外に出て、プライバシーポリシーに関わるため）。フォントは文字の範囲ごとのファイルに分かれていて、最初の表示で 0.6〜0.8MB ほどを読む（2026-12-11 に測った。届くまでは端末のフォントで表示する）。フォントを足す・替えるときは、ライセンス（`public/licenses/`・README）も合わせる
 - 基調色は藍（`primary`）。ボタンや帯のように面を塗るところは `bg-brand-gradient`、文字とリンクは `text-primary` を使う。色を変えるときは、`public/` のロゴ・アイコン・共有用の画像と、`void.config.ts` の `theme-color` も合わせる
 - DB のテーブルと列は `snake_case`。例外は Better Auth のテーブル（`user`・`session`・`account`・`verification`）で、Better Auth が決めた列名（camelCase）のまま使う
 

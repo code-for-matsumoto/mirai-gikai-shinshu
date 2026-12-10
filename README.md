@@ -11,6 +11,7 @@
 - **fork 元**: [team-mirai/mirai-gikai](https://github.com/team-mirai/mirai-gikai)（チームみらいが開発・公開している「みらい議会」。本家サービスは <https://gikai.team-mir.ai/>）
 - **fork した日**: 2026-12-08（本家 `develop` の `3201562e` 時点）
 - **ライセンス**: [AGPL-3.0](./LICENSE)（本家と同じ）。本家の [Fork ガイドライン](./FORK_GUIDELINES.md) に従います
+- **フォント**: 画面の文字に [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP) を使い、サイトから配信しています。ライセンスは SIL Open Font License 1.1（[全文](./app/public/licenses/noto-sans-jp.txt)）
 - **運営**: Code for Matsumoto
 
 ### 本家からの改変
