@@ -33,7 +33,7 @@
 | 場所 | 中身 |
 |---|---|
 | `pages/` | 画面。`*.tsx` と、`loader`・`action`・`head`・`revalidate` を書く `*.server.ts` の組。`pages/admin/` が管理画面。`_not-found.tsx` は 404 の画面 |
-| `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く |
+| `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く。`routes/og/` はページごとの共有用の画像（下の「共有用の画像」） |
 | `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る |
 | `workflows/` | Cloudflare Workflows |
 | `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
@@ -150,6 +150,7 @@ pnpm ai:verify    # AI Gateway 経由で LLM の機能が通るかを確かめ�
 - `vite preview` には `BETTER_AUTH_SECRET` が要る。`.env` になければ、`scripts/ensure-local-auth-secret.ts` がランダムな値で足す（CI でも同じ）
 - ポートは 4173。変えるときは `E2E_PORT=5205 pnpm test:e2e`
 - 手元では、入っている Chrome を使う（`channel: "chrome"`）。CI では chromium を入れて使う
+- 共有用の画像（`e2e/share-images.e2e.ts`）は、アプリの中で Browser Run の代わりの Chromium が描く。初めて描くときに、Miniflare がその Chromium を取ってくる（手元では10秒ほどかかった）
 - 失敗すると、トレースとスクリーンショットが `test-results/` に残る（`pnpm exec playwright show-trace <trace.zip>` で開く）。CI では artifact に残る
 - PC（幅1280）とスマホ（幅390）の2つで走る。スマホの幅で走らせるファイルは、`playwright.config.ts` の `mobile` の `testMatch` で決める
 
@@ -196,6 +197,26 @@ pnpm test
 - プロンプトと、モデルが返した本文を、ログ・エラーの文言・外部の監視サービスに出さない。確かめるときは、トークン数や長さだけを出す
 - `ai` は v7。構造化出力は `generateText` の `output: Output.object({ schema })` で書く（`generateObject` はない）。system のメッセージは `messages` ではなく `instructions` に渡す（Anthropic のプロンプトキャッシュの指定も `instructions` の `providerOptions` に書く）
 - Gateway 経由で、OpenAI の Web 検索、Anthropic のプロンプトキャッシュ、ストリーミング、推論トークンを含む使用量、構造化出力が通ることを確かめてある（Issue #3）。`pnpm ai:verify` でもう一度確かめられる
+
+### 共有用の画像（og:image）
+
+議案と会期のページには、件名入りの画像（1200×630 の PNG）を付けている。ほかのページは、サイト共通の `public/ogp.png` のまま。コードは `src/features/share-images/`。
+
+- 画像は `void/image` の `renderOgImage` で、HTML を Cloudflare Browser Run（手元の `pnpm dev`・`pnpm preview` では、Miniflare が取ってくる Chromium）で描く。Worker の CPU はほとんど使わない。satori と resvg を Worker の中で動かす方法は、1枚に数十 ms の CPU がかかり、Workers Free の上限（1リクエスト 10ms）を超えるので使わない
+- Workers Free の Browser Run は「10秒に1回・1日10分」まで。そのため、画像は `void.config.ts` の `routing.revalidate` の `"/og/*"`（1日）でキャッシュから返す。描けなかったとき（上限に当たったときなど）は、`/ogp.png` へ転送し、その応答はキャッシュさせない
+- 日本語のフォントは、Browser Run に入っている Noto Sans CJK JP を使う。リポジトリにフォントのファイルは置かない。手元では、OS の日本語のフォント（macOS ならヒラギノ）で描かれるので、見た目が少し違う
+- 件名の文字の大きさ・改行・省略は `shared/utils/fit-share-image-title.ts` の純粋関数が決める（64px で2行 → 56px で3行 → 48px で4行 → 42px で5行。入りきらなければ末尾を「…」）。画像の HTML（`server/share-image-template.ts`）は、決まった行を並べるだけにする。配色は `globals.css` の値を書き写してあるので、色を変えるときはここも合わせる
+- 画像に、議決の結果・件数のように、あとで変わる値を入れない。SNS は画像を長く持ち続けるので、変わったあとに古い画像が誤りになる
+- 画像の中身は、ページと同じ公開ページ用の読み出し（`loadBillPage` など）から作る。ページが 404 になるもの（下書き・ない議案）は、画像も 404 にする
+
+新しい種類のページ（テーマなど）に付けるときの手順。
+
+1. `shared/utils/share-image-cards.ts` に、ページのデータから `ShareImageCard`（`eyebrow` と `title`）を作る関数を足す（テストも）
+2. `server/services/public-share-images.ts` に、公開ページ用の読み出しからカードを作る関数を足す。下書き・ないものが `null` になることを、実物の D1 でテストする
+3. `routes/og/<ページと同じ形のパス>.ts` に、カードを読んで `renderShareImageResponse` を返すハンドラを書く。`null` なら `c.notFound()`
+4. `shared/utils/share-image-meta.ts` に画像のパスの関数を足し、ページの `*.server.ts` の `head` の `meta` に `...shareImageMeta(パス, カード)` を足す（パスは相対で書く。Void が絶対 URL にする）
+5. `e2e/share-images.e2e.ts` に、そのページの `og:image` が 200 の `image/png` を返すことを足す
+6. 件名を直す action では、ページと一緒に画像のパスも `revalidate({ paths })` で消す
 
 ## 県議会サイトの取得
 

@@ -4,6 +4,11 @@ import { db } from "void/db";
 import type { PageParams } from "void/routes";
 import { toJapanDate } from "#src/features/assembly-sessions/shared/utils/japan-today.ts";
 import { loadBillPage } from "#src/features/bills/server/services/public-bill-pages.ts";
+import { billShareImageCard } from "#src/features/share-images/shared/utils/share-image-cards.ts";
+import {
+  billShareImagePath,
+  shareImageMeta,
+} from "#src/features/share-images/shared/utils/share-image-meta.ts";
 import { SITE_NAME } from "#src/lib/site.ts";
 
 export type Props = InferProps<typeof loader>;
@@ -36,6 +41,10 @@ export const head = defineHead<Props>((_c, { session, bill }) => {
       { name: "description", content: description },
       { property: "og:title", content: `${title} | ${SITE_NAME}` },
       { property: "og:description", content: description },
+      ...shareImageMeta(
+        billShareImagePath(session.slug, bill.slug),
+        billShareImageCard(session, bill)
+      ),
     ],
   };
 });

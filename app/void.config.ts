@@ -45,6 +45,10 @@ export default defineConfig({
     revalidate: {
       "/admin": 0,
       "/admin/*": 0,
+      // 共有用の画像（routes/og/）。描くのに Browser Run を使い、無料枠の回数が
+      // 少ないので、1日はキャッシュから返す。件名を直したときは、ページと一緒に
+      // revalidate({ paths }) で画像の URL も消す。
+      "/og/*": 86400,
     },
     // キャッシュの鍵に入れるクエリ。ほかのクエリは鍵から外れる（同じページを返す）。
     // 会期のページの議案の絞り込み（src/features/bills/shared/utils/bill-list-filter.ts）。
