@@ -9,6 +9,7 @@ import { BillListRow } from "#src/features/bills/client/components/bill-list.tsx
 import { SessionList } from "#src/features/bills/client/components/session-list.tsx";
 import { StatusBreakdown } from "#src/features/bills/client/components/status-breakdown.tsx";
 import { sessionHref } from "#src/features/bills/shared/utils/public-paths.ts";
+import { RecentUpdates } from "#src/features/site-updates/client/components/recent-updates.tsx";
 import { SITE_DESCRIPTION, SITE_NAME } from "#src/lib/site.ts";
 import type { Props } from "./index.server.ts";
 
@@ -107,6 +108,7 @@ function FeaturedSession({
 export default function HomePage({
   featured,
   recentDecisions,
+  recentUpdates,
   sessions,
 }: Props) {
   return (
@@ -130,6 +132,8 @@ export default function HomePage({
       ) : (
         <p>議案の情報を準備しています。</p>
       )}
+
+      <RecentUpdates updates={recentUpdates} />
 
       {recentDecisions.length > 0 && (
         <section aria-labelledby="recent-decisions" className="space-y-2">

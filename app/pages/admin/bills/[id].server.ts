@@ -52,6 +52,7 @@ import {
   findCorrectionsByBillId,
 } from "#src/features/corrections/server/repositories/correction-repository.ts";
 import { correctionFormSchema } from "#src/features/corrections/shared/utils/correction-form.ts";
+import { getPublicPathsForCorrection } from "#src/features/corrections/shared/utils/public-correction-paths.ts";
 
 export type Props = InferProps<typeof loader>;
 
@@ -290,7 +291,7 @@ export const actions = {
         db,
         billAuditEntry(admin, detail.bill, "correction_added")
       );
-      await purgeCache({ paths: ["/corrections"] });
+      await purgeCache({ paths: getPublicPathsForCorrection() });
       if (detail.bill.publishStatus === "published") {
         await purgeBillPages(detail.bill.id);
       }

@@ -1,6 +1,10 @@
 import { defineConfig } from "void/config";
 import { CLOUDFLARE_ACCOUNT_ID } from "./src/lib/cloudflare-account.ts";
 import { resolveDeployTarget, WORKER_NAMES } from "./src/lib/deploy-target.ts";
+import {
+  FEED_PATH,
+  FEED_TITLE_SUFFIX,
+} from "./src/features/site-updates/shared/utils/feed-settings.ts";
 import { LOGO_MARK_PATH, SITE_DESCRIPTION, SITE_NAME } from "./src/lib/site.ts";
 
 // デプロイ先は、scripts/run-with-target.ts が DEPLOY_TARGET で渡す。
@@ -37,6 +41,13 @@ export default defineConfig({
     link: [
       { rel: "icon", href: LOGO_MARK_PATH, type: "image/svg+xml" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      // 更新情報のフィード（routes/feed.xml.ts）。フィードリーダーがページから見つけるため。
+      {
+        rel: "alternate",
+        type: "application/atom+xml",
+        title: `${SITE_NAME} ${FEED_TITLE_SUFFIX}`,
+        href: FEED_PATH,
+      },
     ],
   },
   routing: {
@@ -49,6 +60,9 @@ export default defineConfig({
       // 少ないので、1日はキャッシュから返す。件名を直したときは、ページと一緒に
       // revalidate({ paths }) で画像の URL も消す。
       "/og/*": 86400,
+      // 更新情報のフィード（routes/feed.xml.ts）。公開ページと同じく、古いまま見えてよいのは
+      // 5分まで。公開・更新のときは、その action が revalidate({ paths }) で消す。
+      "/feed.xml": 300,
     },
     // キャッシュの鍵に入れるクエリ。ほかのクエリは鍵から外れる（同じページを返す）。
     // 会期のページの議案の絞り込み（src/features/bills/shared/utils/bill-list-filter.ts）。
