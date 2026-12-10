@@ -17,6 +17,7 @@ export const FETCHED_PAGE_KIND_LABELS: Record<FetchedPageKind, string> = {
   session: "会期のページ",
   schedule: "会期日程",
   bill_list: "議案の一覧",
+  petition_list: "請願・陳情の一覧",
   roster_index: "議員の紹介",
   faction_roster: "党派別議員名簿",
   district_roster: "選挙区別議員名簿",
@@ -85,6 +86,9 @@ export function describeImportRunResult(
   const parts: string[] = [];
   if (typeof result.pages === "number") {
     parts.push(`${result.pages}ページを取得`);
+  }
+  if (typeof result.petitionPages === "number" && result.petitionPages > 0) {
+    parts.push(`請願・陳情の一覧${result.petitionPages}ページを取得`);
   }
   if (typeof result.sessions === "number") {
     parts.push(`会期${result.sessions}件`);
@@ -177,6 +181,30 @@ export function describeFetchSummary(
       const skipped = stringsOf(summary.skippedSessions);
       if (skipped.length > 0) {
         parts.push(`取り込んでいない会期の議案: ${skipped.join("、")}`);
+      }
+      break;
+    }
+    case "petition_list": {
+      const petitions = numberOf(summary.petitions);
+      if (petitions !== null) parts.push(`請願・陳情${petitions}件`);
+      const counts: [string, unknown][] = [
+        ["新規", summary.created],
+        ["更新", summary.updated],
+        ["候補の追加", summary.candidatesCreated],
+        ["候補の更新", summary.candidatesUpdated],
+        ["候補の削除", summary.candidatesDeleted],
+      ];
+      for (const [label, value] of counts) {
+        const count = numberOf(value);
+        if (count) parts.push(`${label}${count}件`);
+      }
+      const missing = stringsOf(summary.missing);
+      if (missing.length > 0) {
+        parts.push(`ページから消えた請願・陳情: ${missing.join("、")}`);
+      }
+      const skipped = stringsOf(summary.skippedSessions);
+      if (skipped.length > 0) {
+        parts.push(`取り込んでいない会期の請願・陳情: ${skipped.join("、")}`);
       }
       break;
     }

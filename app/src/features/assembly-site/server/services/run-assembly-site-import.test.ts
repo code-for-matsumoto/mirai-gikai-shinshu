@@ -3,12 +3,19 @@ import {
   billChangeCandidates,
   bills,
   fetchRecords,
+  petitionChangeCandidates,
+  petitions,
 } from "@schema";
 import { asc, eq } from "void/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { updateBillPublishStatus } from "#src/features/bills/server/repositories/bill-repository.ts";
 import { formatBillNumber } from "#src/features/bills/shared/utils/bill-number.ts";
+import { formatPetitionNumber } from "#src/features/petitions/shared/utils/petition-number.ts";
 import { createTestDb, type TestDb } from "#src/test-utils/create-test-db.ts";
+import {
+  containsPetitionerMarker,
+  withPetitionerMarker,
+} from "../../shared/utils/fixtures/petitioner-marker.ts";
 import {
   FIXTURE_URLS,
   readFixture,
@@ -32,6 +39,8 @@ const PAGES: Record<string, string> = {
   [FIXTURE_URLS.r0809Governor]: "r0809-governor.html",
   [FIXTURE_URLS.r0809Committee]: "r0809-committee.html",
   [FIXTURE_URLS.r0809Member]: "r0809-member.html",
+  [FIXTURE_URLS.r0811Petitions]: "r0811-petitions.html",
+  [FIXTURE_URLS.r0809Petitions]: "r0809-petitions.html",
 };
 
 const encoder = new TextEncoder();
@@ -104,6 +113,40 @@ describe("runAssemblySiteImport", () => {
     return result;
   }
 
+  async function petitionNumbersBySession() {
+    const rows = await testDb.db
+      .select({
+        month: assemblySessions.month,
+        kind: petitions.kind,
+        number: petitions.number,
+      })
+      .from(petitions)
+      .innerJoin(assemblySessions, eq(petitions.sessionId, assemblySessions.id))
+      .orderBy(asc(petitions.id));
+    const result: Record<number, string[]> = {};
+    for (const row of rows) {
+      result[row.month] ??= [];
+      result[row.month].push(formatPetitionNumber(row));
+    }
+    return result;
+  }
+
+  async function findPetition(month: number, numberText: string) {
+    const rows = await testDb.db
+      .select({ petition: petitions, month: assemblySessions.month })
+      .from(petitions)
+      .innerJoin(
+        assemblySessions,
+        eq(petitions.sessionId, assemblySessions.id)
+      );
+    const found = rows.find(
+      (row) =>
+        row.month === month && formatPetitionNumber(row.petition) === numberText
+    );
+    if (!found) throw new Error(`${month}月の${numberText}がない`);
+    return found.petition;
+  }
+
   async function findBill(month: number, numberText: string) {
     const rows = await testDb.db
       .select({ bill: bills, month: assemblySessions.month })
@@ -130,10 +173,11 @@ describe("runAssemblySiteImport", () => {
     // 令和9年2月定例会（まだページがない）、11月、9月を選ぶ。古い会期から読む。
     expect(result).toEqual({
       pages: 11,
+      petitionPages: 2,
       sessions: [FIXTURE_URLS.r0809Session, FIXTURE_URLS.r0811Session],
       skipped: [],
     });
-    expect(runner.pauses).toBe(10);
+    expect(runner.pauses).toBe(12);
     expect(fetcher.requested.at(-1)).toBe(
       "https://www.pref.nagano.lg.jp/gikai/chosa/teireikai/houkoku/r902.html"
     );
@@ -226,11 +270,27 @@ describe("runAssemblySiteImport", () => {
       decidedOn: null,
     });
 
+    expect(await petitionNumbersBySession()).toEqual({
+      9: ["請第18号", "陳第757号", "陳第758号", "陳第759号"],
+      11: ["陳第806号", "陳第807号", "陳第808号"],
+    });
+    expect(await findPetition(9, "陳第757号")).toMatchObject({
+      result: "adopted",
+      decidedOn: "2026-10-14",
+      sourceUrl: FIXTURE_URLS.r0809Petitions,
+      publishStatus: "draft",
+      committeeName: null,
+    });
+    expect(await findPetition(11, "陳第806号")).toMatchObject({
+      result: null,
+      decidedOn: null,
+    });
+
     const records = await testDb.db.select().from(fetchRecords);
-    expect(records).toHaveLength(11);
+    expect(records).toHaveLength(13);
     expect(
       records.filter((record) => record.outcome === "succeeded")
-    ).toHaveLength(10);
+    ).toHaveLength(12);
     expect(records.at(-1)).toMatchObject({
       outcome: "fetch_failed",
       httpStatus: 404,
@@ -246,13 +306,29 @@ describe("runAssemblySiteImport", () => {
       outcome: "succeeded",
       summary: expect.objectContaining({ bills: 7, created: 7 }),
     });
+    // 前の会期に付託された分のうち、DB にない会期のものは取り込まず、記録に残す。
+    expect(
+      records.find((record) => record.url === FIXTURE_URLS.r0811Petitions)
+    ).toMatchObject({
+      pageKind: "petition_list",
+      outcome: "succeeded",
+      summary: expect.objectContaining({
+        // ページに載っている数（取り込まなかった前の会期の分を含む）。
+        petitions: 6,
+        created: 3,
+        skippedSessions: ["令和7年11月定例会"],
+      }),
+    });
   });
 
-  it("同じページをもう一度取得しても、議案も候補も重複しない", async () => {
+  it("同じページをもう一度取得しても、議案も請願・陳情も候補も重複しない", async () => {
     const before = await billNumbersBySession();
+    const petitionsBefore = await petitionNumbersBySession();
     await runAssemblySiteImport(deps, createRunner(), { today: TODAY });
     expect(await billNumbersBySession()).toEqual(before);
+    expect(await petitionNumbersBySession()).toEqual(petitionsBefore);
     expect(await testDb.db.select().from(billChangeCandidates)).toEqual([]);
+    expect(await testDb.db.select().from(petitionChangeCandidates)).toEqual([]);
 
     const governor = await testDb.db
       .select()
@@ -405,7 +481,13 @@ describe("runAssemblySiteImport", () => {
       { today: TODAY, maxPages: 3 }
     );
     expect(result.pages).toBe(3);
-    expect(fetcher.requested).toHaveLength(3);
+    // 9月定例会の請願・陳情の一覧は、議案とは別の上限で読む。
+    expect(fetcher.requested).toEqual([
+      FIXTURE_URLS.sessionList,
+      FIXTURE_URLS.r0809Session,
+      FIXTURE_URLS.r0809Schedule,
+      FIXTURE_URLS.r0809Petitions,
+    ]);
     expect(result.skipped).toEqual([
       FIXTURE_URLS.r0809Governor,
       FIXTURE_URLS.r0809Committee,
@@ -413,6 +495,19 @@ describe("runAssemblySiteImport", () => {
       FIXTURE_URLS.r0811Session,
       "https://www.pref.nagano.lg.jp/gikai/chosa/teireikai/houkoku/r902.html",
     ]);
+    expect(result.petitionPages).toBe(1);
+  });
+
+  it("請願・陳情の一覧のページの上限は、議案のページの上限とは別にある", async () => {
+    const fetcher = createFakeFetcher();
+    const result = await runAssemblySiteImport(
+      { db: testDb.db, fetchPage: fetcher },
+      createRunner(),
+      { today: TODAY, maxPetitionPages: 1 }
+    );
+    expect(result.pages).toBe(11);
+    expect(result.petitionPages).toBe(1);
+    expect(result.skipped).toEqual([FIXTURE_URLS.r0811Petitions]);
   });
 
   it("会期を指定すると、日付に関係なくその会期だけを読む", async () => {
@@ -427,5 +522,119 @@ describe("runAssemblySiteImport", () => {
     );
     expect(result.sessions).toEqual([FIXTURE_URLS.r0809Session]);
     expect(result.pages).toBe(6);
+    expect(result.petitionPages).toBe(1);
+  });
+
+  it("公開済みの請願・陳情は書き換えず、結果の変化を変更の候補にする", async () => {
+    const petition = await findPetition(11, "陳第806号");
+    await testDb.db
+      .update(petitions)
+      .set({ publishStatus: "published" })
+      .where(eq(petitions.id, petition.id));
+    // 11月定例会の陳情の結果が決まった（806・807号を採択）。
+    const decided = readFixture("r0811-petitions.html")
+      .replace(
+        "までに受け付けた陳情</p>",
+        "までに受け付けた陳情・令和8年12月11日決定</p>"
+      )
+      .replace('<td align="center">&nbsp;</td>', '<td align="center">採択</td>')
+      .replace(
+        '<td align="center">&nbsp;</td>',
+        '<td align="center">採択</td>'
+      );
+    const fetcher = createFakeFetcher({
+      [FIXTURE_URLS.r0811Petitions]: decided,
+    });
+    await runAssemblySiteImport(
+      { db: testDb.db, fetchPage: fetcher },
+      createRunner(),
+      { today: TODAY }
+    );
+    expect(await findPetition(11, "陳第806号")).toMatchObject({
+      result: null,
+      publishStatus: "published",
+    });
+    expect(await testDb.db.select().from(petitionChangeCandidates)).toEqual([
+      expect.objectContaining({
+        petitionId: petition.id,
+        status: "pending",
+        sourceUrl: FIXTURE_URLS.r0811Petitions,
+        changes: [
+          { field: "result", from: null, to: "adopted" },
+          { field: "decidedOn", from: null, to: "2026-12-11" },
+        ],
+      }),
+    ]);
+    // 下書きの陳第807号には、そのまま反映する。審査中の808号は変わらない。
+    expect(await findPetition(11, "陳第807号")).toMatchObject({
+      result: "adopted",
+      decidedOn: "2026-12-11",
+    });
+    expect(await findPetition(11, "陳第808号")).toMatchObject({
+      result: null,
+    });
+  });
+});
+
+describe("runAssemblySiteImport と請願者の名前・住所", () => {
+  let testDb: TestDb;
+
+  beforeAll(async () => {
+    testDb = await createTestDb();
+  });
+
+  afterAll(async () => {
+    await testDb.dispose();
+  });
+
+  async function dumpTables() {
+    return JSON.stringify([
+      await testDb.db.select().from(petitions),
+      await testDb.db.select().from(petitionChangeCandidates),
+      await testDb.db.select().from(fetchRecords),
+    ]);
+  }
+
+  it("請願者の欄は、DB にも取得の記録にも残らない", async () => {
+    const fetcher = createFakeFetcher({
+      [FIXTURE_URLS.r0809Petitions]: withPetitionerMarker(
+        readFixture("r0809-petitions.html")
+      ),
+      [FIXTURE_URLS.r0811Petitions]: withPetitionerMarker(
+        readFixture("r0811-petitions.html")
+      ),
+    });
+    const result = await runAssemblySiteImport(
+      { db: testDb.db, fetchPage: fetcher },
+      createRunner(),
+      { today: TODAY }
+    );
+    expect(result.petitionPages).toBe(2);
+    expect(await testDb.db.select().from(petitions)).toHaveLength(7);
+    expect(containsPetitionerMarker(await dumpTables())).toBe(false);
+  });
+
+  it("請願者の欄の文字がある行が読めなかったときも、記録の文言にその文字を入れない", async () => {
+    const broken = readFixture("r0811-petitions.html").replace(
+      "陳第807号",
+      "（請願者の欄）"
+    );
+    const fetcher = createFakeFetcher({
+      [FIXTURE_URLS.r0811Petitions]: withPetitionerMarker(broken),
+    });
+    await runAssemblySiteImport(
+      { db: testDb.db, fetchPage: fetcher },
+      createRunner(),
+      { today: TODAY }
+    );
+    const [record] = await testDb.db
+      .select()
+      .from(fetchRecords)
+      .where(eq(fetchRecords.url, FIXTURE_URLS.r0811Petitions))
+      .orderBy(asc(fetchRecords.id))
+      .then((rows) => rows.slice(-1));
+    expect(record.outcome).toBe("unreadable");
+    expect(record.errorMessage).toMatch(/つ目の表の\d+行目/);
+    expect(containsPetitionerMarker(await dumpTables())).toBe(false);
   });
 });

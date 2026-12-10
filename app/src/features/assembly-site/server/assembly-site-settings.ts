@@ -34,6 +34,13 @@ export function isAssemblySiteUrl(url: string): boolean {
 export const MAX_PAGES_PER_RUN = 24;
 
 /**
+ * 1回の実行で取得する、請願・陳情の一覧のページの上限。会期1つで1ページ、会期は4つまで。
+ * 請願・陳情のページは会期のページから辿るので、議案と同じ実行で読むが、
+ * 議案の上限（MAX_PAGES_PER_RUN）とは別に数える（議案のページを減らさないため）。
+ */
+export const MAX_PETITION_PAGES_PER_RUN = 4;
+
+/**
  * 名簿の起点のページ（議員の紹介）。ここから、党派別・選挙区別・委員会別の
  * 名簿へのリンクを、リンクの文字を手がかりに辿る。
  */

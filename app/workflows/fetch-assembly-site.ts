@@ -23,7 +23,7 @@ import { deleteOldRateLimits } from "#src/features/auth/server/repositories/rate
 const MAX_ERROR_MESSAGE_LENGTH = 500;
 
 /**
- * 県議会サイトから会期と議案（target: bills）、または会派・議員・委員会の名簿
+ * 県議会サイトから会期と議案・請願・陳情（target: bills）、または会派・議員・委員会の名簿
  * （target: roster）を取り込む。1ステップで1ページを読み、ステップの間をあける。
  * ステップの間で渡すのは URL や ID、読んだ名簿などの小さな値だけ。
  * 取り込んだ議案は下書きか「変更の候補」に、名簿は下書きの版になり、自動では公開しない。
@@ -80,6 +80,7 @@ export default defineWorkflow({
         });
         summary = {
           pages: result.pages,
+          petitionPages: result.petitionPages,
           sessions: result.sessions.length,
           skipped: result.skipped.length,
         };

@@ -7,6 +7,7 @@ import {
 } from "#src/features/assembly-sessions/server/repositories/assembly-session-repository.ts";
 import { formatAssemblySessionName } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
 import { formatBillNumber } from "#src/features/bills/shared/utils/bill-number.ts";
+import { formatPetitionNumber } from "#src/features/petitions/shared/utils/petition-number.ts";
 import type { Database } from "#src/lib/database.ts";
 import type {
   BillListKind,
@@ -17,6 +18,7 @@ import type { FetchedPageKind } from "../../shared/types/fetch-record-values.ts"
 import type { ParseError } from "../../shared/types/parse-result.ts";
 import { decodeHtml } from "../../shared/utils/decode-html.ts";
 import { parseBillListPage } from "../../shared/utils/parse-bill-list-page.ts";
+import { parsePetitionListPage } from "../../shared/utils/parse-petition-list-page.ts";
 import { parseSchedulePage } from "../../shared/utils/parse-schedule-page.ts";
 import { parseSessionListPage } from "../../shared/utils/parse-session-list-page.ts";
 import { parseSessionPage } from "../../shared/utils/parse-session-page.ts";
@@ -24,6 +26,10 @@ import {
   type IncomingBill,
   planBillImport,
 } from "../../shared/utils/plan-bill-import.ts";
+import {
+  type IncomingPetition,
+  planPetitionImport,
+} from "../../shared/utils/plan-petition-import.ts";
 import { selectTargetSessions } from "../../shared/utils/select-target-sessions.ts";
 import {
   applyBillImportPlan,
@@ -34,6 +40,11 @@ import {
   createFetchRecord,
   findLatestSucceededFetchRecord,
 } from "../repositories/fetch-record-repository.ts";
+import {
+  applyPetitionImportPlan,
+  findPetitionCandidatesForImport,
+  findPetitionsForImport,
+} from "../repositories/petition-import-repository.ts";
 import type { PageFetcher } from "./site-fetcher.ts";
 
 /**
@@ -210,6 +221,7 @@ export type SessionPageLinks = {
   sessionId: number;
   schedulePageUrl: string | null;
   billListPages: { kind: BillListKind; url: string }[];
+  petitionListPageUrl: string | null;
 };
 
 /** 会期のページを読み、会期を作るか出典の URL を更新して、辿る先を返す。 */
@@ -251,6 +263,7 @@ export async function readSessionPage(
           sessionId,
           schedulePageUrl: page.value.schedulePageUrl,
           billListPages: page.value.billListPages,
+          petitionListPageUrl: page.value.petitionListPageUrl,
         },
         summary: {
           session: formatAssemblySessionName(page.value.term),
@@ -385,6 +398,100 @@ export async function readBillListPage(
         missing: plan.missing.map((bill) =>
           formatBillNumber({ series: bill.numberSeries, number: bill.number })
         ),
+        skippedSessions: [...skippedSessions],
+      };
+      return { ok: true, value: summary, summary };
+    }
+  );
+}
+
+export type PetitionListSummary = {
+  petitions: number;
+  created: number;
+  updated: number;
+  candidatesCreated: number;
+  candidatesUpdated: number;
+  candidatesDeleted: number;
+  unchanged: number;
+  /** このページから取り込んだのに、ページから消えた請願・陳情の受理番号。 */
+  missing: string[];
+  /** DB にない会期に付託されたもの（取り込んでいない）。 */
+  skippedSessions: string[];
+};
+
+/**
+ * 請願・陳情の一覧のページを読み、取り込みの決まり（planPetitionImport）に従って DB に反映する。
+ * 前の会期に付託されたもの（「令和8年6月定例会付託分」）は、その会期が DB にあれば
+ * その会期のものとして扱い、なければ取り込まずに記録に残す。
+ * 請願者・陳情者の名前と住所は、読み取り（parsePetitionListPage）の段階で読まないので、
+ * DB にも取得記録（summary・error_message）にも入らない。
+ */
+export async function readPetitionListPage(
+  deps: ImportDeps,
+  input: { url: string; sessionId: number }
+): Promise<PetitionListSummary | null> {
+  return readPage(
+    deps,
+    { url: input.url, pageKind: "petition_list", sessionId: input.sessionId },
+    async (html) => {
+      const page = parsePetitionListPage(html);
+      if (!page.ok) {
+        return page;
+      }
+      const session = await findAssemblySessionById(deps.db, input.sessionId);
+      if (!session || termKey(session) !== termKey(page.value.term)) {
+        return {
+          ok: false,
+          error: {
+            kind: "heading_not_found",
+            where: "大見出し",
+            message: "請願・陳情のページの会期が、辿ってきた会期と違う",
+          },
+        };
+      }
+      const sessions = await findAssemblySessions(deps.db);
+      const sessionIdByTerm = new Map(
+        sessions.map((item) => [termKey(item), item.id])
+      );
+      const incoming: IncomingPetition[] = [];
+      const skippedSessions = new Set<string>();
+      for (const { term, ...petition } of page.value.petitions) {
+        const sessionId = term
+          ? sessionIdByTerm.get(termKey(term))
+          : input.sessionId;
+        if (sessionId === undefined) {
+          skippedSessions.add(term ? formatAssemblySessionName(term) : "");
+          continue;
+        }
+        incoming.push({ ...petition, sessionId });
+      }
+
+      const sessionIds = [
+        ...new Set([
+          input.sessionId,
+          ...incoming.map((petition) => petition.sessionId),
+        ]),
+      ];
+      const plan = planPetitionImport({
+        pageUrl: input.url,
+        incoming,
+        existingPetitions: await findPetitionsForImport(deps.db, sessionIds),
+        existingCandidates: await findPetitionCandidatesForImport(
+          deps.db,
+          sessionIds
+        ),
+      });
+      await applyPetitionImportPlan(deps.db, plan, input.url);
+
+      const summary: PetitionListSummary = {
+        petitions: page.value.petitions.length,
+        created: plan.creates.length,
+        updated: plan.updates.length,
+        candidatesCreated: plan.candidateCreates.length,
+        candidatesUpdated: plan.candidateUpdates.length,
+        candidatesDeleted: plan.candidateDeletes.length,
+        unchanged: plan.unchanged,
+        missing: plan.missing.map((petition) => formatPetitionNumber(petition)),
         skippedSessions: [...skippedSessions],
       };
       return { ok: true, value: summary, summary };
