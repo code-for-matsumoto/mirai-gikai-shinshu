@@ -34,10 +34,10 @@
 |---|---|
 | `pages/` | 画面。`*.tsx` と、`loader`・`action`・`head`・`revalidate` を書く `*.server.ts` の組。`pages/admin/` が管理画面。`_not-found.tsx` は 404 の画面 |
 | `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く。`routes/og/` はページごとの共有用の画像（下の「共有用の画像」） |
-| `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る |
+| `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る。`02.preview-headers.ts` が解説のプレビュー（`/preview/`）をキャッシュさせず、検索エンジンに載せないようにする |
 | `workflows/` | Cloudflare Workflows |
 | `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
-| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`） |
+| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`） |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
@@ -252,7 +252,8 @@ pnpm test
 | `/admin` | 取り込みの状態（気づくべきこと）、判断待ちの変更の候補・下書きの議案の数、最後の取り込み、最近の会期、採決の日の手順 |
 | `/admin/changes` | 変更の候補。会期ごとに「全部反映」・選んだものを反映／反映しない・1件ずつ。下に「反映しないとした候補」（取り消せる） |
 | `/admin/bills` | 議案の一覧（会期・公開の状態・種類で絞る）。選んだ下書き、または会期の下書きを全部、公開する |
-| `/admin/bills/[id]` | 議案の編集・審議の経過・公開／非公開・その議案の変更の候補 |
+| `/admin/bills/[id]` | 議案の編集・審議の経過・公開／非公開・その議案の変更の候補・解説（ふつう／くわしく）の状態と公開の履歴・プレビューの URL・訂正の記録 |
+| `/admin/bills/[id]/explanations/[level]` | 解説の編集・公開する前に確かめる項目つきの公開・非公開に戻す（`level` は `standard`（ふつう）か `detailed`（くわしく）） |
 | `/admin/sessions`・`/admin/sessions/[id]` | 会期の一覧と編集（種別・年・月・回次・日程・出典） |
 | `/admin/imports` | 取り込みの起動（開会中の会期／会期を指定／名簿）、最近の実行、取得の記録（失敗したものだけにも絞れる） |
 | `/admin/roster` | 名簿の下書きの版（公開している版との違い・確かめてほしいこと・中身の全部）の公開／公開しない、版の記録 |
@@ -262,7 +263,7 @@ pnpm test
 - **操作のあとの知らせ:** action は `redirectWithNotice` で同じ画面に戻し、知らせ（件数など）を URL のクエリで渡す。文言は `src/features/admin/shared/utils/admin-notice.ts`
 - **変更の候補の反映**（`assembly-site/server/repositories/change-candidate-repository.ts` の `applyChangeCandidates`）: 候補の「変更前」が議案のいまの値と同じときだけ、候補の変更をまとめて書く（議決日と議決の結果は一緒に）。違えば反映せず、候補を残して知らせる。書き込みは1回の `db.batch` で、SQL の条件でも「変更前」を確かめる（同時に直されたときに上書きしないため）
 - **「反映しない」:** 確認の画面をはさみ、「反映しないとした候補」から取り消せる（判断待ちに戻す。その議案にすでに判断待ちの候補があれば、「反映しない」の記録だけを消す。同じ違いが、また候補に出るようになる）
-- **公開ページのキャッシュ:** 公開・非公開・保存・候補の反映のあとに、`bills/shared/utils/public-bill-paths.ts` の URL を `revalidate({ paths })` で消す。公開ページに議案や会期の URL を足したら、ここに足す
+- **公開ページのキャッシュ:** 公開・非公開・保存・候補の反映・解説の公開と更新と非公開・訂正の記録の追加のあとに、`bills/shared/utils/public-bill-paths.ts` の URL を `revalidate({ paths })` で消す。公開ページに議案や会期の URL を足したら、ここに足す
 
 ### 採決の日の手順
 
@@ -291,6 +292,20 @@ pnpm test
 - **LLM の費用:** まだ LLM を使う機能がないので、知らせはない。作るときの置き場所は `docs/shinshu/recovery-procedure.md` の6
 - **復旧の手順:** `docs/shinshu/recovery-procedure.md`（D1 を前の時点に戻す、デプロイを戻す、取得が壊れたとき、誤って公開したとき、ログインできないとき）。本番に対する操作は、運営者に確かめてから行う
 - 知らせの判断を足すときは、同じ形（`kind`・`level`・`title`・`detail`・`href`）で返し、テストを書く。知らせの文に、インタビューやチャットの本文、請願者の名前、プロンプトや LLM の本文を入れない
+
+## 議案の解説
+
+議案ごとに「ふつう」と「くわしく」の2つの解説を書いて公開する（`app/src/features/bill-explanations/`）。書き方の基準は `docs/shinshu/editorial-standards.md`、公開の前に確かめる項目は `docs/shinshu/publish-checklist.md`。
+
+- **テーブル:** `bill_explanations`（議案と段階で1行）、`bill_explanation_publish_events`（公開の履歴）、`bill_preview_tokens`（プレビューの URL。議案に1つ）。スキーマは `db/schema/bill-explanations.ts`
+- **書いている版と公開している版:** 1行に、編集中の内容（`headline`・`summary`・`body`・`origin`・`sources`）と、公開している内容（`published_*`）を両方持つ。保存しても公開ページは変わらず、「公開する」で編集中の内容を公開している版に写す。公開ページ用の読み出し（`findPublishedExplanations`）は `published_*` だけを返す
+- **公開の決まり:** 「公開する」は、確かめる項目（`shared/data/publish-checklist.ts`。`docs/shinshu/publish-checklist.md` の一覧と同じ文にする。食い違うとテストが失敗する）のすべてにチェックしないと押せない。サーバーでも、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない。確かめた版（`revision`）より後に保存されていたら公開せず、知らせる（確かめていない内容を公開しないため）。自動で公開する仕組みを作らない
+- **公開の履歴:** 公開・公開中の解説の更新・非公開に戻すたびに、だれが・いつ・どの内容を公開したかを `bill_explanation_publish_events` に1行足す。書き換えない
+- **作り手:** `origin` に、人が書いた（`human`）か、AI の下書きをもとにした（`ai_draft`）かを持つ。公開ページの解説の終わりに、出典の一覧と一緒に出す
+- **ふつう／くわしくの切り替え:** 公開ページでは、両方の段階をサーバーで描き、ラジオボタンと CSS（`has-[:checked]`）で見せ分ける。Cookie やクエリでサーバーの出力を変えない（キャッシュしたページでも切り替えられるようにするため）。画面の JavaScript がなくても切り替えられる
+- **Markdown:** 本文は Markdown で書き、サーバーで `mdast-util-from-markdown`（GFM の表だけを足す）で読み、決まった形の木（`shared/utils/explanation-markdown.ts`）にしてから React で描く。HTML はそのまま出さず文字として出す。`dangerouslySetInnerHTML` を使わない。リンクは `shared/utils/safe-href.ts` が許すもの（`https:`・`http:`・`mailto:`・サイトの中のパス・`#`）だけをリンクにする。画像は代わりの文字だけを出す
+- **プレビュー:** `/preview/bills/<トークン>` で、公開していない議案と解説を、公開ページと同じ形で見せる。トークンは推測できない値（32バイトの乱数）で、管理画面から作り直す（前の URL は使えなくなる）・消すことができる。期限はない。ページは `revalidate = 0` で、`middleware/02.preview-headers.ts` が `Cache-Control: private, no-store`・`X-Robots-Tag: noindex, nofollow`・`Referrer-Policy: no-referrer` を付ける。URL を知っている人はログインせずに見られるので、人に渡すときは気をつける
+- **訂正の記録:** `corrections` のテーブル（`db/schema/corrections.ts`、`app/src/features/corrections/`）に置き、議案の管理画面から足す。足すだけで、消したり書き換えたりしない（公開している訂正の方針で約束しているため）。議案のページの「訂正」と、訂正の履歴のページ（`/corrections`）に出る。手順は `docs/shinshu/corrections-procedure.md`
 
 ## コーディング規約
 

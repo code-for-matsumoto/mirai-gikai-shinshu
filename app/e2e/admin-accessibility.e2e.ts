@@ -37,6 +37,25 @@ test("アクセシビリティ: 議案の編集の画面", async ({ page }) => {
   await checkAccessibility(page);
 });
 
+test("アクセシビリティ: 解説の編集の画面", async ({ page }) => {
+  await signInAsAdmin(page);
+  await page.goto("/admin/bills");
+  await page
+    .getByRole("link", { name: "通しのテスト用の条例案（候補が古い）" })
+    .click();
+  await waitForHydration(page);
+  // e2e/support/seed.ts が、この議案に下書きの解説（ふつう）を入れてある。
+  await page.getByRole("link", { name: /直す・公開する.*ふつう/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "解説「ふつう」"
+  );
+  await waitForHydration(page);
+  await expect(
+    page.getByRole("checkbox", { name: /議案の番号・件名・会期・結果/ })
+  ).toBeVisible();
+  await checkAccessibility(page);
+});
+
 test("アクセシビリティ: 会期の編集の画面", async ({ page }) => {
   await signInAsAdmin(page);
   await page.goto("/admin/sessions");

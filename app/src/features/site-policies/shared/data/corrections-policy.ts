@@ -8,7 +8,7 @@ export const CORRECTION_LIST_SECTION = {
 } as const;
 
 /*
- * 訂正の履歴のページの文面（訂正の方針）。訂正の記録そのものは corrections.ts に置く。
+ * 訂正の履歴のページの文面（訂正の方針）。訂正の記録そのものは DB（corrections の表）に置き、管理画面の議案の画面から足す。
  * 運営者が確かめてから正式なものにする。
  */
 export const CORRECTIONS_POLICY: PolicyDocument = {

@@ -20,6 +20,14 @@ export const ADMIN_NOTICE_KINDS = [
   "roster_published",
   "roster_discarded",
   "not_found",
+  "explanation_saved",
+  "explanation_published",
+  "explanation_updated",
+  "explanation_unpublished",
+  "explanation_stale",
+  "preview_created",
+  "preview_deleted",
+  "correction_added",
 ] as const;
 export type AdminNoticeKind = (typeof ADMIN_NOTICE_KINDS)[number];
 
@@ -169,6 +177,54 @@ export function describeNotice(
         tone: "success",
         lines: [
           "取り込みを始めました。ページの間をあけて読むので、数分かかります。",
+        ],
+      };
+    case "explanation_saved":
+      return {
+        tone: "success",
+        lines: [
+          "解説を保存しました。公開ページに出すには、プレビューで確かめてから「公開」の操作をしてください。",
+        ],
+      };
+    case "explanation_published":
+      return {
+        tone: "success",
+        lines: ["解説を公開しました。"],
+      };
+    case "explanation_updated":
+      return {
+        tone: "success",
+        lines: ["公開中の解説を、保存した内容に更新しました。"],
+      };
+    case "explanation_unpublished":
+      return {
+        tone: "success",
+        lines: ["解説を非公開（下書き）にしました。公開ページから外れます。"],
+      };
+    case "explanation_stale":
+      return {
+        tone: "caution",
+        lines: [
+          "公開しませんでした。確かめているあいだに、解説が保存し直されています。新しい内容を確かめてから、もう一度公開してください。",
+        ],
+      };
+    case "preview_created":
+      return {
+        tone: "success",
+        lines: [
+          "プレビューの URL を作りました。前の URL があれば、使えなくなりました。",
+        ],
+      };
+    case "preview_deleted":
+      return {
+        tone: "success",
+        lines: ["プレビューの URL を消しました。もう見られません。"],
+      };
+    case "correction_added":
+      return {
+        tone: "success",
+        lines: [
+          "訂正の記録を足しました。議案のページと、訂正の履歴のページに出ます。",
         ],
       };
     case "import_running":

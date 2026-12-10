@@ -1,5 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAssemblySession } from "#src/features/assembly-sessions/server/repositories/assembly-session-repository.ts";
+import {
+  publishExplanation,
+  saveExplanationDraft,
+} from "#src/features/bill-explanations/server/repositories/bill-explanation-repository.ts";
+import { addCorrection } from "#src/features/corrections/server/repositories/correction-repository.ts";
 import { createTestDb, type TestDb } from "#src/test-utils/create-test-db.ts";
 import {
   createBill,
@@ -18,6 +23,7 @@ const NO_FILTER = { kind: null, result: null };
 
 describe("公開ページのデータ", () => {
   let testDb: TestDb;
+  let publishedBillId: number;
 
   beforeAll(async () => {
     testDb = await createTestDb();
@@ -42,6 +48,7 @@ describe("公開ページのデータ", () => {
       sourceUrl: `${SITE}/giji/teireikai/houkoku/r0811/tijiteisyutugian0811.html`,
     });
     await updateBillPublishStatus(db, published.id, "published");
+    publishedBillId = published.id;
     await createBill(db, {
       sessionId: november.id,
       numberSeries: "governor",
@@ -128,5 +135,60 @@ describe("公開ページのデータ", () => {
     expect(
       await loadBillPage(testDb.db, "2026-09-regular", "governor-1", TODAY)
     ).toBeNull();
+  });
+
+  it("議案の詳細には、公開した解説の公開した版と、訂正の記録だけを出す", async () => {
+    const { db } = testDb;
+    const load = () => loadBillPage(db, "2026-11-regular", "governor-1", TODAY);
+    // 解説のない議案は、基本情報だけ。
+    expect((await load())?.explanations).toBeNull();
+    expect((await load())?.corrections).toEqual([]);
+
+    const billId = publishedBillId;
+
+    const version = (headline: string) => ({
+      headline,
+      summary: "要約。",
+      body: "本文。",
+      origin: "human" as const,
+      sources: [],
+    });
+    const saved = await saveExplanationDraft(
+      db,
+      billId,
+      "standard",
+      version("公開する見出し")
+    );
+    await saveExplanationDraft(
+      db,
+      billId,
+      "detailed",
+      version("下書きの見出し")
+    );
+    // 下書きの解説だけなら、まだ出さない。
+    expect((await load())?.explanations).toBeNull();
+
+    await publishExplanation(db, {
+      billId,
+      level: "standard",
+      checkedRevision: saved.revision,
+      actor: { id: "admin", name: "管理者" },
+    });
+    await saveExplanationDraft(db, billId, "standard", version("直しかけ"));
+    await addCorrection(db, {
+      correctedOn: "2026-12-09",
+      billId,
+      pagePath: "/sessions/2026-11-regular/bills/governor-1",
+      pageTitle: "令和８年度長野県一般会計補正予算（第３号）案",
+      summary: "金額を直しました。",
+      reason: "資料で確かめたため。",
+    });
+
+    const loaded = await load();
+    expect(loaded?.explanations?.standard?.headline).toBe("公開する見出し");
+    expect(loaded?.explanations?.detailed).toBeNull();
+    expect(loaded?.corrections.map((item) => item.summary)).toEqual([
+      "金額を直しました。",
+    ]);
   });
 });

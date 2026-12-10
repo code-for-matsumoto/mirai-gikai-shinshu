@@ -4,6 +4,7 @@ import { defineSeed } from "void/seed";
 import type { smokeChecks } from "./schema.ts";
 import { seedSampleBills } from "./seed/sample-bills.ts";
 import { seedSampleRoster } from "./seed/sample-roster.ts";
+import { seedSampleExplanations } from "./seed/sample-explanations.ts";
 
 /**
  * ローカル開発用の初期データ。`void db seed` はローカルの DB を作り直す。
@@ -28,6 +29,8 @@ export default defineSeed<{
 
   // 公開ページを確かめるための会期と議案（db/seed/sample-bills.ts）。
   await seedSampleBills(db);
+  // 解説と訂正の見本（db/seed/sample-explanations.ts）。
+  await seedSampleExplanations(db, LOCAL_ADMIN);
 
   // 名簿の公開ページを確かめるための、架空の名簿（db/seed/sample-roster.ts）。
   await seedSampleRoster(db);

@@ -4,6 +4,7 @@ import { seedSampleRosterDraft } from "../../db/seed/sample-roster.ts";
 import type {
   assemblySessions,
   billChangeCandidates,
+  billExplanations,
   bills,
 } from "../../db/schema.ts";
 
@@ -22,6 +23,7 @@ type Schema = {
   assemblySessions: typeof assemblySessions;
   bills: typeof bills;
   billChangeCandidates: typeof billChangeCandidates;
+  billExplanations: typeof billExplanations;
 };
 
 export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
@@ -64,6 +66,12 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
         bill(904, "通しのテスト用の条例案（候補あり3）", true),
         // 候補の「変更前」が議案のいまの値と違う（先に手で直された）。反映されずに残る。
         bill(905, "通しのテスト用の条例案（候補が古い）", true),
+        // 解説を書いて、プレビューで確かめ、公開するテストに使う。
+        bill(906, "通しのテスト用の条例案（解説を書く）", true),
+        // プレビューの URL を作り直すテストに使う（議案も下書き）。
+        bill(907, "通しのテスト用の条例案（プレビュー）", false),
+        // 訂正の記録を足すテストに使う。
+        bill(908, "通しのテスト用の条例案（訂正）", true),
       ])
       .returning();
     const byNumber = new Map(created.map((row) => [row.number, row.id]));
@@ -82,5 +90,15 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
 
     // 「名簿の下書きを公開する」のテストに使う。公開している架空の名簿に1人足した版。
     await seedSampleRosterDraft(db);
+    // 下書きの解説（管理画面の解説の画面のアクセシビリティの点検に使う。公開はしない）。
+    await db.insert(schema.billExplanations).values({
+      billId: byNumber.get(905) as number,
+      level: "standard",
+      headline: "通しのテスト用の解説の見出し（下書き）",
+      summary: "通しのテスト用の要約です。",
+      body: "## 見出し\n\n通しのテスト用の本文です。",
+      origin: "human",
+      sources: [],
+    });
   }
 );

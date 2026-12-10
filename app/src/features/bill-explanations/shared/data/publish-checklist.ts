@@ -1,0 +1,67 @@
+/**
+ * 解説を公開する前に確かめる項目。管理画面の「公開」の操作に、チェックボックスで出す。
+ * すべてにチェックしないと公開できない。チェックの状態は保存しない
+ * （決めたこと B1。公開の履歴に、公開した人が残る）。
+ *
+ * 文は docs/shinshu/publish-checklist.md の「一覧」と同じにする。
+ * どちらかを変えたら、もう片方も直す（publish-checklist.test.ts で照らし合わせる）。
+ */
+export const PUBLISH_CHECKLIST = [
+  {
+    number: 1,
+    category: "事実",
+    text: "議案の番号・件名・会期・結果が、県議会のページと合っている。",
+  },
+  {
+    number: 2,
+    category: "数字",
+    text: "金額・日付・人数などの数字を、出典と1つずつ照らし合わせた。",
+  },
+  {
+    number: 3,
+    category: "事実",
+    text: "審議中か結果が出たかに合った書き方になっている。",
+  },
+  {
+    number: 4,
+    category: "出典",
+    text: "書いてあることには、どれも出典がある。",
+  },
+  {
+    number: 5,
+    category: "出典",
+    text: "出典のリンクを開いて、目当ての資料が出ることを確かめた。",
+  },
+  {
+    number: 6,
+    category: "個人情報",
+    text: "請願者などの私人の名前・住所・連絡先が入っていない。",
+  },
+  {
+    number: 7,
+    category: "写し",
+    text: "県・県議会の文章を長く写していない。引用はかぎかっこで短い。",
+  },
+  {
+    number: 8,
+    category: "中立",
+    text: "よい・わるいを決めつける語と、主語のない文がない。",
+  },
+  {
+    number: 9,
+    category: "中立",
+    text: "意見が分かれた議案は、賛成と反対の両方の論点を出典つきで書いた。",
+  },
+  {
+    number: 10,
+    category: "表示",
+    text: "スマホの幅で表示して、読みにくいところやはみ出しがない。",
+  },
+  {
+    number: 11,
+    category: "確かめた人",
+    text: "下書きを直した人とは別の人が、この一覧を確かめた。",
+  },
+] as const;
+
+export type PublishChecklistItem = (typeof PUBLISH_CHECKLIST)[number];

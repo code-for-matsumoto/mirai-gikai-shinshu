@@ -265,12 +265,15 @@ export function SubmitButton({
   value,
   children,
   className = "",
+  disabled = false,
 }: {
   variant?: keyof typeof BUTTON_STYLES;
   name?: string;
   value?: string;
   children: ReactNode;
   className?: string;
+  /** ほかの理由でも押せなくする（確かめる項目にチェックしていない など）。 */
+  disabled?: boolean;
 }) {
   const { ready, pending } = useActionFormState();
   return (
@@ -278,7 +281,7 @@ export function SubmitButton({
       type="submit"
       name={name}
       value={value}
-      disabled={!ready || pending}
+      disabled={!ready || pending || disabled}
       className={`${buttonClassName(variant)} ${className}`}
     >
       {children}
