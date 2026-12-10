@@ -13,6 +13,8 @@ const ADMIN_PAGES = [
   "/admin/petitions",
   "/admin/sessions",
   "/admin/imports",
+  "/admin/error-reports",
+  "/admin/error-reports?status=all",
   "/admin/roster",
   "/admin/users",
   "/admin/account",
@@ -27,6 +29,29 @@ for (const path of ADMIN_PAGES) {
     await checkAccessibility(page);
   });
 }
+
+test("アクセシビリティ: 誤りの報告の1件の画面", async ({ page }) => {
+  await signInAsAdmin(page);
+  await page.goto("/admin/error-reports?status=all");
+  // db/seed/sample-error-reports.ts の見本（HTML らしい文字を含む報告）。
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "のような文字も、そのまま文字として出ます" })
+    .getByRole("link", { name: /報告 #\d+/ })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "誤りの報告 #"
+  );
+  await waitForHydration(page);
+  // HTML として読ませず、文字のまま出している。
+  await expect(
+    page.getByText('<a href="https://example.com">リンク</a>')
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "リンク", exact: true })
+  ).toHaveCount(0);
+  await checkAccessibility(page);
+});
 
 test("アクセシビリティ: 議案の編集の画面", async ({ page }) => {
   await signInAsAdmin(page);

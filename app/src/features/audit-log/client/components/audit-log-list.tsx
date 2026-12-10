@@ -28,6 +28,10 @@ function targetHref(log: AuditLogItem): Href | null {
   if (log.targetType === "roster") {
     return "/admin/roster";
   }
+  // 報告は、対応済みにしてから決まった日数で消すので、開くと見つからないことがある。
+  if (log.targetType === "error_report" && /^[0-9]+$/.test(log.targetId)) {
+    return `/admin/error-reports/${log.targetId}` as Href;
+  }
   return null;
 }
 

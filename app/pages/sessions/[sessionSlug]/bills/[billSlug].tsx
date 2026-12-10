@@ -2,5 +2,5 @@ import { BillDetailView } from "#src/features/bills/client/components/bill-detai
 import type { Props } from "./[billSlug].server.ts";
 
 export default function BillPage(props: Props) {
-  return <BillDetailView {...props} />;
+  return <BillDetailView {...props} showErrorReport />;
 }

@@ -28,6 +28,10 @@ export const ADMIN_NOTICE_KINDS = [
   "preview_created",
   "preview_deleted",
   "correction_added",
+  // 誤りの報告の画面（/admin/error-reports）
+  "error_report_resolved",
+  "error_report_reopened",
+  "error_report_note_saved",
   // 管理者の画面（/admin/users）
   "admin_created",
   "admin_suspended",
@@ -294,6 +298,20 @@ export function describeNotice(
           `${count}件の候補を「反映しない」にしました。同じ違いは、次の取り込みから候補に出ません。`,
         ],
       };
+    case "error_report_resolved":
+      return {
+        tone: "success",
+        lines: [
+          "報告を対応済みにしました。対応済みの報告は、決まった日数がたつと消えます。",
+        ],
+      };
+    case "error_report_reopened":
+      return {
+        tone: "success",
+        lines: ["報告を未対応に戻しました。"],
+      };
+    case "error_report_note_saved":
+      return { tone: "success", lines: ["メモを保存しました。"] };
     case "import_running":
       return {
         tone: "caution",

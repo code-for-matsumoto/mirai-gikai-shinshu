@@ -14,6 +14,17 @@ for (const { path } of PUBLIC_PAGES) {
   });
 }
 
+test("アクセシビリティ: 議案のページの「誤りを知らせる」（開いて、入力の誤りを出したあと）", async ({
+  page,
+}) => {
+  await page.goto("/sessions/2026-11-regular/bills/governor-1");
+  await waitForHydration(page);
+  await page.getByText("報告のフォームを開く").click();
+  await page.getByRole("button", { name: "送る" }).click();
+  await expect(page.getByRole("alert")).toHaveText("入力を確かめてください。");
+  await checkAccessibility(page);
+});
+
 test("アクセシビリティ: /admin/login", async ({ page }) => {
   await page.goto("/admin/login");
   await expect(page.getByRole("button", { name: "ログイン" })).toBeEnabled();
