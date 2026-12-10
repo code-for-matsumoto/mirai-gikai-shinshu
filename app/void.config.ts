@@ -1,5 +1,16 @@
 import { defineConfig } from "void/config";
+import { resolveDeployTarget, WORKER_NAMES } from "./src/lib/deploy-target.ts";
 import { LOGO_MARK_PATH, SITE_DESCRIPTION, SITE_NAME } from "./src/lib/site.ts";
+
+// デプロイ先は、scripts/run-with-target.ts が DEPLOY_TARGET で渡す。
+// `void deploy` を直接実行すると、リソースの ID の記録（deploy/*.lock.json）を
+// 読まないまま新しい DB を作ってしまうので、止める。
+if (process.argv.includes("deploy") && !process.env.DEPLOY_TARGET) {
+  throw new Error(
+    "デプロイは pnpm deploy:staging か pnpm deploy:production で行う"
+  );
+}
+const deployTarget = resolveDeployTarget(process.env.DEPLOY_TARGET);
 
 export default defineConfig({
   head: {
@@ -37,5 +48,10 @@ export default defineConfig({
   },
   worker: {
     compatibility_date: "2026-03-24",
+  },
+  cloudflare: {
+    // Code for Matsumoto のアカウント。
+    account_id: "acd3d33016372d50abaab9d692876781",
+    name: WORKER_NAMES[deployTarget],
   },
 });

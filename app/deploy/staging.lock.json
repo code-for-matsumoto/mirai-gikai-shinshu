@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "source": {
+    "account_id": "acd3d33016372d50abaab9d692876781",
+    "name": "mirai-gikai-shinshu-staging"
+  },
+  "resolved": {
+    "name": "mirai-gikai-shinshu-staging",
+    "account_id": "acd3d33016372d50abaab9d692876781",
+    "compatibility_date": "2026-03-24",
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "mirai-gikai-shinshu-staging-db",
+        "database_id": "182ec6de-9f27-4442-bb72-be0d1641ee4b",
+        "migrations_dir": "./db/migrations"
+      }
+    ],
+    "kv_namespaces": [
+      {
+        "binding": "ISR_CACHE",
+        "id": "89735b4502d342339b1d4a431bba6397"
+      }
+    ]
+  },
+  "text": "{\n  \"name\": \"mirai-gikai-shinshu-staging\",\n  \"account_id\": \"acd3d33016372d50abaab9d692876781\",\n  \"compatibility_date\": \"2026-03-24\",\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"mirai-gikai-shinshu-staging-db\",\n      \"database_id\": \"182ec6de-9f27-4442-bb72-be0d1641ee4b\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ],\n  \"kv_namespaces\": [\n    {\n      \"binding\": \"ISR_CACHE\",\n      \"id\": \"89735b4502d342339b1d4a431bba6397\"\n    }\n  ]\n}\n"
+}

@@ -44,6 +44,8 @@
 | `src/styles/` | `globals.css`（カラートークン） |
 | `public/` | そのまま配信するファイル。ロゴのマーク（`logo-mark.svg`）、`apple-touch-icon.png`、共有用の画像（`ogp.png`） |
 | `src/test-utils/` | テストの道具（`create-test-db.ts`） |
+| `scripts/` | 手元と CI で実行するスクリプト（デプロイ、管理者の作成） |
+| `deploy/` | デプロイ先ごとの、Cloudflare のリソースの ID の記録（`staging.lock.json`・`production.lock.json`）。Void が書く。コミットする |
 | `.void/` | Void が生成するファイルと、ローカルの DB。コミットしない |
 
 feature の中は、動く場所で分ける。要るものだけ作る。
@@ -68,6 +70,7 @@ feature の中は、動く場所で分ける。要るものだけ作る。
 - `void/db` の `db` は、`pages/`・`routes/`・`workflows/` で import して、repository に引数で渡す
 - 公開ページは `*.server.ts` で `export const revalidate = <秒>` を指定する。値は数値をそのまま書く（`60 * 5` のような式は無視される）。内容を更新する action では、`void/isr` の `revalidate({ paths })` でキャッシュを消す
 - エッジキャッシュは、ローカル（`pnpm dev`・`pnpm preview`）では働かない。デプロイ先で確かめる
+- `revalidate({ paths })` が消すのは、共有の保存先と、その処理が動いた拠点のエッジキャッシュだけ。ほかの拠点には、`revalidate` に指定した秒数まで古いページが残る。Workflow は利用者と別の拠点で動くことがあり、ステージングでは、Workflow が消したあとも東京の拠点に古いページが残った。`revalidate` の秒数は「古いまま見えてよい最長の時間」として決める
 - `db/schema/` か `auth.ts` を変えたら、`pnpm db:generate` でマイグレーションを作ってコミットする。Better Auth のテーブルも同じマイグレーションに入る
 
 ## 必ず守ること
@@ -126,6 +129,8 @@ pnpm typecheck
 pnpm test         # ローカルの DB は使わない（テストの中で D1 を作る）
 pnpm build
 pnpm db:generate  # スキーマか認証の設定を変えたあと、マイグレーションを作る
+pnpm deploy:staging                # ステージングにデプロイする（下の「デプロイ」）
+pnpm admin:create --target local --email <メールアドレス> --name <表示名>  # 管理者を作る
 ```
 
 移行元（本家の構成）。リポジトリのルートで実行する。
@@ -167,6 +172,7 @@ pnpm test
 | ファイル | 中身 |
 |---|---|
 | `.github/workflows/app_check.yml` | 移行先（`app/`）の lint・型チェック・テスト・ビルド |
+| `.github/workflows/app_deploy.yml` | 移行先（`app/`）のデプロイ。`develop` への push でステージング、`main` への push で本番 |
 | `.github/workflows/code_check.yml`・`integration_test.yml` | 移行元の lint・型チェック・ビルド・テスト。移行元を変えたときだけ走る |
 | `.github/workflows/pinact_check.yml`・`.pinact.yaml` | ワークフローが使う action を、コミットのハッシュで固定してあるかを確かめる（`actions/*` は対象外） |
 | `.github/dependabot.yml` | 依存パッケージの更新を、週に1回 PR にする（`app/` と GitHub Actions） |
@@ -179,6 +185,60 @@ pnpm test
 - `docs/` の設計書（国会版・Next.js・Supabase が前提。機能の仕様を知る資料として読む）
 
 本家のチーム向けだった設定（`.claude/`・`.agents/` のスキル・コマンド・フック、CodeRabbit・Codecov・Renovate の設定、CLA）は削除した。エージェント向けのルールは、このファイルに書く。
+
+## デプロイ
+
+Cloudflare Workers に、Void から直接デプロイする（`void deploy --platform cloudflare`）。アカウントは Code for Matsumoto のもの。
+
+| デプロイ先 | ブランチ | Worker | URL |
+|---|---|---|---|
+| ステージング（`staging`） | `develop` | `mirai-gikai-shinshu-staging` | https://mirai-gikai-shinshu-staging.code4matsumoto.workers.dev |
+| 本番（`production`） | `main` | `mirai-gikai-shinshu` | まだデプロイしていない |
+
+Worker・D1・キャッシュ・secret は、デプロイ先ごとに別のものを使う。
+
+### デプロイ先の分け方
+
+Void は Cloudflare の名前付き環境を扱えず、作ったリソースの ID を `void.lock.json` に1組だけ記録する。Worker の名前だけを切り替えると、本番の Worker がステージングの DB につながる。そこで、次のようにしている。
+
+- 記録は、デプロイ先ごとに `app/deploy/<デプロイ先>.lock.json` に置く。`scripts/run-with-target.ts` が、コマンドを実行する間だけ `app/void.lock.json` に置き、終わったら書き戻して消す
+- Worker の名前は、`void.config.ts` が環境変数 `DEPLOY_TARGET` から決める（`src/lib/deploy-target.ts`）
+- **`void deploy` を直接実行しない。** `pnpm deploy:staging`・`pnpm deploy:production` を使う（直接実行すると、`void.config.ts` がエラーにする）
+- デプロイ先に向けたほかのコマンドは、`node scripts/with-target.ts <デプロイ先> void <コマンド>` で実行する。例: `node scripts/with-target.ts staging void db execute --remote "select count(*) from user"`
+- `app/void.lock.json` が残っていたら、前の実行が途中で止まっている。中身がどのデプロイ先のものかを確かめて `deploy/` に移し、消す
+
+### 自動のデプロイ
+
+`app/` を変える PR を `develop` にマージすると、`app_deploy.yml` がステージングにデプロイする。`main` へのマージで本番にデプロイする。マイグレーションは、デプロイのときに当たる（当てる前の状態に戻すための目印が、ログに出る）。
+
+- **新しいリソースが要る変更（DB・R2 のバケット・Queue などを初めて使う）は、先に手元でデプロイする。** `pnpm deploy:staging` で作り、変わった `deploy/staging.lock.json` を同じ PR に入れる。CI は、作ったリソースの ID をコミットできない。CI でリソースが作られたら、デプロイのジョブは ID を出力して失敗する
+- 本番の最初のデプロイも手元で行い、`deploy/production.lock.json` をコミットする。それまで、`main` への push のデプロイは「ファイルがない」で止まる
+- 本番にデプロイする前に、運営者に確かめる
+
+### secret
+
+リポジトリには secret を入れない。置き場所は2つある。
+
+| secret | 置き場所 | 中身 |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | GitHub の Actions の secret | CI がデプロイに使う Cloudflare の API トークン |
+| `BETTER_AUTH_SECRET` | Cloudflare（Worker の secret） | セッションの署名。最初のデプロイで Void が作る。デプロイ先ごとに別の値 |
+| LLM の API キーなど | Cloudflare（Worker の secret） | `node scripts/with-target.ts <デプロイ先> void secret put <名前>` で入れる。値は聞かれてから入力する |
+
+`CLOUDFLARE_API_TOKEN` は、Cloudflare のダッシュボードで作る（プロフィール → API トークン）。テンプレート「Edit Cloudflare Workers」を元に、D1 の Edit を足し、アカウントを Code for Matsumoto のものに絞る。GitHub には、リポジトリの Settings → Secrets and variables → Actions で登録する。
+
+手元からのデプロイは、ブラウザでログインして行う（`npx void cloudflare login`。確認は `npx void cloudflare status`）。API トークンは要らない。
+
+### 管理者
+
+利用者による登録は受け付けていないので、最初の管理者は手元から作る。
+
+```bash
+cd app
+pnpm admin:create --target staging --email <メールアドレス> --name <表示名>
+```
+
+パスワードは実行したあとに聞かれる（12文字以上）。DB に入るのはハッシュだけ。`--target` は `local`・`staging`・`production`。
 
 ## 依存パッケージの更新
 

@@ -16,6 +16,9 @@
     "test": "vitest run",
     "db:generate": "void db generate",
     "db:seed": "void db seed",
+    "deploy:staging": "node scripts/with-target.ts staging void deploy --platform cloudflare",
+    "deploy:production": "node scripts/with-target.ts production void deploy --platform cloudflare",
+    "admin:create": "node scripts/create-admin.ts",
     "postinstall": "void prepare"
   },
   "dependencies": {

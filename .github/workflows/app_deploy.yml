@@ -1,0 +1,62 @@
+name: App Deploy
+
+# 移行先のアプリ（app/）を Cloudflare Workers にデプロイする。
+# develop への push でステージング、main への push で本番。
+# デプロイ先ごとのリソースの ID は app/deploy/<デプロイ先>.lock.json にある。
+# 新しいリソース（DB など）を作るデプロイは、先に手元で行ってファイルをコミットする。
+
+on:
+  push:
+    branches: [develop, main]
+    paths:
+      - "app/**"
+      - ".github/workflows/app_deploy.yml"
+
+permissions:
+  contents: read
+
+# 同じデプロイ先へのデプロイを、同時に走らせない。途中で止めもしない。
+concurrency:
+  group: app-deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    defaults:
+      run:
+        working-directory: app
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: app/package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: app/.nvmrc
+          cache: "pnpm"
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run TypeScript type checking
+        run: pnpm run typecheck
+
+      - name: Run tests
+        run: pnpm run test
+
+      - name: Deploy
+        run: pnpm run "deploy:${DEPLOY_TO}"
+        env:
+          DEPLOY_TO: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # workers.dev のサブドメイン。デプロイした版が動くかを確かめる URL を作るのに使う。
+          CLOUDFLARE_WORKERS_SUBDOMAIN: code4matsumoto

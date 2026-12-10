@@ -24,6 +24,7 @@ AGPL-3.0 第5条 (a) に基づき、改変の内容と日付をここに記録�
 | 2026-12-08 | 移行先のアプリの土台を `app/` に追加（Void（Hono + React + Vite）、Cloudflare D1、Better Auth、Cloudflare Workflows）。本家のコード（`web/`・`admin/` など）は、移し終えるまで参照用に残す |
 | 2026-12-10 | 本家のチーム向けの開発用の設定（`.claude/`・`.agents/`、CodeRabbit・Codecov・Renovate の設定）と CLA を削除。`SECURITY.md` の報告先をこのリポジトリに変更 |
 | 2026-12-10 | 移行先のアプリのロゴ・基調色・共有用の画像を独自のものにし、「このサイトについて」のページを追加（[Fork ガイドライン](./FORK_GUIDELINES.md)への対応） |
+| 2026-12-10 | 移行先のアプリを Cloudflare Workers にデプロイする仕組みを追加（ステージングと本番を分ける設定、GitHub Actions、管理者を作るスクリプト） |
 
 今後、次の改変を予定しています。
 
