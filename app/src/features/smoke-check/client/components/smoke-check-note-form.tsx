@@ -24,7 +24,7 @@ export function SmokeCheckNoteForm({ action, inputLabel, submitLabel }: Props) {
       <button
         type="submit"
         disabled={form.pending}
-        className="rounded bg-primary px-4 py-2 text-primary-ink disabled:opacity-60"
+        className="rounded bg-brand-gradient px-4 py-2 text-primary-ink disabled:opacity-60"
       >
         {submitLabel}
       </button>

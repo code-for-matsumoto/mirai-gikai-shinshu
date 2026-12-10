@@ -42,6 +42,7 @@
 | `src/components/` | 複数の feature で使う部品。`layout/`（ヘッダー・フッター）と `ui/`（ボタンなどの汎用の部品） |
 | `src/lib/` | 共通の定数と型（`site.ts`、`database.ts`） |
 | `src/styles/` | `globals.css`（カラートークン） |
+| `public/` | そのまま配信するファイル。ロゴのマーク（`logo-mark.svg`）、`apple-touch-icon.png`、共有用の画像（`ogp.png`） |
 | `src/test-utils/` | テストの道具（`create-test-db.ts`） |
 | `.void/` | Void が生成するファイルと、ローカルの DB。コミットしない |
 
@@ -158,6 +159,7 @@ pnpm test
 - `src/` の中のファイルは `#src/` から書いて import する（`import { SITE_NAME } from "#src/lib/site.ts"`）。同じ feature の中は相対パスでよい。どちらも拡張子（`.ts`・`.tsx`）まで書く
 - アイコンは `lucide-react` を使う。インラインの SVG を書かない
 - 色は `globals.css` のカラートークンを使う。`text-[#xxx]` のような直接指定をしない
+- 基調色は藍（`primary`）。ボタンや帯のように面を塗るところは `bg-brand-gradient`、文字とリンクは `text-primary` を使う。色を変えるときは、`public/` のロゴ・アイコン・共有用の画像と、`void.config.ts` の `theme-color` も合わせる
 - DB のテーブルと列は `snake_case`。例外は Better Auth のテーブル（`user`・`session`・`account`・`verification`）で、Better Auth が決めた列名（camelCase）のまま使う
 
 ## CI と、本家から残っているもの
