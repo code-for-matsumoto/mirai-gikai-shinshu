@@ -51,16 +51,6 @@ export default function AdminTopPage({
       </section>
 
       <VoteDaySteps />
-
-      <p className="text-sm text-ink-muted">
-        開発用:{" "}
-        <Link
-          href="/admin/smoke-check"
-          className="text-primary underline underline-offset-4"
-        >
-          疎通確認のページ
-        </Link>
-      </p>
     </AdminShell>
   );
 }

@@ -62,7 +62,7 @@ feature の中は、動く場所で分ける。要るものだけ作る。
 | `shared/utils/`・`shared/types/` | サーバーでもブラウザでも使う純粋関数と型 |
 | `shared/data/` | コードに持つ固定のデータ（`glossary/shared/data/` の用語の解説など） |
 
-`smoke-check`（テーブル・Workflow・管理画面の `/admin/smoke-check` の「疎通確認の記録」）は、土台が動くことを確かめるための仮のもので、この構成の例にもなっている。公開ページ（トップ）からは外した。議案を管理画面で公開できるようになったので、テーブル・Workflow・通しのテストとともに、次の片づけで削除する。
+この構成の小さな例は、誤りの報告（`src/features/error-reports/`。テーブル・repository・公開の API・管理画面）と、取り込みの Workflow（`workflows/fetch-assembly-site.ts`）。土台の疎通確認用の仮の機能（`smoke-check`）は削除した（#47）。
 
 ### Void を使うときの注意
 
@@ -312,7 +312,6 @@ pnpm test
 | `/admin/account` | 自分のパスワードの変更、2要素認証の設定・端末を替えるときの設定し直し・バックアップコードの作り直し。済ませることが残っている人（仮のパスワード・2要素認証なし）には、上に案内を出す |
 | `/admin/error-reports`・`/admin/error-reports/[id]` | 読んだ人からの誤りの報告の一覧（未対応・対応済み・すべて）と1件（本文・報告されたページと議案・対応済みにする／未対応に戻す・メモ） |
 | `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、AI の下書きの起動と取り込み、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除） |
-| `/admin/smoke-check` | 疎通確認（仮） |
 
 - **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す・自分の2要素認証の設定し直し・注目の議案から外す・テーマを消す）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
 - **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない

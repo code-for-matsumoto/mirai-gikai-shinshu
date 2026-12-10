@@ -1,6 +1,5 @@
 import type { accountTable, userTable } from "@auth-schema";
 import { defineSeed } from "void/seed";
-import type { smokeChecks } from "./schema.ts";
 import { seedLocalAdmin } from "./seed/local-admin.ts";
 import { LOCAL_ADMIN } from "./seed/local-admin-account.ts";
 import { seedSampleBills } from "./seed/sample-bills.ts";
@@ -16,15 +15,9 @@ import { seedSampleThemes } from "./seed/sample-themes.ts";
  * （db/seed/local-admin-account.ts）。
  */
 export default defineSeed<{
-  smokeChecks: typeof smokeChecks;
   userTable: typeof userTable;
   accountTable: typeof accountTable;
-}>(async ({ db, schema }) => {
-  await db.insert(schema.smokeChecks).values({
-    source: "seed",
-    note: "初期データ",
-  });
-
+}>(async ({ db }) => {
   // 公開ページを確かめるための会期と議案（db/seed/sample-bills.ts）。
   await seedSampleBills(db);
   // 架空の請願・陳情（db/seed/sample-petitions.ts）。会期は上の議案の初期データのもの。
