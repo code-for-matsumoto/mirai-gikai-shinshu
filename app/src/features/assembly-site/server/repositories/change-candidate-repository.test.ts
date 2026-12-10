@@ -202,7 +202,8 @@ describe("applyChangeCandidates", () => {
         .filter((row) => created.some(({ bill }) => bill.id === row.id))
         .every((row) => row.result === "passed_as_is")
     ).toBe(true);
-  });
+    // 105件の議案と候補を1件ずつ作るので、CI では既定の5秒に収まらないことがある。
+  }, 30_000);
 
   it("判断待ちでない候補と、知らない ID は数えるだけで何もしない", async () => {
     const { candidate } = await publishedBillWithCandidate();
