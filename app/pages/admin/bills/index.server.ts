@@ -6,6 +6,7 @@ import { redirectWithNotice } from "#src/features/admin/server/redirect-with-not
 import { findAssemblySessions } from "#src/features/assembly-sessions/server/repositories/assembly-session-repository.ts";
 import { formatAssemblySessionName } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
 import { findPendingCandidatesForAdmin } from "#src/features/assembly-site/server/repositories/change-candidate-repository.ts";
+import { recordAuditLogs } from "#src/features/audit-log/server/repositories/audit-log-repository.ts";
 import { requireAdmin } from "#src/features/auth/server/require-admin.ts";
 import {
   findBillPathSources,
@@ -17,6 +18,7 @@ import {
   billListQuerySchema,
   toBillListQuery,
 } from "#src/features/bills/shared/utils/bill-list-query.ts";
+import { billPublishAuditEntries } from "#src/features/bills/shared/utils/bill-audit-entries.ts";
 import { toBillListItem } from "#src/features/bills/shared/utils/bill-list-items.ts";
 import { billPublishFormSchema } from "#src/features/bills/shared/utils/bill-publish-form.ts";
 import { getPublicPathsForBills } from "#src/features/bills/shared/utils/public-bill-paths.ts";
@@ -80,11 +82,16 @@ export const actions = {
   // まとめて公開する（チェックした議案、または会期の下書き全部）。
   publish: defineHandler.withValidator({ body: billPublishFormSchema })(
     async (c, { body }) => {
-      requireAdmin(c);
+      const admin = requireAdmin(c);
       const changed =
         body.scope === "session"
           ? await publishDraftBillsInSession(db, body.sessionId)
           : await publishBills(db, body.ids);
+      // 公開した議案ごとに記録する（すでに公開していた議案は含まない）。
+      await recordAuditLogs(
+        db,
+        billPublishAuditEntries(admin, changed, "bill_published")
+      );
       if (changed.length > 0) {
         const sources = await findBillPathSources(
           db,

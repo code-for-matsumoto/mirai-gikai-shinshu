@@ -55,6 +55,7 @@ export function TextField({
   multiline,
   rows = 3,
   inputMode,
+  autoComplete,
 }: {
   id: string;
   name: string;
@@ -62,12 +63,13 @@ export function TextField({
   defaultValue: string | number | null;
   hint?: ReactNode;
   required?: boolean;
-  type?: "text" | "url" | "date";
+  type?: "text" | "url" | "date" | "email" | "password";
   maxLength?: number;
   multiline?: boolean;
   /** 複数行のときの行の数。 */
   rows?: number;
   inputMode?: "numeric";
+  autoComplete?: string;
 }) {
   const a11y = useFieldA11y(name);
   const common = {
@@ -85,7 +87,12 @@ export function TextField({
       {multiline ? (
         <textarea rows={rows} {...common} />
       ) : (
-        <input type={type} inputMode={inputMode} {...common} />
+        <input
+          type={type}
+          inputMode={inputMode}
+          autoComplete={autoComplete}
+          {...common}
+        />
       )}
     </FieldFrame>
   );

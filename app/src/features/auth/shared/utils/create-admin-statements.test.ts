@@ -1,9 +1,13 @@
 import { accountTable, userTable } from "@auth-schema";
+import { auditLogs } from "@schema";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { eq, sql } from "void/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/test-utils/create-test-db.ts";
-import { buildCreateAdminStatements } from "./create-admin-statements.ts";
+import {
+  buildCreateAdminStatements,
+  CREATE_ADMIN_SCRIPT_ACTOR_NAME,
+} from "./create-admin-statements.ts";
 
 describe("buildCreateAdminStatements", () => {
   let testDb: TestDb;
@@ -61,6 +65,22 @@ describe("buildCreateAdminStatements", () => {
         password: "correct-horse-battery",
       })
     ).toBe(true);
+
+    // 追加したことを、操作の記録に残す（パスワードのハッシュは入れない）。
+    const logs = await testDb.db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.targetId, "user-1"));
+    expect(logs).toMatchObject([
+      {
+        actorUserId: null,
+        actorName: CREATE_ADMIN_SCRIPT_ACTOR_NAME,
+        action: "admin_created",
+        targetType: "admin",
+        targetLabel: "管理者（admin@example.com）",
+      },
+    ]);
+    expect(JSON.stringify(logs)).not.toContain(account.password ?? "-");
   });
 
   it("引用符を含む名前を、SQL として解釈させない", async () => {

@@ -6,7 +6,8 @@
  *
  * パスワードは、実行したあとに聞く（画面には出ない）。
  * まだ管理者がいない DB には画面から管理者を作れないので、最初の1人をこれで作る。
- * 2人目からは、管理者としてログインして作る。
+ * 2人目からは、管理者としてログインして、管理画面の「管理者」（/admin/users）で作る。
+ * 全員がログインできなくなったときの復旧にも使う（docs/shinshu/recovery-procedure.md）。
  */
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -15,13 +16,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { hashPassword } from "better-auth/crypto";
+import {
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+} from "#src/features/auth/shared/utils/auth-settings.ts";
 import { buildCreateAdminStatements } from "#src/features/auth/shared/utils/create-admin-statements.ts";
 import { DEPLOY_TARGETS, isDeployTarget } from "#src/lib/deploy-target.ts";
 import { runWithTarget } from "./run-with-target.ts";
 
-const MIN_PASSWORD_LENGTH = 12;
-// Better Auth が受け付ける長さの上限。
-const MAX_PASSWORD_LENGTH = 128;
 const APP_DIR = join(import.meta.dirname, "..");
 
 function fail(message: string): never {

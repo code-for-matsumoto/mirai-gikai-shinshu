@@ -154,22 +154,46 @@ D1 は、過去の時点の中身を保っています（Workers Free で7日、
 
 ## 5. 管理者がログインできなくなったとき
 
-1. 入力を確かめる。メールアドレスは小文字で登録されている。続けて失敗すると、しばらく受け付けないことがあるので、数分おく
+1. 入力を確かめる。メールアドレスは小文字で登録されている。パスワードを続けて間違えると、1分に5回までしか受け付けない（「続けて失敗したため、しばらく受け付けません」と出る）。1分おく。認証アプリのコードを続けて10回間違えると、その人の2要素認証はしばらく受け付けなくなる。15分ほどおくか、下の 3 で外す
 2. ほかの管理者がログインできるかを確かめる。だれもログインできないなら、`/api/health` を見る（503 なら DB に届いていない。[0](#0-まずどこが壊れているかを見る)に戻る）
-3. パスワードを忘れたときは、画面からは直せません（パスワードを直す画面はまだない）。その管理者の行を消して、作り直す
-   1. 消す。その人のログインの記録（`account`・`session`）も一緒に消える
-      ```bash
-      node scripts/with-target.ts staging void db execute --remote "delete from user where email = '<メールアドレス>'"
-      ```
-   2. 作り直す。パスワードは実行したあとに聞かれる（12文字以上）
-      ```bash
-      pnpm admin:create --target staging --email <メールアドレス> --name <表示名>
-      ```
-4. ログインできるのに「権限がない」（403）と出るときは、その人の `role` が `admin` か、締め出されて（`banned`）いないかを見る
+
+### 5.1 ほかの管理者がログインできるとき（ふつうはこちら）
+
+管理画面の「管理者」（`/admin/users`）で、ほかの管理者が直します。どの操作も「操作の記録」に残ります。
+
+3. **認証アプリの端末をなくした・機種を変えて消えた**（バックアップコードも手元にない）: 本人に電話や会って確かめてから、その人の行の「2要素認証を外す」を押す。本人は、パスワードだけでログインし、アカウントの画面（`/admin/account`）で2要素認証を設定し直す。バックアップコードが手元にあれば、ログインの画面の「認証アプリを使えないとき」から、それでログインできる（1つのコードは1回だけ）
+4. **パスワードを忘れた**: その人の行の「仮のパスワードを設定し直す」で、仮のパスワードを決める。仮のパスワードは、メールやチャットに残さず、会ったときや電話で伝える。本人は、仮のパスワードでログインすると、アカウントの画面に移されるので、そこで自分のパスワードに変える（変えるまで、ほかの画面には入れない）
+5. **「この管理者は停止されています」と出る**: ほかの管理者が「再開する」を押す
+6. **ログインできるのに「権限がない」（403）と出る**: その人の `role` が `admin` かを見る
    ```bash
-   node scripts/with-target.ts staging void db execute --remote "select email, role, banned from user"
+   node scripts/with-target.ts staging void db execute --remote "select email, role, banned, twoFactorEnabled, mustChangePassword from user"
    ```
-5. Worker の secret の `BETTER_AUTH_SECRET` を入れ直すと、全員のログインが切れる（パスワードはそのまま使える）。入れ直したあとは、全員がログインし直す
+
+### 5.2 だれもログインできないとき
+
+管理者が1人だけで、その人が端末もパスワードも失った、などのとき。手元から DB を直します（運営者の手元に、Cloudflare にログインできる環境が要る）。
+
+7. 新しい管理者を手元から作り、その人でログインして、5.1 の手順で直す。いちばん安全で、ほかの人の行に手を加えない。パスワードは実行したあとに聞かれる（12文字以上）
+   ```bash
+   pnpm admin:create --target staging --email <新しいメールアドレス> --name <表示名>
+   ```
+   直したあと、要らなければ、作った管理者を画面の「停止する」で止める
+8. 同じメールアドレスで入り直したいときだけ、SQL で直す
+   - 2要素認証を外す
+     ```bash
+     node scripts/with-target.ts staging void db execute --remote "delete from twoFactor where userId = (select id from user where email = '<メールアドレス>')"
+     node scripts/with-target.ts staging void db execute --remote "update user set twoFactorEnabled = 0 where email = '<メールアドレス>'"
+     ```
+   - 停止を解く
+     ```bash
+     node scripts/with-target.ts staging void db execute --remote "update user set banned = 0, banReason = null, banExpires = null where email = '<メールアドレス>'"
+     ```
+   - パスワードを忘れたときは、その管理者の行を消して、`pnpm admin:create` で作り直す（その人のログインの記録 `account`・`session`・`twoFactor` も一緒に消える。「操作の記録」は名前が残る）
+     ```bash
+     node scripts/with-target.ts staging void db execute --remote "delete from user where email = '<メールアドレス>'"
+     ```
+   SQL で直したことは「操作の記録」に残らない。直した日時と内容を、運営者の連絡の場所に書いておく
+9. Worker の secret の `BETTER_AUTH_SECRET` を入れ直すと、全員のログインが切れる（パスワードと2要素認証はそのまま使える）。入れ直したあとは、全員がログインし直す
 
 ## 6. LLM の費用（まだ作っていない）
 
@@ -200,4 +224,23 @@ node scripts/with-target.ts staging void db execute --remote "select fetched_at,
 # 5. 試しの管理者を作って消す
 pnpm admin:create --target staging --email recovery-test@example.com --name 復旧の確認
 node scripts/with-target.ts staging void db execute --remote "delete from user where email = 'recovery-test@example.com'"
+```
+
+次のコマンドは、管理者の管理と2要素認証（#31）を入れたときに足したもので、まだステージングで通していません。デプロイしたあとに通します。
+
+```bash
+cd app
+# 5. ログインの試行の回数の制限。誤ったパスワードで6回続けて送ると、6回目が 429 になる（1分に5回まで）
+for i in 1 2 3 4 5 6; do
+  curl -sS -o /dev/null -w "%{http_code}\n" -X POST \
+    https://mirai-gikai-shinshu-staging.code4matsumoto.workers.dev/api/auth/sign-in/email \
+    -H 'content-type: application/json' \
+    -H 'origin: https://mirai-gikai-shinshu-staging.code4matsumoto.workers.dev' \
+    -d '{"email":"recovery-test@example.com","password":"wrong-password-for-check"}'
+done
+# 回数は DB に数えている（Worker の拠点が変わっても同じ数になる）
+node scripts/with-target.ts staging void db execute --remote "select key, count, lastRequest from rateLimit"
+# 5.2 SQL で2要素認証を外す・停止を解く（試しの管理者で）
+node scripts/with-target.ts staging void db execute --remote "update user set twoFactorEnabled = 0 where email = 'recovery-test@example.com'"
+node scripts/with-target.ts staging void db execute --remote "update user set banned = 0, banReason = null, banExpires = null where email = 'recovery-test@example.com'"
 ```

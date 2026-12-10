@@ -1,5 +1,5 @@
 import { Link } from "@void/react";
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { SignOutButton } from "#src/features/auth/client/components/sign-out-button.tsx";
 import type { AdminShellData } from "../../server/load-admin-shell.ts";
@@ -11,7 +11,9 @@ type NavItem = {
     | "/admin/bills"
     | "/admin/sessions"
     | "/admin/roster"
-    | "/admin/imports";
+    | "/admin/imports"
+    | "/admin/users"
+    | "/admin/audit-logs";
   label: string;
   exact?: boolean;
 };
@@ -23,6 +25,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/sessions", label: "会期" },
   { href: "/admin/roster", label: "名簿" },
   { href: "/admin/imports", label: "取り込み" },
+  { href: "/admin/users", label: "管理者" },
+  { href: "/admin/audit-logs", label: "操作の記録" },
 ];
 
 /**
@@ -50,7 +54,13 @@ export function AdminShell({
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="font-bold text-ink-muted">管理画面</span>
           <div className="flex items-center gap-3">
-            <span className="text-ink-muted">{shell.adminName}</span>
+            <Link
+              href="/admin/account"
+              className="inline-flex min-h-11 items-center text-primary underline"
+            >
+              {shell.adminName}
+              <span className="sr-only">（アカウント）</span>
+            </Link>
             <SignOutButton />
           </div>
         </div>
@@ -77,6 +87,21 @@ export function AdminShell({
           </ul>
         </nav>
       </div>
+
+      {!shell.twoFactorEnabled && (
+        // 2要素認証は、いまは各管理者が決める（強制しない）。全員に求めるときは、
+        // ここではなく middleware/01.admin-guard.ts で、有効にするまでアカウントの画面に移す。
+        <div className="flex gap-2 rounded border border-caution-line bg-caution-surface px-3 py-2 text-sm text-caution">
+          <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p>
+            2要素認証が有効になっていません。パスワードが知られても入られないように、
+            <Link href="/admin/account" className="underline">
+              アカウントの画面
+            </Link>
+            で有効にしてください。
+          </p>
+        </div>
+      )}
 
       {/* biome-ignore lint/a11y/useSemanticElements: <output> には段落を入れられないため */}
       <div role="status" className="empty:hidden">

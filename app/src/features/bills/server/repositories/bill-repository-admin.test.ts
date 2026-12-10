@@ -135,7 +135,13 @@ describe("publishBills・publishDraftBillsInSession", () => {
 
     const changed = await publishBills(testDb.db, [a.id, b.id, a.id]);
     expect(changed).toEqual([
-      { id: a.id, sessionId: september, numberSeries: "governor", number: 10 },
+      {
+        id: a.id,
+        sessionId: september,
+        numberSeries: "governor",
+        number: 10,
+        title: a.title,
+      },
     ]);
     const published = await findPublishedBillsBySessionId(testDb.db, september);
     expect(published.map((row) => row.id)).toEqual(

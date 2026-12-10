@@ -17,6 +17,7 @@ import {
 } from "#src/features/assembly-site/server/services/run-assembly-site-import.ts";
 import { runRosterImport } from "#src/features/assembly-site/server/services/run-roster-import.ts";
 import { createSiteFetcher } from "#src/features/assembly-site/server/services/site-fetcher.ts";
+import { deleteOldRateLimits } from "#src/features/auth/server/repositories/rate-limit-repository.ts";
 
 /** 失敗の内容の長さの上限。 */
 const MAX_ERROR_MESSAGE_LENGTH = 500;
@@ -96,6 +97,18 @@ export default defineWorkflow({
           // 消せなくても取り込みは済んでいるので、実行は失敗にしない（次の実行で消す）。
           console.error(
             "古い記録を消せなかった",
+            error instanceof Error ? error.name : typeof error
+          );
+          return null;
+        }
+      });
+      await step.do("ログインの回数の古い記録を消す", async () => {
+        try {
+          return await deleteOldRateLimits(db, new Date());
+        } catch (error) {
+          // 消せなくても取り込みには関係しないので、実行は失敗にしない（次の実行で消す）。
+          console.error(
+            "ログインの回数の古い記録を消せなかった",
             error instanceof Error ? error.name : typeof error
           );
           return null;

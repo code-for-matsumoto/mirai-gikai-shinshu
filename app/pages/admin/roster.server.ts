@@ -4,13 +4,16 @@ import { revalidate as purgeCache } from "void/isr";
 import { z } from "zod";
 import { loadAdminShell } from "#src/features/admin/server/load-admin-shell.ts";
 import { redirectWithNotice } from "#src/features/admin/server/redirect-with-notice.ts";
+import { recordAuditLog } from "#src/features/audit-log/server/repositories/audit-log-repository.ts";
 import { requireAdmin } from "#src/features/auth/server/require-admin.ts";
+import { findRosterSnapshotById } from "#src/features/roster/server/repositories/roster-repository.ts";
 import {
   discardDraftRoster,
   loadAdminRoster,
   publishDraftRoster,
 } from "#src/features/roster/server/services/admin-roster.ts";
 import { toRosterSourceView } from "#src/features/roster/server/services/public-roster-pages.ts";
+import { rosterAuditEntry } from "#src/features/roster/shared/utils/roster-audit-entries.ts";
 import { ROSTER_SNAPSHOT_STATUS_LABELS } from "#src/features/roster/shared/utils/roster-labels.ts";
 import {
   toCommitteeGroups,
@@ -73,15 +76,28 @@ const snapshotSchema = z.object({
   snapshotId: z.coerce.number().int().positive(),
 });
 
+/** 名簿の版の公開・「公開しない」を、操作の記録に残す（状態が変わったときだけ呼ぶ）。 */
+async function recordRosterAudit(
+  admin: { id: string; name: string },
+  snapshotId: number,
+  action: "roster_published" | "roster_discarded"
+): Promise<void> {
+  const snapshot = await findRosterSnapshotById(db, snapshotId);
+  if (snapshot) {
+    await recordAuditLog(db, rosterAuditEntry(admin, snapshot, action));
+  }
+}
+
 export const actions = {
   // 下書きの版を公開する。
   publish: defineHandler.withValidator({ body: snapshotSchema })(
     async (c, { body }) => {
-      requireAdmin(c);
+      const admin = requireAdmin(c);
       const result = await publishDraftRoster(db, body.snapshotId);
       if (!result.ok) {
         return redirectWithNotice(c, "/admin/roster", { kind: "not_found" });
       }
+      await recordRosterAudit(admin, body.snapshotId, "roster_published");
       await purgeCache({ paths: result.purgePaths });
       return redirectWithNotice(c, "/admin/roster", {
         kind: "roster_published",
@@ -92,8 +108,11 @@ export const actions = {
   // 下書きの版を「公開しない」にする。
   discard: defineHandler.withValidator({ body: snapshotSchema })(
     async (c, { body }) => {
-      requireAdmin(c);
+      const admin = requireAdmin(c);
       const discarded = await discardDraftRoster(db, body.snapshotId);
+      if (discarded) {
+        await recordRosterAudit(admin, body.snapshotId, "roster_discarded");
+      }
       return redirectWithNotice(c, "/admin/roster", {
         kind: discarded ? "roster_discarded" : "not_found",
       });

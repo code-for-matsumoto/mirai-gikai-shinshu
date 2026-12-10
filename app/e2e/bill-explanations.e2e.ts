@@ -181,6 +181,19 @@ test("管理画面で解説を書き、プレビューで確かめ、チェッ�
   await expect(
     page.getByRole("listitem").filter({ hasText: "「ふつう」公開" })
   ).toContainText("ローカル管理者");
+
+  // 操作の記録に、どの議案のどの段階かだけが残る（本文や見出しは残さない）。
+  await page.goto("/admin/audit-logs?target=bill");
+  const entries = page.getByRole("listitem").filter({ hasText: title });
+  await expect(
+    entries
+      .filter({ hasText: "解説を公開" })
+      .filter({ hasText: "解説（ふつう）" })
+  ).toHaveCount(1);
+  await expect(
+    entries.filter({ hasText: "プレビューの URL を作成" })
+  ).toHaveCount(1);
+  await expect(page.getByText(headline)).toHaveCount(0);
 });
 
 test("プレビューの URL を作り直すと、前の URL では見られない", async ({
@@ -214,6 +227,19 @@ test("プレビューの URL を作り直すと、前の URL では見られな�
     404
   );
   await visitor.close();
+
+  // 操作の記録に残る。URL の鍵は残さない。
+  await page.goto("/admin/audit-logs?target=bill");
+  const entries = page
+    .getByRole("listitem")
+    .filter({ hasText: "通しのテスト用の条例案（プレビュー）" });
+  await expect(
+    entries.filter({ hasText: "プレビューの URL を作り直し" })
+  ).toHaveCount(1);
+  const content = await page.content();
+  for (const url of [firstUrl, secondUrl]) {
+    expect(content).not.toContain((url as string).split("/").at(-1));
+  }
 });
 
 test("訂正の記録を足すと、議案のページと訂正の履歴のページに出る", async ({
@@ -240,4 +266,14 @@ test("訂正の記録を足すと、議案のページと訂正の履歴のペ�
   );
   await page.goto("/corrections");
   await expect(page.getByText(summary)).toBeVisible();
+
+  // 操作の記録には、どの議案に足したかだけが残る。
+  await page.goto("/admin/audit-logs?target=bill");
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ hasText: "通しのテスト用の条例案（訂正）" })
+      .filter({ hasText: "訂正の記録を追加" })
+  ).toHaveCount(1);
+  await expect(page.getByText(summary)).toHaveCount(0);
 });

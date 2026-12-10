@@ -10,6 +10,10 @@ import { formatAssemblySessionName } from "#src/features/assembly-sessions/share
 import { findPendingCandidatesForAdmin } from "#src/features/assembly-site/server/repositories/change-candidate-repository.ts";
 import { decideChangeCandidates } from "#src/features/assembly-site/server/services/decide-change-candidates.ts";
 import { toCandidateView } from "#src/features/assembly-site/shared/utils/candidate-groups.ts";
+import {
+  recordAuditLog,
+  recordAuditLogs,
+} from "#src/features/audit-log/server/repositories/audit-log-repository.ts";
 import { requireAdmin } from "#src/features/auth/server/require-admin.ts";
 import { generatePreviewToken } from "#src/features/bill-explanations/server/preview-token.ts";
 import {
@@ -28,6 +32,10 @@ import {
   updateBillForAdmin,
   updateBillPublishStatus,
 } from "#src/features/bills/server/repositories/bill-repository.ts";
+import {
+  billAuditEntry,
+  billPublishAuditEntries,
+} from "#src/features/bills/shared/utils/bill-audit-entries.ts";
 import {
   billEditFormSchema,
   deliberationStepsFormSchema,
@@ -171,7 +179,7 @@ export const actions = {
   // 確かめる項目（議案の基本情報だけを公開するときの 1・3・5）のすべてにチェックしていること。
   publish: defineHandler.withValidator({ body: billSinglePublishFormSchema })(
     async (c) => {
-      requireAdmin(c);
+      const admin = requireAdmin(c);
       const billId = billIdOf(c);
       const detail =
         billId === null ? null : await findBillDetailForAdmin(db, billId);
@@ -179,6 +187,12 @@ export const actions = {
         return c.notFound();
       }
       await updateBillPublishStatus(db, detail.bill.id, "published");
+      if (detail.bill.publishStatus === "draft") {
+        await recordAuditLogs(
+          db,
+          billPublishAuditEntries(admin, [detail.bill], "bill_published")
+        );
+      }
       await purgeBillPages(detail.bill.id);
       return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
         kind: "published",
@@ -189,7 +203,7 @@ export const actions = {
 
   // 非公開（下書き）に戻す。公開ページから外れる。
   unpublish: defineHandler(async (c) => {
-    requireAdmin(c);
+    const admin = requireAdmin(c);
     const billId = billIdOf(c);
     const detail =
       billId === null ? null : await findBillDetailForAdmin(db, billId);
@@ -197,6 +211,12 @@ export const actions = {
       return c.notFound();
     }
     await updateBillPublishStatus(db, detail.bill.id, "draft");
+    if (detail.bill.publishStatus === "published") {
+      await recordAuditLogs(
+        db,
+        billPublishAuditEntries(admin, [detail.bill], "bill_unpublished")
+      );
+    }
     await purgeBillPages(detail.bill.id);
     return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
       kind: "unpublished",
@@ -205,14 +225,24 @@ export const actions = {
 
   // プレビューの URL を作る（あれば作り直す。前の URL は使えなくなる）。
   createPreview: defineHandler(async (c) => {
-    requireAdmin(c);
+    const admin = requireAdmin(c);
     const billId = billIdOf(c);
     const detail =
       billId === null ? null : await findBillDetailForAdmin(db, billId);
     if (!detail) {
       return c.notFound();
     }
+    const existed = (await findPreviewToken(db, detail.bill.id)) !== null;
     await replacePreviewToken(db, detail.bill.id, generatePreviewToken());
+    // URL の鍵（トークン）は記録に残さない。
+    await recordAuditLog(
+      db,
+      billAuditEntry(
+        admin,
+        detail.bill,
+        existed ? "preview_recreated" : "preview_created"
+      )
+    );
     return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
       kind: "preview_created",
     });
@@ -220,14 +250,20 @@ export const actions = {
 
   // プレビューの URL を消す（見られなくする）。
   deletePreview: defineHandler(async (c) => {
-    requireAdmin(c);
+    const admin = requireAdmin(c);
     const billId = billIdOf(c);
     const detail =
       billId === null ? null : await findBillDetailForAdmin(db, billId);
     if (!detail) {
       return c.notFound();
     }
-    await deletePreviewToken(db, detail.bill.id);
+    if ((await findPreviewToken(db, detail.bill.id)) !== null) {
+      await deletePreviewToken(db, detail.bill.id);
+      await recordAuditLog(
+        db,
+        billAuditEntry(admin, detail.bill, "preview_deleted")
+      );
+    }
     return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
       kind: "preview_deleted",
     });
@@ -236,7 +272,7 @@ export const actions = {
   // 訂正の記録を足す。議案のページと、訂正の履歴のページに出る。
   addCorrection: defineHandler.withValidator({ body: correctionFormSchema })(
     async (c, { body }) => {
-      requireAdmin(c);
+      const admin = requireAdmin(c);
       const billId = billIdOf(c);
       const detail =
         billId === null ? null : await findBillDetailForAdmin(db, billId);
@@ -249,6 +285,11 @@ export const actions = {
         pagePath: getPublicBillPath(detail),
         pageTitle: detail.bill.title,
       });
+      // 訂正の本文は記録に残さない（どの議案かだけ）。
+      await recordAuditLog(
+        db,
+        billAuditEntry(admin, detail.bill, "correction_added")
+      );
       await purgeCache({ paths: ["/corrections"] });
       if (detail.bill.publishStatus === "published") {
         await purgeBillPages(detail.bill.id);
