@@ -79,6 +79,7 @@ feature の中は、動く場所で分ける。要るものだけ作る。
 - 議員のページの URL は、ふりがなのローマ字の「姓-名」（`/members/aoki-takashi`。`roster/shared/utils/member-slug.ts`）。一度決めた slug は、同じ人（氏名とふりがなの組が同じ）には次の版でも使う。同じ読みの別の人には、後から出た人に `-2`・`-3` を付ける。氏名が変わると別の人として新しい URL になり、名簿から外れた議員のページは 404 になる。選挙区は、県議会サイトの名簿のアンカーの名前を使う（`/members#district-naganosi`）
 - 公開ページでクエリを読むとき（会期のページの絞り込み `?kind=`・`?result=` など）は、読むクエリの名前を `void.config.ts` の `routing.revalidateQueryAllowlist` に入れる。入れないと、キャッシュの鍵からクエリが外れ、別の条件のページが返る
 - `db/schema/` か `auth.ts` を変えたら、`pnpm db:generate` でマイグレーションを作ってコミットする。Better Auth のテーブルも同じマイグレーションに入る
+- マイグレーションに、消す操作（`DROP TABLE`・`DROP INDEX`・`DROP COLUMN`・テーブルの名前の変更・`WHERE` のない `DELETE`／`UPDATE`）が入ると、Void はデプロイを止める。CHECK 制約の値を足す・CHECK つきの列を足す、といった変更でも、SQLite ではテーブルを作り直す（新しいテーブルに行を写し、古いテーブルを消して、名前を変える）ので、これに当たる。SQL を読み、行を写していること・失う列がないことを確かめてから、ファイルの先頭に `-- void:allow-destructive` と、何をしているかの説明を書く。書き忘れは `src/lib/migration-safety.test.ts` が見つける
 
 ## 必ず守ること
 
