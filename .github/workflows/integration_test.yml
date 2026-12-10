@@ -1,10 +1,35 @@
 name: Integration Tests
 
+# 移行元（Supabase を使うコード）の統合テスト。
+# 移行元を変えたときだけ走る。移行元のディレクトリを消し終えたら、このファイルも消す。
+
 on:
   push:
     branches: [main, develop]
+    paths:
+      - "web/**"
+      - "admin/**"
+      - "worker/**"
+      - "packages/**"
+      - "supabase/**"
+      - "tests/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/integration_test.yml"
   pull_request:
     branches: [main, develop]
+    paths:
+      - "web/**"
+      - "admin/**"
+      - "worker/**"
+      - "packages/**"
+      - "supabase/**"
+      - "tests/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/integration_test.yml"
 
 permissions:
   contents: read
@@ -55,11 +80,3 @@ jobs:
 
       - name: Run Integration Tests with Coverage
         run: pnpm test:integration:coverage
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
-        with:
-          files: ./web/coverage-integration/coverage-final.json
-          disable_search: true
-          flags: integration
-          token: ${{ secrets.CODECOV_TOKEN }}

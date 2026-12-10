@@ -160,13 +160,22 @@ pnpm test
 - 色は `globals.css` のカラートークンを使う。`text-[#xxx]` のような直接指定をしない
 - DB のテーブルと列は `snake_case`。例外は Better Auth のテーブル（`user`・`session`・`account`・`verification`）で、Better Auth が決めた列名（camelCase）のまま使う
 
-## 本家から残っている設定
+## CI と、本家から残っているもの
 
-次のものは本家のチーム向けで、このリポジトリではまだ整理していない。従わなくてよい。
+| ファイル | 中身 |
+|---|---|
+| `.github/workflows/app_check.yml` | 移行先（`app/`）の lint・型チェック・テスト・ビルド |
+| `.github/workflows/code_check.yml`・`integration_test.yml` | 移行元の lint・型チェック・ビルド・テスト。移行元を変えたときだけ走る |
+| `.github/workflows/pinact_check.yml`・`.pinact.yaml` | ワークフローが使う action を、コミットのハッシュで固定してあるかを確かめる（`actions/*` は対象外） |
 
-- `.claude/`・`.agents/` のスキルとコマンド（Linear 連携、スクリーンショットの R2 アップロード、Codex レビュー、`/deploy` など）
-- `.coderabbit.yml`、`codecov.yml`、`renovate.json`、`REVIEW.md`、`CLA.md`、`SECURITY.md`
+次のものは移行元のためのもので、移行元のディレクトリを消すときに一緒に消す。
+
+- `code_check.yml`・`integration_test.yml`
+- `.env.example`（移行元の環境変数）、`.dockerignore`（`worker/` のイメージ用）、`scripts/`、`tests/`
+- ルートの `package.json`・`pnpm-lock.yaml`・`pnpm-workspace.yaml`・`biome.json`
 - `docs/` の設計書（国会版・Next.js・Supabase が前提。機能の仕様を知る資料として読む）
+
+本家のチーム向けだった設定（`.claude/`・`.agents/` のスキル・コマンド・フック、CodeRabbit・Codecov・Renovate の設定、CLA）は削除した。エージェント向けのルールは、このファイルに書く。
 
 ## 判断に迷ったとき
 
