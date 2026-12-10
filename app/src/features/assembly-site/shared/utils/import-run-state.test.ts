@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activeRunCutoff,
+  isStalledImportRun,
   reconcileImportRun,
   toDbTimestamp,
 } from "./import-run-state.ts";
@@ -16,6 +17,35 @@ describe("toDbTimestamp", () => {
 describe("activeRunCutoff", () => {
   it("30分前の時刻を返す", () => {
     expect(activeRunCutoff(NOW)).toBe("2026-12-10T04:30:00Z");
+  });
+});
+
+describe("isStalledImportRun", () => {
+  it("30分より前に始まって実行中のままなら、止まっている可能性がある", () => {
+    expect(
+      isStalledImportRun(
+        { status: "running", startedAt: "2026-12-10T04:29:59Z" },
+        NOW
+      )
+    ).toBe(true);
+  });
+
+  it("始まって30分たっていなければ、止まっているとみなさない", () => {
+    expect(
+      isStalledImportRun(
+        { status: "running", startedAt: "2026-12-10T04:30:00Z" },
+        NOW
+      )
+    ).toBe(false);
+  });
+
+  it("終わった実行は、古くても止まっているとみなさない", () => {
+    expect(
+      isStalledImportRun(
+        { status: "failed", startedAt: "2026-12-09T00:00:00Z" },
+        NOW
+      )
+    ).toBe(false);
   });
 });
 

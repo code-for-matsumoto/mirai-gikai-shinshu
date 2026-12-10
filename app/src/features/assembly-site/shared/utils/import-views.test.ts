@@ -1,23 +1,55 @@
 import { describe, expect, it } from "vitest";
 import { toFetchRecordView, toImportRunView } from "./import-views.ts";
 
+const NOW = new Date("2026-12-10T06:00:00Z");
+
+const RUNNING = {
+  id: 2,
+  status: "running" as const,
+  trigger: "cron" as const,
+  terms: null,
+  finishedAt: null,
+  result: null,
+  errorMessage: null,
+};
+
 describe("toImportRunView", () => {
+  it("始まって30分たっていない実行中の記録は、実行中と出す", () => {
+    expect(
+      toImportRunView({ ...RUNNING, startedAt: "2026-12-10T05:45:00Z" }, NOW)
+    ).toMatchObject({ statusLabel: "実行中", stalled: false });
+  });
+
+  it("実行中のまま30分より長くたった記録は、止まっている可能性があると出す", () => {
+    expect(
+      toImportRunView({ ...RUNNING, startedAt: "2026-12-10T05:00:00Z" }, NOW)
+    ).toMatchObject({
+      status: "running",
+      statusLabel: "止まっている可能性",
+      stalled: true,
+    });
+  });
+
   it("状態・起動のしかた・会期・結果を表示用にする", () => {
     expect(
-      toImportRunView({
-        id: 1,
-        status: "succeeded",
-        trigger: "admin",
-        terms: [{ kind: "regular", year: 2026, month: 6 }],
-        startedAt: "2026-12-10T05:00:00Z",
-        finishedAt: "2026-12-10T05:01:00Z",
-        result: { pages: 6, sessions: 1, skipped: 0 },
-        errorMessage: null,
-      })
+      toImportRunView(
+        {
+          id: 1,
+          status: "succeeded",
+          trigger: "admin",
+          terms: [{ kind: "regular", year: 2026, month: 6 }],
+          startedAt: "2026-12-10T05:00:00Z",
+          finishedAt: "2026-12-10T05:01:00Z",
+          result: { pages: 6, sessions: 1, skipped: 0 },
+          errorMessage: null,
+        },
+        NOW
+      )
     ).toEqual({
       id: 1,
       status: "succeeded",
       statusLabel: "完了",
+      stalled: false,
       triggerLabel: "手で起動",
       termsText: "令和8年6月定例会",
       startedAt: "2026-12-10T05:00:00Z",

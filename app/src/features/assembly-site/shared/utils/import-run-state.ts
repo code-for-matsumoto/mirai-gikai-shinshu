@@ -21,6 +21,19 @@ export function activeRunCutoff(now: Date): string {
   );
 }
 
+/**
+ * 「実行中」の記録のまま、IMPORT_RUN_ACTIVE_MINUTES より長くたっているか。
+ * 管理画面を開くと Workflow に状態を確かめ直す（reconcileImportRun）が、
+ * Workflow がまだ動いている（再試行で待っているなど）と答えるあいだは「実行中」のまま残る。
+ * 止まっている可能性があるので、画面で分かるようにする。
+ */
+export function isStalledImportRun(
+  run: { status: string; startedAt: string },
+  now: Date
+): boolean {
+  return run.status === "running" && run.startedAt < activeRunCutoff(now);
+}
+
 /** Workflow のインスタンスの状態（Cloudflare の InstanceStatus のうち、使うところ）。 */
 export type WorkflowInstanceState = {
   status: string;

@@ -1,5 +1,5 @@
 import { assemblySiteImportRuns } from "@schema";
-import { and, desc, eq, gte, sql } from "void/db";
+import { and, desc, eq, gte, lt, ne, sql } from "void/db";
 import type { Database } from "#src/lib/database.ts";
 import type { SessionTerm } from "../../shared/types/assembly-site-pages.ts";
 import type {
@@ -101,4 +101,48 @@ export async function findUnfinishedImportRuns(
     .where(eq(assemblySiteImportRuns.status, "running"))
     .orderBy(desc(assemblySiteImportRuns.startedAt))
     .limit(limit);
+}
+
+/** 最後に完了した（succeeded の）実行。取り込みが長く完了していないかを見るのに使う。 */
+export async function findLatestSucceededImportRun(
+  db: Database
+): Promise<ImportRun | null> {
+  const [run] = await db
+    .select()
+    .from(assemblySiteImportRuns)
+    .where(
+      eq(assemblySiteImportRuns.status, "succeeded" satisfies ImportRunStatus)
+    )
+    .orderBy(
+      desc(assemblySiteImportRuns.startedAt),
+      desc(assemblySiteImportRuns.id)
+    )
+    .limit(1);
+  return run ?? null;
+}
+
+/**
+ * 指定した時刻より前に始まり、終わっている実行の記録を、古い順に limit 件まで消す。
+ * 消した件数を返す。実行中の記録は、古くても消さない（管理画面で止まったと分かるように）。
+ */
+export async function deleteOldImportRuns(
+  db: Database,
+  input: { before: string; limit: number }
+): Promise<number> {
+  const targets = db
+    .select({ id: assemblySiteImportRuns.id })
+    .from(assemblySiteImportRuns)
+    .where(
+      and(
+        lt(assemblySiteImportRuns.startedAt, input.before),
+        ne(assemblySiteImportRuns.status, "running" satisfies ImportRunStatus)
+      )
+    )
+    .orderBy(assemblySiteImportRuns.startedAt, assemblySiteImportRuns.id)
+    .limit(input.limit);
+  const deleted = await db
+    .delete(assemblySiteImportRuns)
+    .where(sql`${assemblySiteImportRuns.id} in ${targets}`)
+    .returning({ id: assemblySiteImportRuns.id });
+  return deleted.length;
 }

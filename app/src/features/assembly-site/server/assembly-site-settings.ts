@@ -44,3 +44,19 @@ export const FETCH_TIMEOUT_MS = 15_000;
  * サイトの名前はリポジトリの名前で表し、連絡先としてリポジトリの URL を入れる。
  */
 export const USER_AGENT = `${new URL(REPOSITORY_URL).pathname.split("/").at(-1)}/1.0 (+${REPOSITORY_URL})`;
+
+/**
+ * 取得記録（fetch_records）を残す日数。これより古い記録は、取り込みのたびに消す。
+ * 180日あれば、定例会2回分（前の定例会の取り込みの様子）をさかのぼれる。
+ * URL ごとの最新の成功の記録は、古くても残す（出典の「最終確認日」に使うため）。
+ */
+export const FETCH_RECORD_RETENTION_DAYS = 180;
+
+/** 取り込みの実行の記録（assembly_site_import_runs）を残す日数。1日2行なので、1年分残す。 */
+export const IMPORT_RUN_RETENTION_DAYS = 365;
+
+/**
+ * 1回の取り込みで消す記録の上限（表ごと）。ふだん1回で増えるのは25行ほどなので、
+ * 消し始めた最初の数回のほかは、上限に届かない。D1 の書き込みの回数を一度に使いすぎないため。
+ */
+export const RECORD_PRUNE_LIMIT = 1000;

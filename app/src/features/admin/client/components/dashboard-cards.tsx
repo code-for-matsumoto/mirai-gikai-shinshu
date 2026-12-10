@@ -84,12 +84,12 @@ export function DashboardCards({
         href="/admin/imports"
         title="最後の取り込み"
         icon={<RefreshCw aria-hidden="true" className="size-4" />}
-        attention={latestRun?.status === "failed"}
+        attention={latestRun?.status === "failed" || !!latestRun?.stalled}
       >
         {latestRun ? (
           <>
             <span
-              className={`text-xl font-bold ${latestRun.status === "failed" ? "text-danger" : ""}`}
+              className={`text-xl font-bold ${latestRun.status === "failed" ? "text-danger" : latestRun.stalled ? "text-caution" : ""}`}
             >
               {latestRun.statusLabel}
             </span>
