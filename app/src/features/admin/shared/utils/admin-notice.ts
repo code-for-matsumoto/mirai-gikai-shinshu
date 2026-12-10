@@ -28,6 +28,19 @@ export const ADMIN_NOTICE_KINDS = [
   "preview_created",
   "preview_deleted",
   "correction_added",
+  // 管理者の画面（/admin/users）
+  "admin_created",
+  "admin_suspended",
+  "admin_resumed",
+  "admin_two_factor_reset",
+  "admin_password_reset",
+  "suspend_refused",
+  "already_done",
+  // アカウントの画面（/admin/account）
+  "must_change_password",
+  "password_changed",
+  "two_factor_disabled",
+  "two_factor_setup_cancelled",
 ] as const;
 export type AdminNoticeKind = (typeof ADMIN_NOTICE_KINDS)[number];
 
@@ -233,6 +246,77 @@ export function describeNotice(
         lines: [
           "取り込みを実行中のため、起動しませんでした。終わってから、もう一度押してください。",
         ],
+      };
+    case "admin_created":
+      return {
+        tone: "success",
+        lines: [
+          "管理者を追加しました。このサイトからはメールを送りません。",
+          "仮のパスワードは、メールやチャットに残さず、会ったときや電話など別の手段で本人に伝えてください。本人は、最初にログインしたあとにパスワードを変えます。",
+        ],
+      };
+    case "admin_suspended":
+      return {
+        tone: "success",
+        lines: [
+          "管理者を停止しました。ログインしていた画面も、すぐに使えなくなります。",
+        ],
+      };
+    case "admin_resumed":
+      return {
+        tone: "success",
+        lines: ["管理者を再開しました。またログインできます。"],
+      };
+    case "admin_two_factor_reset":
+      return {
+        tone: "success",
+        lines: [
+          "2要素認証を外しました。その人は、パスワードだけでログインできます。ログインしたあとに、2要素認証を設定し直すよう伝えてください。",
+        ],
+      };
+    case "admin_password_reset":
+      return {
+        tone: "success",
+        lines: [
+          "仮のパスワードを設定しました。ログインしていた画面は使えなくなります。",
+          "仮のパスワードは、別の手段で本人に伝えてください。本人は、ログインしたあとにパスワードを変えます。",
+        ],
+      };
+    case "suspend_refused":
+      return {
+        tone: "caution",
+        lines: [
+          "停止しませんでした。自分自身と、最後の1人の有効な管理者は停止できません。一覧で、いまの状態を確かめてください。",
+        ],
+      };
+    case "already_done":
+      return {
+        tone: "caution",
+        lines: [
+          "すでにその状態になっていました。ほかの人が先に操作したかもしれません。一覧で、いまの状態を確かめてください。",
+        ],
+      };
+    case "must_change_password":
+      return {
+        tone: "caution",
+        lines: [
+          "仮のパスワードでログインしています。管理画面を使う前に、パスワードを変えてください。",
+        ],
+      };
+    case "password_changed":
+      return {
+        tone: "success",
+        lines: ["パスワードを変えました。ほかの端末でのログインは切れました。"],
+      };
+    case "two_factor_disabled":
+      return {
+        tone: "success",
+        lines: ["2要素認証を外しました。"],
+      };
+    case "two_factor_setup_cancelled":
+      return {
+        tone: "success",
+        lines: ["2要素認証の設定を取りやめました。"],
       };
   }
 }

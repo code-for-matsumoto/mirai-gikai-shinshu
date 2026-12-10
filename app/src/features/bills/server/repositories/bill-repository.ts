@@ -342,7 +342,7 @@ export async function updateBillForAdmin(
 /** 公開の状態を変えた議案（公開ページのキャッシュを消すのに使う）。 */
 export type ChangedBill = Pick<
   Bill,
-  "id" | "sessionId" | "numberSeries" | "number"
+  "id" | "sessionId" | "numberSeries" | "number" | "title"
 >;
 
 const changedBillColumns = {
@@ -350,6 +350,8 @@ const changedBillColumns = {
   sessionId: bills.sessionId,
   numberSeries: bills.numberSeries,
   number: bills.number,
+  // 操作の記録に、どの議案かを残すため。
+  title: bills.title,
 };
 
 /**

@@ -1,5 +1,8 @@
 export const ADMIN_LOGIN_PATH = "/admin/login";
 
+/** 自分のアカウント（パスワードの変更・2要素認証）の画面。 */
+export const ADMIN_ACCOUNT_PATH = "/admin/account";
+
 const ADMIN_PAGE_PREFIX = "/admin";
 const ADMIN_API_PREFIX = "/api/admin";
 
@@ -25,6 +28,14 @@ export function getAdminPathKind(pathname: string): AdminPathKind {
     return "page";
   }
   return null;
+}
+
+/**
+ * 仮のパスワードのままの管理者が開いてよい画面か（アカウントの画面だけ）。
+ * ほかの管理画面は、パスワードを変えるまでアカウントの画面に移す。
+ */
+export function isAllowedBeforePasswordChange(pathname: string): boolean {
+  return normalizePath(pathname) === ADMIN_ACCOUNT_PATH;
 }
 
 function isUnder(pathname: string, prefix: string): boolean {

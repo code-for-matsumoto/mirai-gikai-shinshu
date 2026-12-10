@@ -9,6 +9,8 @@ import {
 /** 管理画面のどの画面にも出す値（案内の件数・操作のあとの知らせ）。 */
 export type AdminShellData = {
   adminName: string;
+  /** 2要素認証を有効にしていなければ、有効にするよう勧める表示を出す。 */
+  twoFactorEnabled: boolean;
   pendingCandidates: number;
   notice: NoticeMessage | null;
 };
@@ -19,11 +21,12 @@ export type AdminShellData = {
  */
 export async function loadAdminShell(
   db: Database,
-  admin: Pick<AuthUser, "name">,
+  admin: Pick<AuthUser, "name" | "twoFactorEnabled">,
   query: Record<string, string>
 ): Promise<AdminShellData> {
   return {
     adminName: admin.name,
+    twoFactorEnabled: admin.twoFactorEnabled === true,
     pendingCandidates: await countPendingCandidates(db),
     notice: describeNotice(query),
   };

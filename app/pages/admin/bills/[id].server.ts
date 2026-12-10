@@ -10,6 +10,7 @@ import { formatAssemblySessionName } from "#src/features/assembly-sessions/share
 import { findPendingCandidatesForAdmin } from "#src/features/assembly-site/server/repositories/change-candidate-repository.ts";
 import { decideChangeCandidates } from "#src/features/assembly-site/server/services/decide-change-candidates.ts";
 import { toCandidateView } from "#src/features/assembly-site/shared/utils/candidate-groups.ts";
+import { recordAuditLogs } from "#src/features/audit-log/server/repositories/audit-log-repository.ts";
 import { requireAdmin } from "#src/features/auth/server/require-admin.ts";
 import { generatePreviewToken } from "#src/features/bill-explanations/server/preview-token.ts";
 import {
@@ -28,6 +29,7 @@ import {
   updateBillForAdmin,
   updateBillPublishStatus,
 } from "#src/features/bills/server/repositories/bill-repository.ts";
+import { billPublishAuditEntries } from "#src/features/bills/shared/utils/bill-audit-entries.ts";
 import {
   billEditFormSchema,
   deliberationStepsFormSchema,
@@ -171,7 +173,7 @@ export const actions = {
   // 確かめる項目（議案の基本情報だけを公開するときの 1・3・5）のすべてにチェックしていること。
   publish: defineHandler.withValidator({ body: billSinglePublishFormSchema })(
     async (c) => {
-      requireAdmin(c);
+      const admin = requireAdmin(c);
       const billId = billIdOf(c);
       const detail =
         billId === null ? null : await findBillDetailForAdmin(db, billId);
@@ -179,6 +181,12 @@ export const actions = {
         return c.notFound();
       }
       await updateBillPublishStatus(db, detail.bill.id, "published");
+      if (detail.bill.publishStatus === "draft") {
+        await recordAuditLogs(
+          db,
+          billPublishAuditEntries(admin, [detail.bill], "bill_published")
+        );
+      }
       await purgeBillPages(detail.bill.id);
       return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
         kind: "published",
@@ -189,7 +197,7 @@ export const actions = {
 
   // 非公開（下書き）に戻す。公開ページから外れる。
   unpublish: defineHandler(async (c) => {
-    requireAdmin(c);
+    const admin = requireAdmin(c);
     const billId = billIdOf(c);
     const detail =
       billId === null ? null : await findBillDetailForAdmin(db, billId);
@@ -197,6 +205,12 @@ export const actions = {
       return c.notFound();
     }
     await updateBillPublishStatus(db, detail.bill.id, "draft");
+    if (detail.bill.publishStatus === "published") {
+      await recordAuditLogs(
+        db,
+        billPublishAuditEntries(admin, [detail.bill], "bill_unpublished")
+      );
+    }
     await purgeBillPages(detail.bill.id);
     return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
       kind: "unpublished",

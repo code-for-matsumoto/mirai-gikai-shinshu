@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { getAdminPathKind } from "./admin-path.ts";
+import {
+  getAdminPathKind,
+  isAllowedBeforePasswordChange,
+} from "./admin-path.ts";
 
 describe("getAdminPathKind", () => {
   it.each([
@@ -45,5 +48,24 @@ describe("getAdminPathKind", () => {
     expect(getAdminPathKind("/ADMIN/bills")).toBe("page");
     expect(getAdminPathKind("//admin//bills")).toBe("page");
     expect(getAdminPathKind("/API/Admin/users")).toBe("api");
+  });
+});
+
+describe("isAllowedBeforePasswordChange", () => {
+  it.each([
+    "/admin/account",
+    "/admin/account/",
+    "/ADMIN/Account",
+  ])("%s は、仮のパスワードのままでも開ける", (pathname) => {
+    expect(isAllowedBeforePasswordChange(pathname)).toBe(true);
+  });
+
+  it.each([
+    "/admin",
+    "/admin/users",
+    "/admin/accounts",
+    "/admin/account/x",
+  ])("%s は、パスワードを変えるまで開けない", (pathname) => {
+    expect(isAllowedBeforePasswordChange(pathname)).toBe(false);
   });
 });
