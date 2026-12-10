@@ -16,12 +16,15 @@ import {
   IMPORT_RUN_STATUS_LABELS,
   IMPORT_RUN_TRIGGER_LABELS,
 } from "./import-labels.ts";
+import { isStalledImportRun } from "./import-run-state.ts";
 
 /** 取り込みの実行の記録を、画面に出す形にする。 */
 export type ImportRunView = {
   id: number;
   status: ImportRunStatus;
   statusLabel: string;
+  /** 実行中のまま長くたっていて、止まっている可能性がある（isStalledImportRun）。 */
+  stalled: boolean;
   triggerLabel: string;
   termsText: string;
   startedAt: string;
@@ -30,20 +33,31 @@ export type ImportRunView = {
   errorMessage: string | null;
 };
 
-export function toImportRunView(run: {
-  id: number;
-  status: ImportRunStatus;
-  trigger: ImportRunTrigger;
-  terms: SessionTerm[] | null;
-  startedAt: string;
-  finishedAt: string | null;
-  result: Record<string, unknown> | null;
-  errorMessage: string | null;
-}): ImportRunView {
+/** 止まっている可能性がある実行の表示名。 */
+export const STALLED_IMPORT_RUN_LABEL = "止まっている可能性";
+
+/** now は、止まっているかの判断に使う（画面を作った時刻）。 */
+export function toImportRunView(
+  run: {
+    id: number;
+    status: ImportRunStatus;
+    trigger: ImportRunTrigger;
+    terms: SessionTerm[] | null;
+    startedAt: string;
+    finishedAt: string | null;
+    result: Record<string, unknown> | null;
+    errorMessage: string | null;
+  },
+  now: Date
+): ImportRunView {
+  const stalled = isStalledImportRun(run, now);
   return {
     id: run.id,
     status: run.status,
-    statusLabel: IMPORT_RUN_STATUS_LABELS[run.status],
+    statusLabel: stalled
+      ? STALLED_IMPORT_RUN_LABEL
+      : IMPORT_RUN_STATUS_LABELS[run.status],
+    stalled,
     triggerLabel: IMPORT_RUN_TRIGGER_LABELS[run.trigger],
     termsText: describeImportTerms(run.terms),
     startedAt: run.startedAt,

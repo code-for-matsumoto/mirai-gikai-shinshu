@@ -51,7 +51,7 @@ export const loader = defineHandler(async (c) => {
   ]);
   return {
     shell,
-    runs: runs.map(toImportRunView),
+    runs: runs.map((run) => toImportRunView(run, now)),
     running: running.length > 0,
     records: records.map(toFetchRecordView),
     problemsOnly,

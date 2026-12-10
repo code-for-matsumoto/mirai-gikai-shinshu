@@ -2,6 +2,7 @@ import { Link } from "@void/react";
 import { AdminShell } from "#src/features/admin/client/components/admin-shell.tsx";
 import { DashboardCards } from "#src/features/admin/client/components/dashboard-cards.tsx";
 import { VoteDaySteps } from "#src/features/admin/client/components/vote-day-steps.tsx";
+import { ImportHealthPanel } from "#src/features/assembly-site/client/components/import-health-panel.tsx";
 import { SessionOverviewList } from "#src/features/assembly-sessions/client/components/session-overview-list.tsx";
 import type { Props } from "./index.server.ts";
 
@@ -11,6 +12,7 @@ export default function AdminTopPage({
   recentSessions,
   sessionCount,
   latestRun,
+  importHealth,
   now,
 }: Props) {
   return (
@@ -21,6 +23,8 @@ export default function AdminTopPage({
         <p>県議会サイトから取り込んだ会期と議案を確かめ、公開します。</p>
       }
     >
+      <ImportHealthPanel health={importHealth} now={new Date(now)} />
+
       <DashboardCards
         pendingCandidates={shell.pendingCandidates}
         drafts={drafts}

@@ -107,7 +107,7 @@ PR を作る前に、向き先が `code-for-matsumoto/mirai-gikai-shinshu` の `
 - 本会議中継と知事会見の映像を埋め込まない（県が「報道目的のみ」としている）。リンクは張ってよい
 - インタビューとチャットの本文を、ログ・エラー・外部の監視サービスに出さない
 - secret・API キーをリポジトリに入れない
-- 解説を書く・直す・公開するときは、`docs/shinshu/` の編集の基準（`editorial-standards.md`）と公開の前に確かめる項目（`publish-checklist.md`）に従う。定例会ごとの手順は `session-runbook.md`、誤りを直す手順は `corrections-procedure.md`（2026-12-10 に運営者が了承。#33）
+- 解説を書く・直す・公開するときは、`docs/shinshu/` の編集の基準（`editorial-standards.md`）と公開の前に確かめる項目（`publish-checklist.md`）に従う。定例会ごとの手順は `session-runbook.md`、誤りを直す手順は `corrections-procedure.md`（2026-12-10 に運営者が了承。#33）。サイトや取り込みが壊れたときの戻し方は `recovery-procedure.md`
 
 ## ブランチ・コミット・PR
 
@@ -227,7 +227,9 @@ pnpm test
 - **上限:** 1ステップで1ページ、ページの間は2秒あける。1回の実行で24ページまで（`server/assembly-site-settings.ts`）
 - **取り込みの決まり**（`shared/utils/plan-bill-import.ts`）: DB にない議案は下書きで作る。下書きの議案は読んだ内容で更新する（`bills.kind_set_manually` が立っている種類は上書きしない）。公開済みの議案は書き換えず、違いを `bill_change_candidates` に残す（判断待ちは1議案に1つ。反映しないとした違いは再び候補にしない）。議決は、DB の議決日より後のものだけで更新する（継続審査の議案は、後の会期のページに最終の結果が載る）。ページから消えた議案は消さない。会期の開会日・閉会日・出典は、読んだ事実で更新する
 - **記録:** 取得のたびに `fetch_records` に1行残す（URL・日時・HTTP の状態・本文のハッシュ・変わったか・結果）。本文は保存しない。出典の「最終確認日」は `findLatestSucceededFetchRecord` で引く
-- **県のサイトの形が変わったら:** `fetch_records` の `outcome = 'unreadable'` の行の `error_kind` と `error_message` に、どのページのどこで読めなかったかが残る。読み取りは `shared/utils/parse-*.ts`（表や見出しを探す規則）と `html-outline.ts`（HTML の読み取り）にある。直したら、実物から切り出した HTML を `shared/utils/fixtures/` に足してテストする。テストから県のサイトにアクセスしない（取得の関数は `PageFetcher` で差し替える）
+- **記録の整理:** 取り込みの Workflow の最後に、180日より古い `fetch_records` と、365日より古い終わった `assembly_site_import_runs` を、表ごとに1回1000行まで消す（`server/services/prune-import-records.ts`。日数と上限は `server/assembly-site-settings.ts`）。URL ごとの最新の成功の記録は、古くても残す（変わったかの判断と「最終確認日」に使うため）。実行中の記録は消さない
+- **記録に入れないもの:** 失敗の内容（`error_message`）には、例外の文言と、読めなかった見出しや表の行の文字が入る（500文字まで）。請願・陳情（#22）など、個人の名前が載るページを読むときは、行の文字を `where` に入れない（名前を落としてから入れる）
+- **県のサイトの形が変わったら:** `fetch_records` の `outcome = 'unreadable'` の行の `error_kind` と `error_message` に、どのページのどこで読めなかったかが残る。読み取りは `shared/utils/parse-*.ts`（表や見出しを探す規則）と `html-outline.ts`（HTML の読み取り）にある。直したら、実物から切り出した HTML を `shared/utils/fixtures/` に足してテストする。テストから県のサイトにアクセスしない（取得の関数は `PageFetcher` で差し替える）。手順は `docs/shinshu/recovery-procedure.md` の3
 - `nagano.gijiroku.com`（会議録検索システム）は robots.txt が禁止しているので、対象にしない
 
 ## 管理画面
@@ -236,7 +238,7 @@ pnpm test
 
 | 画面 | 中身 |
 |---|---|
-| `/admin` | 判断待ちの変更の候補・下書きの議案の数、最後の取り込み、最近の会期、採決の日の手順 |
+| `/admin` | 取り込みの状態（気づくべきこと）、判断待ちの変更の候補・下書きの議案の数、最後の取り込み、最近の会期、採決の日の手順 |
 | `/admin/changes` | 変更の候補。会期ごとに「全部反映」・選んだものを反映／反映しない・1件ずつ。下に「反映しないとした候補」（取り消せる） |
 | `/admin/bills` | 議案の一覧（会期・公開の状態・種類で絞る）。選んだ下書き、または会期の下書きを全部、公開する |
 | `/admin/bills/[id]` | 議案の編集・審議の経過・公開／非公開・その議案の変更の候補 |
@@ -261,6 +263,22 @@ pnpm test
 5. 下書きの議案（その日に新しく出た議案など）は、「議案」の画面で確かめてから公開する
 
 過去の会期を取り込むときは、「取り込み」の画面の「会期を指定して読む」で、種別・年・月を選ぶ（4つまで）。新しい議案は下書きで入る。
+
+## 監視と復旧
+
+壊れていることに、利用者より先に気づくための仕組みです（#32）。知らせは管理画面にだけ出す（メールや Slack には飛ばさない。外に飛ばすときは運営者に確かめる）。
+
+- **管理画面のトップの「取り込みの状態」:** 判断は `assembly-site/shared/utils/assess-import-health.ts`（純粋関数。現在の時刻を引数で受け取る）。出す知らせは次のとおり。なければ「問題は見つかっていません」と、最後に完了した時刻を出す
+  - 最後の取り込みが失敗した（danger）
+  - 26時間より長く、完了した取り込みがない（danger。定期実行は7時と17時なので、2回続けて完了しないと出る）
+  - 同じページが、新しい方から2回続けて取得に失敗している（danger）／最後の1回だけ失敗している（warning）。直近7日の `fetch_records` を見る
+  - 「実行中」のまま30分より長くたった実行がある（warning）
+  - まだ1回も取り込んでいない（warning）
+- **「実行中」のまま残った実行:** 管理画面のトップと「取り込み」を開くと、Workflow に状態を確かめ直して記録を直す（`reconcileImportRuns`）。Workflow がまだ動いていると答える間は残るので、30分より長いものは「止まっている可能性」と出す（`isStalledImportRun`）
+- **`/api/health`:** Worker が動き、DB に届けば 200 と `{"ok":true}`、届かなければ 503 と `{"ok":false}`。`select 1` を1回だけ投げる。応答に内部の情報（エラーの内容・テーブル・件数）を出さない。`Cache-Control: no-store`。外からの監視（将来）はこれを見る
+- **LLM の費用:** まだ LLM を使う機能がないので、知らせはない。作るときの置き場所は `docs/shinshu/recovery-procedure.md` の6
+- **復旧の手順:** `docs/shinshu/recovery-procedure.md`（D1 を前の時点に戻す、デプロイを戻す、取得が壊れたとき、誤って公開したとき、ログインできないとき）。本番に対する操作は、運営者に確かめてから行う
+- 知らせの判断を足すときは、同じ形（`kind`・`level`・`title`・`detail`・`href`）で返し、テストを書く。知らせの文に、インタビューやチャットの本文、請願者の名前、プロンプトや LLM の本文を入れない
 
 ## コーディング規約
 
