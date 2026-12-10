@@ -10,6 +10,24 @@ export const SESSION_LIST_URL =
   "https://www.pref.nagano.lg.jp/gikai/chosa/teireikai/index.html";
 
 /**
+ * 取得してよい URL かどうか。県のサイト（起点と同じホスト、https）だけを認める。
+ * ページの中のリンクを辿るので、県のサイトの外（会議録検索システムなど）を
+ * 指すリンクがあっても、取りに行かないようにする。
+ */
+export function isAssemblySiteUrl(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  return (
+    parsed.protocol === "https:" &&
+    parsed.hostname === new URL(SESSION_LIST_URL).hostname
+  );
+}
+
+/**
  * 1回の実行で取得するページの上限（一覧を含む）。会期1つで5ページほど
  * （会期のページ・会期日程・議案の一覧3つ）、会期は4つまで選ぶ。
  */
