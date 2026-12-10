@@ -5,11 +5,22 @@ import type { PageParams } from "void/routes";
 import { z } from "zod";
 import { loadAdminShell } from "#src/features/admin/server/load-admin-shell.ts";
 import { redirectWithNotice } from "#src/features/admin/server/redirect-with-notice.ts";
+import { toJapanDate } from "#src/features/assembly-sessions/shared/utils/japan-today.ts";
 import { formatAssemblySessionName } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
 import { findPendingCandidatesForAdmin } from "#src/features/assembly-site/server/repositories/change-candidate-repository.ts";
 import { decideChangeCandidates } from "#src/features/assembly-site/server/services/decide-change-candidates.ts";
 import { toCandidateView } from "#src/features/assembly-site/shared/utils/candidate-groups.ts";
 import { requireAdmin } from "#src/features/auth/server/require-admin.ts";
+import { generatePreviewToken } from "#src/features/bill-explanations/server/preview-token.ts";
+import {
+  deletePreviewToken,
+  findExplanationsForAdmin,
+  findPreviewToken,
+  findPublishEventsForAdmin,
+  replacePreviewToken,
+} from "#src/features/bill-explanations/server/repositories/bill-explanation-repository.ts";
+import { hasUnpublishedChanges } from "#src/features/bill-explanations/shared/utils/explanation-changes.ts";
+import { billPreviewPath } from "#src/features/bill-explanations/shared/utils/preview-path.ts";
 import {
   findBillDetailForAdmin,
   findBillPathSources,
@@ -23,10 +34,16 @@ import {
   toBillEditValues,
 } from "#src/features/bills/shared/utils/bill-edit-form.ts";
 import { formatBillNumber } from "#src/features/bills/shared/utils/bill-number.ts";
+import { billSinglePublishFormSchema } from "#src/features/bills/shared/utils/bill-publish-form.ts";
 import {
   getPublicBillPath,
   getPublicPathsForBills,
 } from "#src/features/bills/shared/utils/public-bill-paths.ts";
+import {
+  addCorrection,
+  findCorrectionsByBillId,
+} from "#src/features/corrections/server/repositories/correction-repository.ts";
+import { correctionFormSchema } from "#src/features/corrections/shared/utils/correction-form.ts";
 
 export type Props = InferProps<typeof loader>;
 
@@ -52,10 +69,15 @@ export const loader = defineHandler(async (c) => {
   if (!detail) {
     return c.notFound();
   }
-  const [shell, candidates] = await Promise.all([
-    loadAdminShell(db, admin, c.req.query()),
-    findPendingCandidatesForAdmin(db, { billId: detail.bill.id }),
-  ]);
+  const [shell, candidates, explanations, previewToken, events, corrections] =
+    await Promise.all([
+      loadAdminShell(db, admin, c.req.query()),
+      findPendingCandidatesForAdmin(db, { billId: detail.bill.id }),
+      findExplanationsForAdmin(db, detail.bill.id),
+      findPreviewToken(db, detail.bill.id),
+      findPublishEventsForAdmin(db, detail.bill.id),
+      findCorrectionsByBillId(db, detail.bill.id),
+    ]);
   const { bill, session, steps } = detail;
   return {
     shell,
@@ -79,6 +101,19 @@ export const loader = defineHandler(async (c) => {
       result: step.result,
     })),
     candidate: candidates[0] ? toCandidateView(candidates[0]) : null,
+    explanations: explanations.map((explanation) => ({
+      level: explanation.level,
+      publishStatus: explanation.publishStatus,
+      headline: explanation.headline,
+      hasUnpublishedChanges: hasUnpublishedChanges(explanation),
+    })),
+    // 共有するので、サイトの URL から書いた完全な URL にする。
+    previewUrl: previewToken
+      ? new URL(billPreviewPath(previewToken), c.req.url).toString()
+      : null,
+    events,
+    corrections,
+    today: toJapanDate(new Date()),
     now: new Date().toISOString(),
   };
 });
@@ -133,21 +168,24 @@ export const actions = {
   ),
 
   // 公開する。
-  publish: defineHandler(async (c) => {
-    requireAdmin(c);
-    const billId = billIdOf(c);
-    const detail =
-      billId === null ? null : await findBillDetailForAdmin(db, billId);
-    if (!detail) {
-      return c.notFound();
+  // 確かめる項目（議案の基本情報だけを公開するときの 1・3・5）のすべてにチェックしていること。
+  publish: defineHandler.withValidator({ body: billSinglePublishFormSchema })(
+    async (c) => {
+      requireAdmin(c);
+      const billId = billIdOf(c);
+      const detail =
+        billId === null ? null : await findBillDetailForAdmin(db, billId);
+      if (!detail) {
+        return c.notFound();
+      }
+      await updateBillPublishStatus(db, detail.bill.id, "published");
+      await purgeBillPages(detail.bill.id);
+      return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
+        kind: "published",
+        count: detail.bill.publishStatus === "draft" ? 1 : 0,
+      });
     }
-    await updateBillPublishStatus(db, detail.bill.id, "published");
-    await purgeBillPages(detail.bill.id);
-    return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
-      kind: "published",
-      count: detail.bill.publishStatus === "draft" ? 1 : 0,
-    });
-  }),
+  ),
 
   // 非公開（下書き）に戻す。公開ページから外れる。
   unpublish: defineHandler(async (c) => {
@@ -164,6 +202,62 @@ export const actions = {
       kind: "unpublished",
     });
   }),
+
+  // プレビューの URL を作る（あれば作り直す。前の URL は使えなくなる）。
+  createPreview: defineHandler(async (c) => {
+    requireAdmin(c);
+    const billId = billIdOf(c);
+    const detail =
+      billId === null ? null : await findBillDetailForAdmin(db, billId);
+    if (!detail) {
+      return c.notFound();
+    }
+    await replacePreviewToken(db, detail.bill.id, generatePreviewToken());
+    return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
+      kind: "preview_created",
+    });
+  }),
+
+  // プレビューの URL を消す（見られなくする）。
+  deletePreview: defineHandler(async (c) => {
+    requireAdmin(c);
+    const billId = billIdOf(c);
+    const detail =
+      billId === null ? null : await findBillDetailForAdmin(db, billId);
+    if (!detail) {
+      return c.notFound();
+    }
+    await deletePreviewToken(db, detail.bill.id);
+    return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
+      kind: "preview_deleted",
+    });
+  }),
+
+  // 訂正の記録を足す。議案のページと、訂正の履歴のページに出る。
+  addCorrection: defineHandler.withValidator({ body: correctionFormSchema })(
+    async (c, { body }) => {
+      requireAdmin(c);
+      const billId = billIdOf(c);
+      const detail =
+        billId === null ? null : await findBillDetailForAdmin(db, billId);
+      if (!detail) {
+        return c.notFound();
+      }
+      await addCorrection(db, {
+        ...body,
+        billId: detail.bill.id,
+        pagePath: getPublicBillPath(detail),
+        pageTitle: detail.bill.title,
+      });
+      await purgeCache({ paths: ["/corrections"] });
+      if (detail.bill.publishStatus === "published") {
+        await purgeBillPages(detail.bill.id);
+      }
+      return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
+        kind: "correction_added",
+      });
+    }
+  ),
 
   // この議案の変更の候補を反映する。
   applyCandidate: defineHandler.withValidator({ body: candidateSchema })(

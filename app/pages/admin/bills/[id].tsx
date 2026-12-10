@@ -3,11 +3,13 @@ import { ArrowLeft } from "lucide-react";
 import { AdminShell } from "#src/features/admin/client/components/admin-shell.tsx";
 import { ExternalLink } from "#src/features/admin/client/components/external-link.tsx";
 import { formatJapanDateTime } from "#src/features/admin/shared/utils/format-date-time.ts";
+import { BillExplanationsAdminPanel } from "#src/features/bill-explanations/client/components/bill-explanations-admin-panel.tsx";
 import { BillCandidatePanel } from "#src/features/assembly-site/client/components/bill-candidate-panel.tsx";
 import { BillEditForm } from "#src/features/bills/client/components/bill-edit-form.tsx";
 import { BillPublishControls } from "#src/features/bills/client/components/bill-publish-controls.tsx";
 import { DeliberationStepsForm } from "#src/features/bills/client/components/deliberation-steps-form.tsx";
 import { BILL_SUBMITTER_LABELS } from "#src/features/bills/shared/utils/bill-labels.ts";
+import { CorrectionAdminPanel } from "#src/features/corrections/client/components/correction-admin-panel.tsx";
 import type { Props } from "./[id].server.ts";
 
 export default function AdminBillPage({
@@ -17,6 +19,11 @@ export default function AdminBillPage({
   steps,
   candidate,
   publicPath,
+  explanations,
+  previewUrl,
+  events,
+  corrections,
+  today,
   now,
 }: Props) {
   const billLabel = `${bill.numberLabel} ${bill.title}`;
@@ -62,6 +69,14 @@ export default function AdminBillPage({
         <BillCandidatePanel billId={bill.id} candidate={candidate} />
       )}
 
+      <BillExplanationsAdminPanel
+        billId={bill.id}
+        explanations={explanations}
+        previewUrl={previewUrl}
+        events={events}
+        now={now}
+      />
+
       <section aria-labelledby="bill-edit-heading" className="space-y-3">
         <h2 id="bill-edit-heading" className="text-lg font-bold">
           項目
@@ -83,6 +98,12 @@ export default function AdminBillPage({
         </p>
         <DeliberationStepsForm billId={bill.id} steps={steps} />
       </section>
+
+      <CorrectionAdminPanel
+        billId={bill.id}
+        today={today}
+        corrections={corrections}
+      />
     </AdminShell>
   );
 }

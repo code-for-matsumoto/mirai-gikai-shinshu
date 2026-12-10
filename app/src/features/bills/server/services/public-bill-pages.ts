@@ -18,6 +18,13 @@ import {
 } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
 import { countSessionDays } from "#src/features/assembly-sessions/shared/utils/session-period.ts";
 import { isoTimestampToJapanDate } from "#src/features/assembly-sessions/shared/utils/japan-today.ts";
+import { findPublishedExplanations } from "#src/features/bill-explanations/server/repositories/bill-explanation-repository.ts";
+import {
+  buildExplanationPanels,
+  type ExplanationPanels,
+} from "#src/features/bill-explanations/shared/utils/explanation-panels.ts";
+import { findCorrectionsByBillId } from "#src/features/corrections/server/repositories/correction-repository.ts";
+import type { Correction } from "#src/features/site-policies/shared/types/policy-document.ts";
 import type { Database } from "#src/lib/database.ts";
 import {
   BILL_STATUSES,
@@ -44,6 +51,7 @@ import {
 } from "../../shared/utils/deliberation-progress.ts";
 import {
   type Bill,
+  type BillDetail,
   countPublishedBillsBySession,
   findPublishedBillDetailByNumber,
   findPublishedBillsBySessionId,
@@ -301,7 +309,37 @@ export type BillPageData = {
     updatedOn: string | null;
   };
   progress: DeliberationStage[];
+  /** 解説（ふつう・くわしく）。解説のない議案は null。 */
+  explanations: ExplanationPanels | null;
+  /** この議案の訂正の記録（新しい順）。 */
+  corrections: Correction[];
 };
+
+/**
+ * 議案の詳細のページのデータを組み立てる。解説は、渡したもの（公開ページなら公開した版、
+ * プレビューなら書きかけの版）を出す。
+ */
+export function buildBillPageData(
+  detail: BillDetail,
+  today: string,
+  extras: Pick<BillPageData, "explanations" | "corrections">
+): BillPageData {
+  const summary = toSessionSummary(detail.session, today, 0);
+  const item = toBillListItem(detail.bill, summary.status === "closed");
+  return {
+    session: summary,
+    bill: {
+      ...item,
+      submitter: detail.bill.submitter,
+      submittingCommittee: detail.bill.submittingCommittee,
+      introducedOn: detail.bill.introducedOn,
+      sourceUrl: detail.bill.sourceUrl,
+      updatedOn: isoTimestampToJapanDate(detail.bill.updatedAt),
+    },
+    progress: buildDeliberationProgress(detail.bill, detail.steps, item.status),
+    ...extras,
+  };
+}
 
 /** 議案の詳細。会期・議案がないか、下書きなら null（404 にする）。 */
 export async function loadBillPage(
@@ -326,18 +364,13 @@ export async function loadBillPage(
   if (!detail) {
     return null;
   }
-  const summary = toSessionSummary(session, today, 0);
-  const item = toBillListItem(detail.bill, summary.status === "closed");
-  return {
-    session: summary,
-    bill: {
-      ...item,
-      submitter: detail.bill.submitter,
-      submittingCommittee: detail.bill.submittingCommittee,
-      introducedOn: detail.bill.introducedOn,
-      sourceUrl: detail.bill.sourceUrl,
-      updatedOn: isoTimestampToJapanDate(detail.bill.updatedAt),
-    },
-    progress: buildDeliberationProgress(detail.bill, detail.steps, item.status),
-  };
+  // 解説は、公開したものの公開した版だけを読む。
+  const [explanations, corrections] = await Promise.all([
+    findPublishedExplanations(db, detail.bill.id),
+    findCorrectionsByBillId(db, detail.bill.id),
+  ]);
+  return buildBillPageData(detail, today, {
+    explanations: buildExplanationPanels(explanations),
+    corrections,
+  });
 }

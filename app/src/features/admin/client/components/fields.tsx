@@ -53,6 +53,7 @@ export function TextField({
   type = "text",
   maxLength,
   multiline,
+  rows = 3,
   inputMode,
 }: {
   id: string;
@@ -64,6 +65,8 @@ export function TextField({
   type?: "text" | "url" | "date";
   maxLength?: number;
   multiline?: boolean;
+  /** 複数行のときの行の数。 */
+  rows?: number;
   inputMode?: "numeric";
 }) {
   const a11y = useFieldA11y(name);
@@ -80,7 +83,7 @@ export function TextField({
   return (
     <FieldFrame id={id} label={label} hint={hint} name={name}>
       {multiline ? (
-        <textarea rows={3} {...common} />
+        <textarea rows={rows} {...common} />
       ) : (
         <input type={type} inputMode={inputMode} {...common} />
       )}

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { isIsoDate } from "#src/features/assembly-sessions/shared/utils/japanese-date.ts";
 import {
   isExternalHref,
   richTextLinks,
@@ -9,7 +8,6 @@ import {
   collectPolicyBlocks,
   findTentativeBlocks,
 } from "../utils/policy-blocks.ts";
-import { CORRECTIONS } from "./corrections.ts";
 import { CORRECTION_LIST_SECTION } from "./corrections-policy.ts";
 import { POLICY_DOCUMENTS } from "./policy-documents.ts";
 import { LEGAL_PAGES_ARE_DRAFT } from "./policy-status.ts";
@@ -98,15 +96,4 @@ describe("規約・方針のページの文面", () => {
       expect(remaining).toEqual([]);
     }
   );
-});
-
-describe("訂正の記録", () => {
-  it("日付が YYYY-MM-DD で、内容と理由が書いてある", () => {
-    for (const correction of CORRECTIONS) {
-      expect(isIsoDate(correction.date)).toBe(true);
-      expect(correction.pageTitle.trim()).not.toBe("");
-      expect(correction.summary.trim()).not.toBe("");
-      expect(correction.reason.trim()).not.toBe("");
-    }
-  });
 });

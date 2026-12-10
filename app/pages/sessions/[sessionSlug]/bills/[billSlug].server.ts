@@ -32,9 +32,13 @@ export const loader = defineHandler(async (c) => {
   return data;
 });
 
-export const head = defineHead<Props>((_c, { session, bill }) => {
+export const head = defineHead<Props>((_c, { session, bill, explanations }) => {
   const title = `${bill.title}（${session.name} ${bill.numberLabel}）`;
-  const description = `長野県議会 ${session.name}の${bill.numberLabel}「${bill.title}」の提出者・審議の流れ・議決の結果。`;
+  // 解説があれば、その要約を説明にする（「ふつう」を優先）。
+  const explanation = explanations?.standard ?? explanations?.detailed;
+  const description = explanation
+    ? explanation.summary
+    : `長野県議会 ${session.name}の${bill.numberLabel}「${bill.title}」の提出者・審議の流れ・議決の結果。`;
   return {
     title,
     meta: [

@@ -1,0 +1,74 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  BILL_ONLY_CHECKLIST_NUMBERS,
+  BILL_ONLY_PUBLISH_CHECKLIST,
+  PUBLISH_CHECKLIST,
+} from "./publish-checklist.ts";
+
+const DOC_PATH = join(
+  import.meta.dirname,
+  "../../../../../../docs/shinshu/publish-checklist.md"
+);
+
+/** 文書の「一覧」の表から、番号・分類・項目の文を読む。 */
+function readDocumentItems(): {
+  number: number;
+  category: string;
+  text: string;
+}[] {
+  const markdown = readFileSync(DOC_PATH, "utf8");
+  const section = markdown.split("## 一覧")[1]?.split("\n### ")[0] ?? "";
+  return section
+    .split("\n")
+    .map((line) => line.split("|").map((cell) => cell.trim()))
+    .filter((cells) => /^\d+$/.test(cells[1] ?? ""))
+    .map((cells) => ({
+      number: Number(cells[1]),
+      category: cells[2],
+      text: cells[3],
+    }));
+}
+
+/** 文書の「解説のない議案を公開するとき」に書いてある項目の番号を読む。 */
+function readDocumentBillOnlyNumbers(): number[] {
+  const markdown = readFileSync(DOC_PATH, "utf8");
+  const section =
+    markdown.split("### 解説のない議案を公開するとき")[1]?.split("\n## ")[0] ??
+    "";
+  const match = section.match(/項目\s*([\d・]+)\s*だけ/);
+  return match ? match[1].split("・").map(Number) : [];
+}
+
+describe("PUBLISH_CHECKLIST", () => {
+  it("docs/shinshu/publish-checklist.md の一覧と同じ文", () => {
+    expect(
+      PUBLISH_CHECKLIST.map(({ number, category, text }) => ({
+        number,
+        category,
+        text,
+      }))
+    ).toEqual(readDocumentItems());
+  });
+
+  it("番号は1から順に並ぶ", () => {
+    expect(PUBLISH_CHECKLIST.map((item) => item.number)).toEqual(
+      PUBLISH_CHECKLIST.map((_, index) => index + 1)
+    );
+  });
+});
+
+describe("BILL_ONLY_PUBLISH_CHECKLIST", () => {
+  it("docs/shinshu/publish-checklist.md の「解説のない議案を公開するとき」と同じ項目", () => {
+    expect(readDocumentBillOnlyNumbers()).toEqual([
+      ...BILL_ONLY_CHECKLIST_NUMBERS,
+    ]);
+  });
+
+  it("全体の一覧から、同じ文の項目を取り出す", () => {
+    expect(BILL_ONLY_PUBLISH_CHECKLIST.map((item) => item.number)).toEqual([
+      ...BILL_ONLY_CHECKLIST_NUMBERS,
+    ]);
+  });
+});
