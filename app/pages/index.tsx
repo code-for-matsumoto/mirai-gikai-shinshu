@@ -9,6 +9,7 @@ import {
 import { BillListRow } from "#src/features/bills/client/components/bill-list.tsx";
 import { SessionList } from "#src/features/bills/client/components/session-list.tsx";
 import { StatusBreakdown } from "#src/features/bills/client/components/status-breakdown.tsx";
+import { BudgetSummaryCard } from "#src/features/budgets/client/components/budget-summary-card.tsx";
 import { sessionHref } from "#src/features/bills/shared/utils/public-paths.ts";
 import { SearchForm } from "#src/features/search/client/components/search-form.tsx";
 import { RecentUpdates } from "#src/features/site-updates/client/components/recent-updates.tsx";
@@ -168,7 +169,39 @@ function FeaturedBills({ bills }: { bills: Props["featuredBills"] }) {
   );
 }
 
+/**
+ * 当初予算。公開しているうち、いちばん新しい年度の要点と、年度のページへのリンク。
+ * 公開している予算がなければ、この欄は出さない。
+ */
+function BudgetSection({ budget }: { budget: Props["budget"] }) {
+  if (!budget) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="budget" className="space-y-3">
+      <div className="space-y-1">
+        <h2 id="budget" className="text-xl font-bold">
+          県のお金の使いみち（当初予算）
+        </h2>
+        <p className="text-sm text-ink-muted">
+          何にいくら使うのかを、分野ごとにまとめています。
+        </p>
+      </div>
+      <BudgetSummaryCard summary={budget} />
+      <p>
+        <Link
+          href="/budgets"
+          className="text-primary underline underline-offset-4"
+        >
+          ほかの年度の当初予算を見る
+        </Link>
+      </p>
+    </section>
+  );
+}
+
 export default function HomePage({
+  budget,
   featured,
   featuredBills,
   themes,
@@ -208,6 +241,8 @@ export default function HomePage({
       <ThemeSection themes={themes} />
 
       <FeaturedBills bills={featuredBills} />
+
+      <BudgetSection budget={budget} />
 
       {recentDecisions.length > 0 && (
         <section aria-labelledby="recent-decisions" className="space-y-2">

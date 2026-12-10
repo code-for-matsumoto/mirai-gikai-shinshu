@@ -3,6 +3,7 @@ import { defineSeed } from "void/seed";
 import { seedLocalAdmin } from "./seed/local-admin.ts";
 import { LOCAL_ADMIN } from "./seed/local-admin-account.ts";
 import { seedSampleBills } from "./seed/sample-bills.ts";
+import { seedSampleBudgets } from "./seed/sample-budgets.ts";
 import { seedSamplePetitions } from "./seed/sample-petitions.ts";
 import { seedSampleQuestionNotices } from "./seed/sample-question-notices.ts";
 import { seedSampleRoster } from "./seed/sample-roster.ts";
@@ -29,6 +30,8 @@ export default defineSeed<{
   await seedSampleErrorReports(db, LOCAL_ADMIN);
   // テーマの付与と注目の議案の見本（db/seed/sample-themes.ts）。
   await seedSampleThemes(db);
+  // 見本の当初予算（db/seed/sample-budgets.ts）。数字は架空のもの。
+  await seedSampleBudgets(db);
 
   // 名簿の公開ページを確かめるための、架空の名簿（db/seed/sample-roster.ts）。
   await seedSampleRoster(db);

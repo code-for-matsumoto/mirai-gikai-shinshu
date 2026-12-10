@@ -122,6 +122,12 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
       }))
     );
 
+    // 当初予算を入れて公開し、関係する議案として結びつけるテストに使う（e2e/budgets.e2e.ts）。
+    await db.insert(schema.bills).values({
+      ...bill(923, "通しのテスト用の予算案（当初予算）", true),
+      kind: "budget" as const,
+    });
+
     const decision = (from: string | null) => [
       { field: "decidedOn" as const, from, to: "2020-08-20" },
       { field: "result" as const, from: from && "passed", to: "passed_as_is" },

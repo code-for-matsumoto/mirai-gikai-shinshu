@@ -72,6 +72,13 @@ export const ADMIN_NOTICE_KINDS = [
   "question_notices_discarded",
   "question_notices_pending",
   "speaker_linked",
+  // 当初予算の画面（/admin/budgets）
+  "budget_created",
+  "budget_saved",
+  "budget_published",
+  "budget_updated",
+  "budget_unpublished",
+  "budget_publish_blocked",
 ] as const;
 export type AdminNoticeKind = (typeof ADMIN_NOTICE_KINDS)[number];
 
@@ -398,6 +405,46 @@ export function describeNotice(
             ],
           }
         : { tone: "success", lines: ["発言者の結びつけを保存しました。"] };
+    case "budget_created":
+      return {
+        tone: "success",
+        lines: [
+          "当初予算の下書きを作りました。県の資料を見ながら数字を入れて、保存してください。",
+        ],
+      };
+    case "budget_saved":
+      return {
+        tone: "success",
+        lines: [
+          "当初予算を保存しました（下書き）。公開ページに出すには、数字を出典と照らし合わせてから「公開する」を押してください。",
+        ],
+      };
+    case "budget_published":
+      return {
+        tone: "success",
+        lines: [
+          "当初予算を公開しました。年度のページと、トップ・会期のページに出ます。",
+        ],
+      };
+    case "budget_updated":
+      return {
+        tone: "success",
+        lines: ["公開している当初予算を、保存した内容に更新しました。"],
+      };
+    case "budget_unpublished":
+      return {
+        tone: "success",
+        lines: [
+          "当初予算を非公開（下書き）にしました。公開ページから外れます。",
+        ],
+      };
+    case "budget_publish_blocked":
+      return {
+        tone: "caution",
+        lines: [
+          "公開しませんでした。総額・時点の日付・分野ごとの金額・出典がそろっているかを確かめてください。",
+        ],
+      };
     case "error_report_resolved":
       return {
         tone: "success",

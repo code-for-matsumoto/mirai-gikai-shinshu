@@ -39,6 +39,9 @@ export const AUDIT_LOG_ACTION_LABELS: Record<AuditLogAction, string> = {
   question_notices_published: "発言通告の版を公開",
   question_notices_unpublished: "発言通告の版を非公開に",
   question_notices_discarded: "発言通告の版を「公開しない」に",
+  budget_published: "当初予算を公開",
+  budget_updated: "公開している当初予算を更新",
+  budget_unpublished: "当初予算を非公開に",
 };
 
 /** 対象の種類の表示名。 */
@@ -51,4 +54,5 @@ export const AUDIT_LOG_TARGET_TYPE_LABELS: Record<AuditLogTargetType, string> =
     error_report: "誤りの報告",
     theme: "テーマ",
     question_notices: "発言通告",
+    budget: "当初予算",
   };

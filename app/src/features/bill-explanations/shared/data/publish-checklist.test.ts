@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   BILL_ONLY_CHECKLIST_NUMBERS,
   BILL_ONLY_PUBLISH_CHECKLIST,
+  BUDGET_CHECKLIST_NUMBERS,
+  BUDGET_PUBLISH_CHECKLIST,
   PETITION_CHECKLIST_NUMBERS,
   PETITION_PUBLISH_CHECKLIST,
   PUBLISH_CHECKLIST,
@@ -105,5 +107,22 @@ describe("QUESTION_NOTICE_PUBLISH_CHECKLIST", () => {
     expect(
       QUESTION_NOTICE_PUBLISH_CHECKLIST.map((item) => item.number)
     ).toEqual([...QUESTION_NOTICE_CHECKLIST_NUMBERS]);
+  });
+});
+
+describe("BUDGET_PUBLISH_CHECKLIST", () => {
+  it("docs/shinshu/publish-checklist.md の「当初予算を公開するとき」と同じ項目", () => {
+    expect(readDocumentSectionNumbers("当初予算を公開するとき")).toEqual([
+      ...BUDGET_CHECKLIST_NUMBERS,
+    ]);
+  });
+
+  it("数字を出典と照らし合わせる項目（2）が入っている", () => {
+    expect(BUDGET_PUBLISH_CHECKLIST.map((item) => item.number)).toEqual([
+      ...BUDGET_CHECKLIST_NUMBERS,
+    ]);
+    expect(BUDGET_PUBLISH_CHECKLIST.some((item) => item.number === 2)).toBe(
+      true
+    );
   });
 });
