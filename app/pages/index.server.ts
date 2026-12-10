@@ -16,15 +16,5 @@ export const loader = defineHandler(async () => {
 });
 
 export const head = defineHead(() => {
-  return {
-    title: "準備中",
-    meta: [
-      {
-        name: "description",
-        content:
-          "長野県議会の議案や審議の内容を、暮らしの視点でわかりやすく伝えるサイトです。現在準備中です。",
-      },
-      { name: "robots", content: "noindex" },
-    ],
-  };
+  return { title: "準備中" };
 });

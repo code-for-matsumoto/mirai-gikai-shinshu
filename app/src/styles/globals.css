@@ -2,7 +2,11 @@
 
 /*
  * カラートークン。色はここで定義し、画面では text-ink のように名前で使う。
- * 仮の無彩色。ロゴ・primary カラーを決める Issue で差し替える。
+ * primary は藍色。fork 元（チームみらい）の青緑は使わない。
+ * 面を塗るところ（ボタン、帯）は、藍の範囲に収めた控えめな
+ * グラデーション（bg-brand-gradient）にする。文字とリンクは primary の単色。
+ * 色を変えるときは、public/ のロゴ・アイコン・OGP 画像と、
+ * void.config.ts の theme-color も合わせる。
  */
 @theme {
   --color-surface: #ffffff;
@@ -10,9 +14,21 @@
   --color-ink: #18181b;
   --color-ink-muted: #52525b;
   --color-line: #d4d4d8;
-  --color-primary: #27272a;
+  --color-primary: #274c8f;
   --color-primary-ink: #ffffff;
+  --color-gradient-from: #3565b5;
+  --color-gradient-to: #203d78;
   --color-danger: #b91c1c;
+}
+
+/* 面を塗るときのグラデーション。上に置く文字は text-primary-ink にする。 */
+@utility bg-brand-gradient {
+  background-color: var(--color-primary);
+  background-image: linear-gradient(
+    135deg,
+    var(--color-gradient-from),
+    var(--color-gradient-to)
+  );
 }
 
 body {

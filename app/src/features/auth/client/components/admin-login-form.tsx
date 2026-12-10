@@ -60,7 +60,7 @@ export function AdminLoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded bg-primary px-4 py-2 text-primary-ink disabled:opacity-60"
+        className="w-full rounded bg-brand-gradient px-4 py-2 text-primary-ink disabled:opacity-60"
       >
         ログイン
       </button>
