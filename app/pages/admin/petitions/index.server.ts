@@ -6,6 +6,7 @@ import { redirectWithNotice } from "#src/features/admin/server/redirect-with-not
 import { idSelectionSchema } from "#src/features/admin/shared/utils/id-selection.ts";
 import { findAssemblySessions } from "#src/features/assembly-sessions/server/repositories/assembly-session-repository.ts";
 import { formatAssemblySessionName } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
+import { recordAuditLogs } from "#src/features/audit-log/server/repositories/audit-log-repository.ts";
 import { requireAdmin } from "#src/features/auth/server/require-admin.ts";
 import {
   applyPetitionChangeCandidates,
@@ -23,6 +24,7 @@ import {
   petitionPublishFormSchema,
   toPetitionListQuery,
 } from "#src/features/petitions/shared/utils/petition-admin-forms.ts";
+import { petitionPublishAuditEntries } from "#src/features/petitions/shared/utils/petition-audit-entries.ts";
 import { toPetitionCandidateView } from "#src/features/petitions/shared/utils/petition-candidates.ts";
 import { formatPetitionNumber } from "#src/features/petitions/shared/utils/petition-number.ts";
 import { getPublicPathsForPetitions } from "#src/features/petitions/shared/utils/public-petition-paths.ts";
@@ -115,12 +117,17 @@ export const actions = {
   // まとめて公開する（チェックしたもの、または会期の下書き全部）。
   publish: defineHandler.withValidator({ body: petitionPublishFormSchema })(
     async (c, { body }) => {
-      requireAdmin(c);
+      const admin = requireAdmin(c);
       const changed =
         body.scope === "session"
           ? await publishDraftPetitionsInSession(db, body.sessionId)
           : await publishPetitions(db, body.ids);
-      await purgePetitionPages(changed);
+      // 公開したものごとに記録する（すでに公開していたものは含まない）。
+      await recordAuditLogs(
+        db,
+        petitionPublishAuditEntries(admin, changed, "petition_published")
+      );
+      await purgePetitionPages(changed.map((petition) => petition.id));
       return redirectWithNotice(
         c,
         "/admin/petitions",

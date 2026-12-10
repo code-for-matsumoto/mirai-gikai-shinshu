@@ -188,7 +188,7 @@ describe("petition-repository", () => {
     ).rejects.toThrow();
   });
 
-  it("選んだ下書き・会期の下書きを公開し、公開したものの ID を返す", async () => {
+  it("選んだ下書き・会期の下書きを公開し、公開したものを返す", async () => {
     const [draft808] = await findPetitionsForAdmin(testDb.db, {
       sessionId: november.id,
       publishStatus: "draft",
@@ -199,7 +199,14 @@ describe("petition-repository", () => {
     );
     expect(
       await publishPetitions(testDb.db, [draft808.id, published[0].id])
-    ).toEqual([draft808.id]);
+    ).toEqual([
+      {
+        id: draft808.id,
+        kind: draft808.kind,
+        number: draft808.number,
+        title: draft808.title,
+      },
+    ]);
     expect(
       await publishDraftPetitionsInSession(testDb.db, september.id)
     ).toHaveLength(1);

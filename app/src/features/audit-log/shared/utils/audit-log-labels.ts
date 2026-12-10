@@ -25,6 +25,8 @@ export const AUDIT_LOG_ACTION_LABELS: Record<AuditLogAction, string> = {
   preview_deleted: "プレビューの URL を削除",
   roster_published: "名簿の版を公開",
   roster_discarded: "名簿の版を「公開しない」に",
+  petition_published: "請願・陳情を公開",
+  petition_unpublished: "請願・陳情を非公開に",
 };
 
 /** 対象の種類の表示名。 */
@@ -33,4 +35,5 @@ export const AUDIT_LOG_TARGET_TYPE_LABELS: Record<AuditLogTargetType, string> =
     admin: "管理者",
     bill: "議案",
     roster: "名簿",
+    petition: "請願・陳情",
   };

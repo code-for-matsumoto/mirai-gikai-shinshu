@@ -52,6 +52,15 @@ test("下書きの陳情を、確かめる項目にチェックして公開す�
   );
   await expect(page.getByRole("link", { name: title })).toHaveCount(0);
 
+  // 操作の記録に、どの請願・陳情を公開したかが残る。
+  await page.goto("/admin/audit-logs?target=petition");
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ hasText: `陳第991号 ${title}` })
+      .filter({ hasText: "請願・陳情を公開" })
+  ).toHaveCount(1);
+
   // 会期のページ → 請願・陳情の一覧 → 1件のページ、と辿れる。
   await page.goto(SESSION_PATH);
   await page.getByRole("link", { name: /請願・陳情の一覧を見る/ }).click();

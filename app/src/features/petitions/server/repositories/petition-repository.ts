@@ -167,37 +167,52 @@ export async function updatePetitionPublishStatus(
     .where(eq(petitions.id, petitionId));
 }
 
+/** まとめて公開したときに返す、請願・陳情の値。 */
+export type ChangedPetition = Pick<
+  Petition,
+  "id" | "kind" | "number" | "title"
+>;
+
+const changedPetitionColumns = {
+  id: petitions.id,
+  kind: petitions.kind,
+  number: petitions.number,
+  // 操作の記録に、どの請願・陳情かを残すため。
+  title: petitions.title,
+};
+
 /**
- * 選んだ請願・陳情のうち、下書きのものをまとめて公開する。公開したものの ID を返す
+ * 選んだ請願・陳情のうち、下書きのものをまとめて公開する。公開したものを返す
  * （すでに公開していたものは含まない）。
  */
 export async function publishPetitions(
   db: Database,
   petitionIds: number[]
-): Promise<number[]> {
-  const changed: number[] = [];
+): Promise<ChangedPetition[]> {
+  const changed: ChangedPetition[] = [];
   for (const idChunk of chunk([...new Set(petitionIds)], IDS_PER_STATEMENT)) {
-    const rows = await db
-      .update(petitions)
-      .set({ publishStatus: "published", updatedAt: NOW })
-      .where(
-        and(
-          inArray(petitions.id, idChunk),
-          eq(petitions.publishStatus, "draft")
+    changed.push(
+      ...(await db
+        .update(petitions)
+        .set({ publishStatus: "published", updatedAt: NOW })
+        .where(
+          and(
+            inArray(petitions.id, idChunk),
+            eq(petitions.publishStatus, "draft")
+          )
         )
-      )
-      .returning({ id: petitions.id });
-    changed.push(...rows.map((row) => row.id));
+        .returning(changedPetitionColumns))
+    );
   }
   return changed;
 }
 
-/** 会期の下書きの請願・陳情を、すべて公開する。公開したものの ID を返す。 */
+/** 会期の下書きの請願・陳情を、すべて公開する。公開したものを返す。 */
 export async function publishDraftPetitionsInSession(
   db: Database,
   sessionId: number
-): Promise<number[]> {
-  const rows = await db
+): Promise<ChangedPetition[]> {
+  return db
     .update(petitions)
     .set({ publishStatus: "published", updatedAt: NOW })
     .where(
@@ -206,8 +221,7 @@ export async function publishDraftPetitionsInSession(
         eq(petitions.publishStatus, "draft")
       )
     )
-    .returning({ id: petitions.id });
-  return rows.map((row) => row.id);
+    .returning(changedPetitionColumns);
 }
 
 /**

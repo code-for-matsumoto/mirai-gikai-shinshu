@@ -255,7 +255,8 @@ pnpm test
 - **読むもの:** 表の見出しが「受理番号」「件名」「審査結果」の列だけを、見出しの名前で選んで読む（`shared/utils/parse-petition-list-page.ts`）。請願者・陳情者・紹介議員の列と、「地方自治法第125条の規定による措置」の節（請願者の名前と住所が載る）は読まない。決まった日は、表の上の「…令和8年7月3日決定」（取下げは「…許可」）から付ける。「令和7年11月定例会付託分」の表は、その会期の請願・陳情として取り込む（DB にない会期のものは取り込まず、記録の `skippedSessions` に残す）
 - **持つもの**（`db/schema/petitions.ts`）: 会期・区分（請願・陳情）・受理番号・件名・付託された委員会（県のページにないので、管理者が手で入れる）・審査の結果（採択・不採択・継続審査・取下げ・審議未了。空は審査中）・決まった日・出典・公開の状態。請願者・陳情者の名前と住所、紹介議員は持たない。fixtures でも請願者の欄は「（請願者の欄）」に置き換え、テストではそこを目印（`fixtures/petitioner-marker.ts`）に戻して、DB・取得の記録・読み取りの結果のどこにも出ないことを確かめる
 - **取り込みの決まり**（`shared/utils/plan-petition-import.ts`）: 議案と同じ。新しいものは下書き、下書きは読んだ内容で更新、公開済みは `petition_change_candidates` に違いを残す。管理者が件名を直すと `petitions.title_set_manually` が立ち、以後の取り込みで件名を戻さない（件名に私人の名前があったときに「（個人名を省略）」にするため。編集の基準の A9）。結果は、空（審査中）では消さず、DB の決まった日より前のもので戻さない
-- **公開ページ:** `/sessions/[sessionSlug]/petitions`（会期ごとの一覧）・`/sessions/[sessionSlug]/petitions/[petitionSlug]`（1件）。会期のページに件数とリンクを出す。件名・番号・結果・日付と出典のリンク・最終確認日だけを出し、請願・陳情の本文（願意）は写さない。公開・非公開・保存・候補の反映のあとに、`petitions/shared/utils/public-petition-paths.ts` の URL のキャッシュを消す
+- **公開ページ:** `/sessions/[sessionSlug]/petitions`（会期ごとの一覧）・`/sessions/[sessionSlug]/petitions/[petitionSlug]`（1件）。会期のページに件数とリンクを出す。件名・番号・結果・日付と出典のリンク・最終確認日だけを出し、請願・陳情の本文（願意）は写さない。公開・非公開・保存・候補の反映のあとに、`petitions/shared/utils/public-petition-paths.ts` の URL のキャッシュを消す。更新情報のフィード（`/feed.xml`）とトップの「最近の更新」には載せない
+- **操作の記録:** 公開・非公開（まとめての公開も、1件ずつ）は、議案と同じく `audit_logs` に残す（`petition_published`・`petition_unpublished`、対象は `petition`。対象の文は受理番号と件名。`petitions/shared/utils/petition-audit-entries.ts`）。実際に状態が変わったものだけを残す
 
 ### 名簿（会派・議員・委員会）
 
@@ -284,12 +285,12 @@ pnpm test
 | `/admin/roster` | 名簿の下書きの版（公開している版との違い・確かめてほしいこと・中身の全部）の公開／公開しない、版の記録 |
 | `/admin/users` | 管理者の一覧・追加・停止・再開、ほかの管理者の2要素認証を外す・仮のパスワードを設定し直す |
 | `/admin/account` | 自分のパスワードの変更、2要素認証の設定・解除・バックアップコードの作り直し |
-| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿の公開と非公開、訂正の記録の追加、プレビューの URL） |
+| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL） |
 | `/admin/smoke-check` | 疎通確認（仮） |
 
 - **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
 - **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
-- **操作の記録:** 管理者の操作、議案・解説・名簿の公開と非公開、訂正の記録の追加、プレビューの URL の作成・作り直し・削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正の本文・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
+- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL の作成・作り直し・削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正の本文・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
 - **操作のあとの知らせ:** action は `redirectWithNotice` で同じ画面に戻し、知らせ（件数など）を URL のクエリで渡す。文言は `src/features/admin/shared/utils/admin-notice.ts`
 - **変更の候補の反映**（`assembly-site/server/repositories/change-candidate-repository.ts` の `applyChangeCandidates`）: 候補の「変更前」が議案のいまの値と同じときだけ、候補の変更をまとめて書く（議決日と議決の結果は一緒に）。違えば反映せず、候補を残して知らせる。書き込みは1回の `db.batch` で、SQL の条件でも「変更前」を確かめる（同時に直されたときに上書きしないため）
 - **「反映しない」:** 確認の画面をはさみ、「反映しないとした候補」から取り消せる（判断待ちに戻す。その議案にすでに判断待ちの候補があれば、「反映しない」の記録だけを消す。同じ違いが、また候補に出るようになる）

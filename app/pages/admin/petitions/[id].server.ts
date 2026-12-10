@@ -7,6 +7,7 @@ import { loadAdminShell } from "#src/features/admin/server/load-admin-shell.ts";
 import { redirectWithNotice } from "#src/features/admin/server/redirect-with-notice.ts";
 import { idSelectionSchema } from "#src/features/admin/shared/utils/id-selection.ts";
 import { formatAssemblySessionName } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
+import { recordAuditLogs } from "#src/features/audit-log/server/repositories/audit-log-repository.ts";
 import { requireAdmin } from "#src/features/auth/server/require-admin.ts";
 import {
   applyPetitionChangeCandidates,
@@ -24,6 +25,7 @@ import {
   petitionSinglePublishFormSchema,
   toPetitionEditValues,
 } from "#src/features/petitions/shared/utils/petition-admin-forms.ts";
+import { petitionPublishAuditEntries } from "#src/features/petitions/shared/utils/petition-audit-entries.ts";
 import { toPetitionCandidateView } from "#src/features/petitions/shared/utils/petition-candidates.ts";
 import { formatPetitionNumber } from "#src/features/petitions/shared/utils/petition-number.ts";
 import {
@@ -121,12 +123,23 @@ export const actions = {
   publish: defineHandler.withValidator({
     body: petitionSinglePublishFormSchema,
   })(async (c) => {
-    requireAdmin(c);
+    const admin = requireAdmin(c);
     const detail = await findCurrent(c);
     if (!detail) {
       return c.notFound();
     }
     await updatePetitionPublishStatus(db, detail.petition.id, "published");
+    // 実際に公開の状態が変わったときだけ記録する。
+    if (detail.petition.publishStatus === "draft") {
+      await recordAuditLogs(
+        db,
+        petitionPublishAuditEntries(
+          admin,
+          [detail.petition],
+          "petition_published"
+        )
+      );
+    }
     await purgePetitionPages([detail.petition.id]);
     return redirectWithNotice(c, `/admin/petitions/${detail.petition.id}`, {
       kind: "petitions_published",
@@ -136,12 +149,22 @@ export const actions = {
 
   // 非公開（下書き）に戻す。公開ページから外れる。
   unpublish: defineHandler(async (c) => {
-    requireAdmin(c);
+    const admin = requireAdmin(c);
     const detail = await findCurrent(c);
     if (!detail) {
       return c.notFound();
     }
     await updatePetitionPublishStatus(db, detail.petition.id, "draft");
+    if (detail.petition.publishStatus === "published") {
+      await recordAuditLogs(
+        db,
+        petitionPublishAuditEntries(
+          admin,
+          [detail.petition],
+          "petition_unpublished"
+        )
+      );
+    }
     await purgePetitionPages([detail.petition.id]);
     return redirectWithNotice(c, `/admin/petitions/${detail.petition.id}`, {
       kind: "petition_unpublished",
