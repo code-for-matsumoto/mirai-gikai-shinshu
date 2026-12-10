@@ -14,6 +14,16 @@ export const MAX_PASSWORD_LENGTH = 128;
 export const SIGN_IN_RATE_LIMIT = { window: 60, max: 5 } as const;
 
 /**
+ * rateLimit の行（IP とパスごとに1行）を残す時間。Better Auth は行を消さないので、
+ * 取り込みの Workflow の最後に、これより前に使われた行を消す。
+ * 回数を数える時間（window）は長くても60秒なので、1日たった行は要らない。
+ */
+export const RATE_LIMIT_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+/** 1回に消す rateLimit の行の上限。D1 の書き込みを一度に使いすぎないため。 */
+export const RATE_LIMIT_PRUNE_LIMIT = 1000;
+
+/**
  * ブラウザから直接は呼ばせない、Better Auth の API のパス。
  * 管理者の追加・停止・パスワードの変更・2要素認証の設定は、管理画面の action から
  * サーバーの中で呼ぶ（最後の1人を停止させない確かめと、操作の記録を必ず通すため）。

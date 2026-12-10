@@ -38,4 +38,10 @@ test("名簿の下書きを公開すると、公開ページに新しい議員�
     page.getByRole("heading", { level: 1, name: "新見 四郎" })
   ).toBeVisible();
   await expect(page.getByRole("main")).toContainText("例示クラブ");
+
+  // 操作の記録に残る。
+  await page.goto("/admin/audit-logs?target=roster");
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "名簿の版を公開" })
+  ).toHaveCount(1);
 });

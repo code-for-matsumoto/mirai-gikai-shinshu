@@ -25,6 +25,9 @@ function targetHref(log: AuditLogItem): Href | null {
   if (log.targetType === "bill" && /^[0-9]+$/.test(log.targetId)) {
     return `/admin/bills/${log.targetId}` as Href;
   }
+  if (log.targetType === "roster") {
+    return "/admin/roster";
+  }
   return null;
 }
 

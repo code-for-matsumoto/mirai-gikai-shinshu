@@ -7,6 +7,7 @@ import { z } from "zod";
 import { loadAdminShell } from "#src/features/admin/server/load-admin-shell.ts";
 import { redirectWithNotice } from "#src/features/admin/server/redirect-with-notice.ts";
 import { formatAssemblySessionName } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
+import { recordAuditLog } from "#src/features/audit-log/server/repositories/audit-log-repository.ts";
 import { requireAdmin } from "#src/features/auth/server/require-admin.ts";
 import {
   findExplanationForAdmin,
@@ -15,7 +16,9 @@ import {
   saveExplanationDraft,
   unpublishExplanation,
 } from "#src/features/bill-explanations/server/repositories/bill-explanation-repository.ts";
+import type { ExplanationLevel } from "#src/features/bill-explanations/shared/types/bill-explanation-values.ts";
 import { hasUnpublishedChanges } from "#src/features/bill-explanations/shared/utils/explanation-changes.ts";
+import { EXPLANATION_LEVEL_LABELS } from "#src/features/bill-explanations/shared/utils/explanation-labels.ts";
 import {
   explanationEditFormSchema,
   explanationLevelSchema,
@@ -30,6 +33,7 @@ import {
   findBillDetailForAdmin,
   findBillPathSources,
 } from "#src/features/bills/server/repositories/bill-repository.ts";
+import { billAuditEntry } from "#src/features/bills/shared/utils/bill-audit-entries.ts";
 import { formatBillNumber } from "#src/features/bills/shared/utils/bill-number.ts";
 import {
   getPublicBillPath,
@@ -58,6 +62,11 @@ async function findTarget(c: Context) {
   }
   const detail = await findBillDetailForAdmin(db, params.billId);
   return detail ? { ...params, detail } : null;
+}
+
+/** 操作の記録に残す、議案のどの部分か（本文は残さない）。 */
+function explanationAuditDetail(level: ExplanationLevel): string {
+  return `解説（${EXPLANATION_LEVEL_LABELS[level]}）`;
 }
 
 function editPath(billId: number, level: string): string {
@@ -164,6 +173,17 @@ export const actions = {
           return redirectWithNotice(c, path, { kind: "explanation_stale" });
         case "published":
         case "updated":
+          await recordAuditLog(
+            db,
+            billAuditEntry(
+              admin,
+              target.detail.bill,
+              outcome.kind === "published"
+                ? "explanation_published"
+                : "explanation_updated",
+              explanationAuditDetail(target.level)
+            )
+          );
           await purgeBillPages(
             target.billId,
             target.detail.bill.publishStatus === "published"
@@ -191,6 +211,15 @@ export const actions = {
       actor: { id: admin.id, name: admin.name },
     });
     if (changed) {
+      await recordAuditLog(
+        db,
+        billAuditEntry(
+          admin,
+          target.detail.bill,
+          "explanation_unpublished",
+          explanationAuditDetail(target.level)
+        )
+      );
       await purgeBillPages(
         target.billId,
         target.detail.bill.publishStatus === "published"

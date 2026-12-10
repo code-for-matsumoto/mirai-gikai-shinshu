@@ -16,6 +16,15 @@ export const AUDIT_LOG_ACTION_LABELS: Record<AuditLogAction, string> = {
   backup_codes_regenerated: "バックアップコードを作り直し",
   bill_published: "議案を公開",
   bill_unpublished: "議案を非公開に",
+  explanation_published: "解説を公開",
+  explanation_updated: "公開している解説を更新",
+  explanation_unpublished: "解説を非公開に",
+  correction_added: "訂正の記録を追加",
+  preview_created: "プレビューの URL を作成",
+  preview_recreated: "プレビューの URL を作り直し",
+  preview_deleted: "プレビューの URL を削除",
+  roster_published: "名簿の版を公開",
+  roster_discarded: "名簿の版を「公開しない」に",
 };
 
 /** 対象の種類の表示名。 */
@@ -23,4 +32,5 @@ export const AUDIT_LOG_TARGET_TYPE_LABELS: Record<AuditLogTargetType, string> =
   {
     admin: "管理者",
     bill: "議案",
+    roster: "名簿",
   };

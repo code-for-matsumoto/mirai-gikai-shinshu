@@ -10,6 +10,9 @@
  * - admin_*: ほかの管理者に対する操作（管理者の画面）
  * - password_changed など: 自分のアカウントの操作（アカウントの画面）
  * - bill_*: 議案の公開の状態の変更
+ * - explanation_*: 議案の解説（ふつう／くわしく）の公開・更新・非公開
+ * - correction_added・preview_*: 議案の訂正の記録、プレビューの URL
+ * - roster_*: 名簿の版の公開・「公開しない」
  */
 export const AUDIT_LOG_ACTIONS = [
   "admin_created",
@@ -23,9 +26,18 @@ export const AUDIT_LOG_ACTIONS = [
   "backup_codes_regenerated",
   "bill_published",
   "bill_unpublished",
+  "explanation_published",
+  "explanation_updated",
+  "explanation_unpublished",
+  "correction_added",
+  "preview_created",
+  "preview_recreated",
+  "preview_deleted",
+  "roster_published",
+  "roster_discarded",
 ] as const;
 export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
 
-/** 何に対してか。 */
-export const AUDIT_LOG_TARGET_TYPES = ["admin", "bill"] as const;
+/** 何に対してか。解説・訂正・プレビューは、その議案（bill）を対象にする。 */
+export const AUDIT_LOG_TARGET_TYPES = ["admin", "bill", "roster"] as const;
 export type AuditLogTargetType = (typeof AUDIT_LOG_TARGET_TYPES)[number];

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2bf94d35-0af6-4c3f-863b-f21acb635e36",
+  "id": "9c914d68-e4f9-4299-b4f5-58e98b514946",
   "prevId": "8db2117c-05e7-4efe-a471-4dc88f14359a",
   "tables": {
     "assembly_sessions": {
@@ -971,11 +971,11 @@
       "checkConstraints": {
         "audit_logs_action_check": {
           "name": "audit_logs_action_check",
-          "value": "\"audit_logs\".\"action\" in ('admin_created', 'admin_suspended', 'admin_resumed', 'admin_two_factor_reset', 'admin_password_reset', 'password_changed', 'two_factor_enabled', 'two_factor_disabled', 'backup_codes_regenerated', 'bill_published', 'bill_unpublished')"
+          "value": "\"audit_logs\".\"action\" in ('admin_created', 'admin_suspended', 'admin_resumed', 'admin_two_factor_reset', 'admin_password_reset', 'password_changed', 'two_factor_enabled', 'two_factor_disabled', 'backup_codes_regenerated', 'bill_published', 'bill_unpublished', 'explanation_published', 'explanation_updated', 'explanation_unpublished', 'correction_added', 'preview_created', 'preview_recreated', 'preview_deleted', 'roster_published', 'roster_discarded')"
         },
         "audit_logs_target_type_check": {
           "name": "audit_logs_target_type_check",
-          "value": "\"audit_logs\".\"target_type\" in ('admin', 'bill')"
+          "value": "\"audit_logs\".\"target_type\" in ('admin', 'bill', 'roster')"
         }
       }
     },

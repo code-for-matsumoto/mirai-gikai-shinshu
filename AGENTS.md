@@ -407,7 +407,7 @@ pnpm admin:create --target staging --email <メールアドレス> --name <表�
 - **停止・再開:** 停止すると、その人のセッションを消し、ログインもできなくする（Better Auth の admin プラグインの `banned`）。自分自身と、最後の1人の有効な管理者は停止できない。この確かめは、1つの条件つきの UPDATE でする（2人が同時にお互いを停止しても、どちらかは残る。`admin-users/server/repositories/admin-user-repository.ts`）。管理者は消さず、停止で扱う
 - **2要素認証:** 認証アプリ（TOTP）とバックアップコード。各自がアカウントの画面で有効にする。いまは強制せず、有効にしていない人の管理画面に勧める表示を出す（`admin-shell.tsx`）。全員に求めるときは、`middleware/01.admin-guard.ts` で、`user.twoFactorEnabled` でない人をアカウントの画面に移す。端末をなくした人は、ほかの管理者が「2要素認証を外す」で戻す（だれもログインできないときは `docs/shinshu/recovery-procedure.md` の 5）
 - **認証の API:** 管理者の操作・パスワードの変更・2要素認証の設定は、管理画面の action からサーバーの `auth.api` で呼ぶ。HTTP の `/api/auth/` からは呼べないようにしてある（`auth/shared/utils/auth-settings.ts` の `DISABLED_AUTH_PATHS`。404）。ログインに使う `/two-factor/verify-totp`・`/two-factor/verify-backup-code` は開けてある
-- **ログインの試行の回数:** `/api/auth/sign-in/email` は1分に5回まで（IP ごと）。回数は D1 の `rateLimit` に数える（Worker の拠点ごとのメモリではなく）。Void は、デプロイ先へのリクエストにだけ回数の制限をかける（`pnpm dev`・`pnpm preview` では働かない）。確かめるコマンドは `docs/shinshu/recovery-procedure.md` の終わり
+- **ログインの試行の回数:** `/api/auth/sign-in/email` は1分に5回まで（IP ごと）。回数は D1 の `rateLimit` に数える（Worker の拠点ごとのメモリではなく）。Better Auth はこの表の行を消さないので、取り込みの Workflow の最後に、1日より前に使われた行を消す（`auth/server/repositories/rate-limit-repository.ts`）。Void は、デプロイ先へのリクエストにだけ回数の制限をかける（`pnpm dev`・`pnpm preview` では働かない）。確かめるコマンドは `docs/shinshu/recovery-procedure.md` の終わり
 - **パスワード:** 12〜128文字（`auth-settings.ts`）。変えると、ほかの端末のログインは切れる
 
 ## 依存パッケージの更新

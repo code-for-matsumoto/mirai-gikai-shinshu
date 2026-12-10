@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  billAuditEntry,
   billPublishAuditEntries,
   formatBillAuditLabel,
 } from "./bill-audit-entries.ts";
@@ -31,5 +32,29 @@ describe("billPublishAuditEntries", () => {
         },
       },
     ]);
+  });
+});
+
+describe("billAuditEntry", () => {
+  const actor = { id: "admin-1", name: "管理者" };
+
+  it("議案のどの部分かを、件名のあとに括弧で足す", () => {
+    expect(
+      billAuditEntry(actor, bill, "explanation_published", "解説（ふつう）")
+    ).toEqual({
+      actor,
+      action: "explanation_published",
+      target: {
+        type: "bill",
+        id: 12,
+        label: "議第3号 通しのテスト用の意見書案（解説（ふつう））",
+      },
+    });
+  });
+
+  it("部分を指定しなければ、議案の番号と件名だけにする", () => {
+    expect(billAuditEntry(actor, bill, "preview_deleted").target.label).toBe(
+      "議第3号 通しのテスト用の意見書案"
+    );
   });
 });
