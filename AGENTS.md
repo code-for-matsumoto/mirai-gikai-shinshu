@@ -32,12 +32,12 @@
 
 | 場所 | 中身 |
 |---|---|
-| `pages/` | 画面。`*.tsx` と、`loader`・`action`・`head`・`revalidate` を書く `*.server.ts` の組。`pages/admin/` が管理画面 |
+| `pages/` | 画面。`*.tsx` と、`loader`・`action`・`head`・`revalidate` を書く `*.server.ts` の組。`pages/admin/` が管理画面。`_not-found.tsx` は 404 の画面 |
 | `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く |
 | `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る |
 | `workflows/` | Cloudflare Workflows |
 | `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
-| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts` |
+| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`） |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
@@ -62,7 +62,7 @@ feature の中は、動く場所で分ける。要るものだけ作る。
 | `shared/utils/`・`shared/types/` | サーバーでもブラウザでも使う純粋関数と型 |
 | `shared/data/` | コードに持つ固定のデータ（`glossary/shared/data/` の用語の解説など） |
 
-`smoke-check`（テーブル・Workflow・画面の「疎通確認の記録」）は、土台が動くことを確かめるための仮のもので、この構成の例にもなっている。実データの機能を入れたら削除する。
+`smoke-check`（テーブル・Workflow・管理画面の「疎通確認の記録」）は、土台が動くことを確かめるための仮のもので、この構成の例にもなっている。公開ページ（トップ）からは外した。管理画面で議案を公開できるようになったら、テーブル・Workflow・通しのテストとともに削除する。
 
 ### Void を使うときの注意
 
@@ -75,6 +75,8 @@ feature の中は、動く場所で分ける。要るものだけ作る。
 - 公開ページは `*.server.ts` で `export const revalidate = <秒>` を指定する。値は数値をそのまま書く（`60 * 5` のような式は無視される）。内容を更新する action では、`void/isr` の `revalidate({ paths })` でキャッシュを消す
 - エッジキャッシュは、ローカル（`pnpm dev`・`pnpm preview`）では働かない。デプロイ先で確かめる
 - `revalidate({ paths })` が消すのは、共有の保存先と、その処理が動いた拠点のエッジキャッシュだけ。ほかの拠点には、`revalidate` に指定した秒数まで古いページが残る。Workflow は利用者と別の拠点で動くことがあり、ステージングでは、Workflow が消したあとも東京の拠点に古いページが残った。`revalidate` の秒数は「古いまま見えてよい最長の時間」として決める
+- 公開ページの URL には DB の id を使わず、県議会が使う区切りから作る（会期は `/sessions/2026-11-regular`、議案は `/sessions/2026-11-regular/bills/governor-1`。`assembly-session-slug.ts`・`bill-slug.ts`）。取り込みをやり直して id が変わっても、URL が変わらないようにするため
+- 公開ページでクエリを読むとき（会期のページの絞り込み `?kind=`・`?result=` など）は、読むクエリの名前を `void.config.ts` の `routing.revalidateQueryAllowlist` に入れる。入れないと、キャッシュの鍵からクエリが外れ、別の条件のページが返る
 - `db/schema/` か `auth.ts` を変えたら、`pnpm db:generate` でマイグレーションを作ってコミットする。Better Auth のテーブルも同じマイグレーションに入る
 
 ## 必ず守ること
@@ -174,7 +176,7 @@ pnpm test
 - **下書き／公開を持つデータは、読み出しを公開ページ用と管理画面用に分ける。** 公開ページ用（`findPublished…`）は公開したものだけを返し、管理画面用（`…ForAdmin`）は下書きも返す。公開ページ用が下書きを返さないことをテストする（例: `bills/server/repositories/bill-repository.ts`）
 - **モックは最小限にする。** テストしたいロジックを純粋関数に切り出してからテストする。LLM などの外部 API は、インターフェースを定義して差し替える
 - **画面をまたぐ流れと、ブラウザでしか起きない不具合は、通しのテスト（`app/e2e/`）で確かめる。** 次のときに足す
-  - 公開ページを足したら、`e2e/support/public-pages.ts` に足す。表示・タイトル・h1・`Set-Cookie` がないこと・`noindex`・本文へのスキップと、アクセシビリティの自動点検（axe、WCAG 2.1 の A・AA）が、PC とスマホの幅で走る。データで URL が決まるページは、`db/seed.ts` の初期データにあるものを1つ選ぶ
+  - 公開ページを足したら、`e2e/support/public-pages.ts` に足す。表示・タイトル・h1・`Set-Cookie` がないこと・`noindex`・本文へのスキップと、アクセシビリティの自動点検（axe、WCAG 2.1 の A・AA）が、PC とスマホの幅で走る。データで URL が決まるページは、初期データ（`db/seed/sample-bills.ts`）にあるものを選ぶ
   - 管理画面で作ったものが公開ページに出る、ログインして操作する、のように画面をまたぐ流れを足したら、その流れを1本書く（ログインは `e2e/support/admin.ts` の `signInAsAdmin`）
   - フォーム、画面の JavaScript が動き出す前後で振る舞いが変わるもの、ブラウザの既定の動き（送信・アンカーへの移動・フォーカス）に頼るものを足したら、その振る舞いを書く
   - 純粋関数や repository で確かめられることは、通しのテストに書かない（遅く、壊れやすいため）

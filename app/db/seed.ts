@@ -2,6 +2,7 @@ import { accountTable, userTable } from "@auth-schema";
 import { hashPassword } from "better-auth/crypto";
 import { defineSeed } from "void/seed";
 import type { smokeChecks } from "./schema.ts";
+import { seedSampleBills } from "./seed/sample-bills.ts";
 
 /**
  * ローカル開発用の初期データ。`void db seed` はローカルの DB を作り直す。
@@ -23,6 +24,9 @@ export default defineSeed<{
     source: "seed",
     note: "初期データ",
   });
+
+  // 公開ページを確かめるための会期と議案（db/seed/sample-bills.ts）。
+  await seedSampleBills(db);
 
   const now = new Date();
   await db.insert(userTable).values({

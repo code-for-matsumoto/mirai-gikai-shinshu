@@ -1,10 +1,11 @@
 import { assemblySessions, billDeliberationSteps, bills } from "@schema";
-import { and, eq, sql } from "void/db";
+import { and, count, desc, eq, isNotNull, sql } from "void/db";
 import type { AssemblySession } from "#src/features/assembly-sessions/server/repositories/assembly-session-repository.ts";
 import type { Database } from "#src/lib/database.ts";
-import type {
-  BillNumberSeries,
-  BillPublishStatus,
+import {
+  BILL_NUMBER_SERIES,
+  type BillNumberSeries,
+  type BillPublishStatus,
 } from "../../shared/types/bill-values.ts";
 import { compareBillNumbers } from "../../shared/utils/bill-number.ts";
 import { compareDeliberationSteps } from "../../shared/utils/deliberation-step-order.ts";
@@ -30,6 +31,12 @@ export type BillDetail = {
 };
 
 const isPublished = eq(bills.publishStatus, "published");
+
+/** 番号の区分を、県議会のページと同じ順（compareBillNumbers と同じ）に並べる式。 */
+const seriesOrder = sql`case ${bills.numberSeries} ${sql.join(
+  BILL_NUMBER_SERIES.map((series, index) => sql`when ${series} then ${index}`),
+  sql` `
+)} end`;
 
 function sortByNumber(rows: Bill[]): Bill[] {
   return rows.sort((a, b) =>
@@ -125,6 +132,60 @@ export async function findPublishedBillDetail(
   billId: number
 ): Promise<BillDetail | null> {
   return findBillDetail(db, billId, true);
+}
+
+/**
+ * 公開ページ用。会期・番号の区分・連番で、公開した議案の詳細を返す。
+ * 下書きや、ない議案なら null を返す。
+ */
+export async function findPublishedBillDetailByNumber(
+  db: Database,
+  key: { sessionId: number; numberSeries: BillNumberSeries; number: number }
+): Promise<BillDetail | null> {
+  const [row] = await db
+    .select({ id: bills.id })
+    .from(bills)
+    .where(
+      and(
+        eq(bills.sessionId, key.sessionId),
+        eq(bills.numberSeries, key.numberSeries),
+        eq(bills.number, key.number),
+        isPublished
+      )
+    );
+  return row ? findBillDetail(db, row.id, true) : null;
+}
+
+/** 議案と、その会期。 */
+export type BillWithSession = { bill: Bill; session: AssemblySession };
+
+/**
+ * 公開ページ用。議決された公開の議案を、議決日の新しい順に返す。
+ * 同じ日のものは、番号の順にする。
+ */
+export async function findRecentlyDecidedPublishedBills(
+  db: Database,
+  limit: number
+): Promise<BillWithSession[]> {
+  const rows = await db
+    .select({ bill: bills, session: assemblySessions })
+    .from(bills)
+    .innerJoin(assemblySessions, eq(bills.sessionId, assemblySessions.id))
+    .where(and(isPublished, isNotNull(bills.decidedOn)))
+    .orderBy(desc(bills.decidedOn), bills.sessionId, seriesOrder, bills.number)
+    .limit(limit);
+  return rows;
+}
+
+/** 公開ページ用。会期ごとの、公開した議案の件数。議案のない会期は含まない。 */
+export async function countPublishedBillsBySession(
+  db: Database
+): Promise<{ sessionId: number; count: number }[]> {
+  return db
+    .select({ sessionId: bills.sessionId, count: count() })
+    .from(bills)
+    .where(isPublished)
+    .groupBy(bills.sessionId);
 }
 
 /** 管理画面用。下書きの議案も返す。 */
