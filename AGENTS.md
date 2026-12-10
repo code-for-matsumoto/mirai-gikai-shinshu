@@ -216,7 +216,7 @@ pnpm test
 3. `routes/og/<ページと同じ形のパス>.ts` に、カードを読んで `renderShareImageResponse` を返すハンドラを書く。`null` なら `c.notFound()`
 4. `shared/utils/share-image-meta.ts` に画像のパスの関数を足し、ページの `*.server.ts` の `head` の `meta` に `...shareImageMeta(パス, カード)` を足す（パスは相対で書く。Void が絶対 URL にする）
 5. `e2e/share-images.e2e.ts` に、そのページの `og:image` が 200 の `image/png` を返すことを足す
-6. 件名を直す action では、ページと一緒に画像のパスも `revalidate({ paths })` で消す
+6. ページのキャッシュを消すところ（`bills/shared/utils/public-bill-paths.ts`）に、画像のパスも足す。議案の画像は、議案を公開・保存・非公開にしたときに、会期の画像は、会期を保存したときに消している
 
 ## 県議会サイトの取得
 
