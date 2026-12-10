@@ -115,9 +115,13 @@ export function DeliberationProgress({
 }: {
   stages: DeliberationStage[];
 }) {
+  // 結論が出ていない議案。委員会の段階は県議会の一覧に載らないので、
+  // 「いまここ」が実際より前の段階を指すことがある。そのことを添える。
+  const hasCurrent = stages.some((stage) => stage.state === "current");
   return (
-    <ol className="space-y-0">
-      {stages.map((stage, index) => {
+    <div className="space-y-4">
+      <ol className="space-y-0">
+        {stages.map((stage, index) => {
         const display = STATE_DISPLAY[stage.state];
         const Icon = display.icon;
         const isLast = index === stages.length - 1;
@@ -164,6 +168,12 @@ export function DeliberationProgress({
           </li>
         );
       })}
-    </ol>
+      </ol>
+      {hasCurrent && (
+        <p className="text-sm text-ink-muted">
+          県議会のサイトに載った記録をもとにしています。委員会での審査の状況は、反映が遅れることがあります。
+        </p>
+      )}
+    </div>
   );
 }
