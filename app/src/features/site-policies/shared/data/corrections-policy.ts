@@ -81,9 +81,11 @@ export const CORRECTIONS_POLICY: PolicyDocument = {
         {
           type: "paragraph",
           text: [
-            "解説の誤りに気づいたときは、GitHub の",
+            "解説の誤りに気づいたときは、議案のページの下にある「誤りを知らせる」から知らせてください。名前や連絡先は要らず、書いた文章は公開しません（",
+            { text: "プライバシーポリシー", href: "/privacy" },
+            "）。返事がほしいときは、GitHub の",
             { text: "Issue", href: ISSUES_URL },
-            "で知らせてください。Issue に書いた内容はだれでも読めるので、個人情報を書かないでください。解説の作り方は",
+            "でも受け付けています。Issue に書いた内容はだれでも読めるので、個人情報を書かないでください。解説の作り方は",
             { text: "編集方針", href: "/editorial-policy" },
             "に書いています。",
           ],

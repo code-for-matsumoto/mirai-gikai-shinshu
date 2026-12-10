@@ -7,6 +7,7 @@ import { seedSampleBills } from "./seed/sample-bills.ts";
 import { seedSamplePetitions } from "./seed/sample-petitions.ts";
 import { seedSampleRoster } from "./seed/sample-roster.ts";
 import { seedSampleExplanations } from "./seed/sample-explanations.ts";
+import { seedSampleErrorReports } from "./seed/sample-error-reports.ts";
 
 /**
  * ローカル開発用の初期データ。`void db seed` はローカルの DB を作り直す。
@@ -29,6 +30,8 @@ export default defineSeed<{
   await seedSamplePetitions(db);
   // 解説と訂正の見本（db/seed/sample-explanations.ts）。
   await seedSampleExplanations(db, LOCAL_ADMIN);
+  // 誤りの報告の見本（db/seed/sample-error-reports.ts）。
+  await seedSampleErrorReports(db, LOCAL_ADMIN);
 
   // 名簿の公開ページを確かめるための、架空の名簿（db/seed/sample-roster.ts）。
   await seedSampleRoster(db);

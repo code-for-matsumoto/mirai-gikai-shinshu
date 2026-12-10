@@ -13,6 +13,7 @@ type NavItem = {
     | "/admin/sessions"
     | "/admin/roster"
     | "/admin/imports"
+    | "/admin/error-reports"
     | "/admin/users"
     | "/admin/audit-logs";
   label: string;
@@ -27,12 +28,13 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/sessions", label: "会期" },
   { href: "/admin/roster", label: "名簿" },
   { href: "/admin/imports", label: "取り込み" },
+  { href: "/admin/error-reports", label: "誤りの報告" },
   { href: "/admin/users", label: "管理者" },
   { href: "/admin/audit-logs", label: "操作の記録" },
 ];
 
 /**
- * 管理画面の枠。案内（判断待ちの候補の数つき）、操作のあとの知らせ、見出しを出す。
+ * 管理画面の枠。案内（判断待ちの候補・未対応の誤りの報告の数つき）、操作のあとの知らせ、見出しを出す。
  * 知らせの場所（role="status"）は、中身がなくても置いておく（読み上げで伝わるように）。
  */
 export function AdminShell({
@@ -81,6 +83,13 @@ export function AdminShell({
                       <span className="rounded-full bg-danger px-2 text-xs font-bold text-primary-ink">
                         {shell.pendingCandidates}
                         <span className="sr-only">件の判断待ち</span>
+                      </span>
+                    )}
+                  {item.href === "/admin/error-reports" &&
+                    shell.openErrorReports > 0 && (
+                      <span className="rounded-full bg-danger px-2 text-xs font-bold text-primary-ink">
+                        {shell.openErrorReports}
+                        <span className="sr-only">件の未対応</span>
                       </span>
                     )}
                 </Link>

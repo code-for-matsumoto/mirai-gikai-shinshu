@@ -132,9 +132,9 @@ export const EDITORIAL_POLICY: PolicyDocument = {
         {
           type: "paragraph",
           text: [
-            "解説の誤りに気づいたときは、GitHub の",
+            "解説の誤りに気づいたときは、議案のページの下にある「誤りを知らせる」から知らせてください。名前や連絡先は要りません。返事がほしいときは、GitHub の",
             { text: "Issue", href: ISSUES_URL },
-            "で知らせてください。サイトの中から知らせられる窓口も、作る予定です。",
+            "でも受け付けています（Issue はだれでも読めます）。",
           ],
         },
         {

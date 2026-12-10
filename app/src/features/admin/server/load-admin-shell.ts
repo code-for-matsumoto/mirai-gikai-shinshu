@@ -1,5 +1,6 @@
 import type { AuthUser } from "void/auth";
 import { countPendingCandidates } from "#src/features/assembly-site/server/repositories/change-candidate-repository.ts";
+import { countErrorReports } from "#src/features/error-reports/server/repositories/error-report-repository.ts";
 import type { Database } from "#src/lib/database.ts";
 import {
   describeNotice,
@@ -10,6 +11,8 @@ import {
 export type AdminShellData = {
   adminName: string;
   pendingCandidates: number;
+  /** 読んだ人からの誤りの報告のうち、未対応のものの数。 */
+  openErrorReports: number;
   notice: NoticeMessage | null;
 };
 
@@ -22,9 +25,14 @@ export async function loadAdminShell(
   admin: Pick<AuthUser, "name">,
   query: Record<string, string>
 ): Promise<AdminShellData> {
+  const [pendingCandidates, openErrorReports] = await Promise.all([
+    countPendingCandidates(db),
+    countErrorReports(db, { status: "open" }),
+  ]);
   return {
     adminName: admin.name,
-    pendingCandidates: await countPendingCandidates(db),
+    pendingCandidates,
+    openErrorReports,
     notice: describeNotice(query),
   };
 }

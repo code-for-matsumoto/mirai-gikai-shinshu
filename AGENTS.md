@@ -33,11 +33,11 @@
 | 場所 | 中身 |
 |---|---|
 | `pages/` | 画面。`*.tsx` と、`loader`・`action`・`head`・`revalidate` を書く `*.server.ts` の組。`pages/admin/` が管理画面。`_not-found.tsx` は 404 の画面 |
-| `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く。`routes/og/` はページごとの共有用の画像（下の「共有用の画像」）。`routes/feed.xml.ts` は更新情報のフィード `/feed.xml`（下の「更新情報のフィード」） |
+| `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く。`routes/og/` はページごとの共有用の画像（下の「共有用の画像」）。`routes/feed.xml.ts` は更新情報のフィード `/feed.xml`（下の「更新情報のフィード」）。`routes/api/error-reports.ts` は読んだ人からの誤りの報告を受ける（下の「誤りの報告」） |
 | `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る。`02.preview-headers.ts` が解説のプレビュー（`/preview/`）をキャッシュさせず、検索エンジンに載せないようにする |
 | `workflows/` | Cloudflare Workflows |
 | `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
-| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`） |
+| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`、誤りの報告の見本は `seed/sample-error-reports.ts`） |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
@@ -108,6 +108,7 @@ PR を作る前に、向き先が `code-for-matsumoto/mirai-gikai-shinshu` の `
 - 請願・陳情の請願者の氏名と住所を、保存も表示もしない
 - 本会議中継と知事会見の映像を埋め込まない（県が「報道目的のみ」としている）。リンクは張ってよい
 - インタビューとチャットの本文を、ログ・エラー・外部の監視サービスに出さない
+- 誤りの報告で保存するのは、報告の本文と報告されたページのパスだけ（2026-12-11 に運営者が決めた）。名前・連絡先・IP アドレス・User-Agent・リファラを保存しない。報告の本文を、ログ・エラーの文言・操作の記録・外部の監視サービス・更新情報のフィードに出さない。報告は公開しない（下の「誤りの報告」）
 - secret・API キーをリポジトリに入れない
 - 解説を書く・直す・公開するときは、`docs/shinshu/` の編集の基準（`editorial-standards.md`）と公開の前に確かめる項目（`publish-checklist.md`）に従う。定例会ごとの手順は `session-runbook.md`、誤りを直す手順は `corrections-procedure.md`（2026-12-10 に運営者が了承。#33）。サイトや取り込みが壊れたときの戻し方は `recovery-procedure.md`
 
@@ -274,7 +275,7 @@ pnpm test
 
 | 画面 | 中身 |
 |---|---|
-| `/admin` | 取り込みの状態（気づくべきこと）、判断待ちの変更の候補・下書きの議案の数、最後の取り込み、最近の会期、採決の日の手順 |
+| `/admin` | 取り込みの状態（気づくべきこと）、判断待ちの変更の候補・下書きの議案・未対応の誤りの報告の数、最後の取り込み、最近の会期、採決の日の手順 |
 | `/admin/changes` | 変更の候補。会期ごとに「全部反映」・選んだものを反映／反映しない・1件ずつ。下に「反映しないとした候補」（取り消せる） |
 | `/admin/bills` | 議案の一覧（会期・公開の状態・種類で絞る）。選んだ下書き、または会期の下書きを全部、公開する（確認の画面で、確かめる項目にチェックする） |
 | `/admin/bills/[id]` | 議案の編集・審議の経過・確かめる項目つきの公開／非公開・その議案の変更の候補・解説（ふつう／くわしく）の状態と公開の履歴・プレビューの URL・訂正の記録 |
@@ -286,12 +287,13 @@ pnpm test
 | `/admin/roster` | 名簿の下書きの版（公開している版との違い・確かめてほしいこと・中身の全部）の公開／公開しない、版の記録 |
 | `/admin/users` | 管理者の一覧・追加・停止・再開、ほかの管理者の2要素認証を外す・仮のパスワードを設定し直す |
 | `/admin/account` | 自分のパスワードの変更、2要素認証の設定・端末を替えるときの設定し直し・バックアップコードの作り直し。済ませることが残っている人（仮のパスワード・2要素認証なし）には、上に案内を出す |
-| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL） |
+| `/admin/error-reports`・`/admin/error-reports/[id]` | 読んだ人からの誤りの報告の一覧（未対応・対応済み・すべて）と1件（本文・報告されたページと議案・対応済みにする／未対応に戻す・メモ） |
+| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す） |
 | `/admin/smoke-check` | 疎通確認（仮） |
 
 - **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す・自分の2要素認証の設定し直し）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
 - **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
-- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL の作成・作り直し・削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正の本文・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
+- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL の作成・作り直し・削除、誤りの報告を対応済みにする・未対応に戻すは、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正や誤りの報告の本文・管理者のメモ・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
 - **操作のあとの知らせ:** action は `redirectWithNotice` で同じ画面に戻し、知らせ（件数など）を URL のクエリで渡す。文言は `src/features/admin/shared/utils/admin-notice.ts`
 - **変更の候補の反映**（`assembly-site/server/repositories/change-candidate-repository.ts` の `applyChangeCandidates`）: 候補の「変更前」が議案のいまの値と同じときだけ、候補の変更をまとめて書く（議決日と議決の結果は一緒に）。違えば反映せず、候補を残して知らせる。書き込みは1回の `db.batch` で、SQL の条件でも「変更前」を確かめる（同時に直されたときに上書きしないため）
 - **「反映しない」:** 確認の画面をはさみ、「反映しないとした候補」から取り消せる（判断待ちに戻す。その議案にすでに判断待ちの候補があれば、「反映しない」の記録だけを消す。同じ違いが、また候補に出るようになる）
@@ -338,6 +340,18 @@ pnpm test
 - **Markdown:** 本文は Markdown で書き、サーバーで `mdast-util-from-markdown`（GFM の表だけを足す）で読み、決まった形の木（`shared/utils/explanation-markdown.ts`）にしてから React で描く。HTML はそのまま出さず文字として出す。`dangerouslySetInnerHTML` を使わない。リンクは `shared/utils/safe-href.ts` が許すもの（`https:`・`http:`・`mailto:`・サイトの中のパス・`#`）だけをリンクにする。画像は代わりの文字だけを出す
 - **プレビュー:** `/preview/bills/<トークン>` で、公開していない議案と解説を、公開ページと同じ形で見せる。トークンは推測できない値（32バイトの乱数）で、管理画面から作り直す（前の URL は使えなくなる）・消すことができる。期限はない。ページは `revalidate = 0` で、`middleware/02.preview-headers.ts` が `Cache-Control: private, no-store`・`X-Robots-Tag: noindex, nofollow`・`Referrer-Policy: no-referrer` を付ける。URL を知っている人はログインせずに見られるので、人に渡すときは気をつける
 - **訂正の記録:** `corrections` のテーブル（`db/schema/corrections.ts`、`app/src/features/corrections/`）に置き、議案の管理画面から足す。足すだけで、消したり書き換えたりしない（公開している訂正の方針で約束しているため）。議案のページの「訂正」と、訂正の履歴のページ（`/corrections`）に出る。手順は `docs/shinshu/corrections-procedure.md`
+
+## 誤りの報告
+
+読んだ人が、議案のページの「誤りを知らせる」から誤りを知らせる窓口（#27）。コードは `app/src/features/error-reports/`、テーブルは `error_reports`（`db/schema/error-reports.ts`）。報告を受けてから訂正までの流れは `docs/shinshu/corrections-procedure.md`。
+
+- **保存するもの:** 報告の本文（2000文字まで）と、報告されたページのパスだけ（2026-12-11 に運営者が決めた）。ほかは、受け付けた日時と、管理者の作業の記録（対応の状態・対応した日時と管理者・メモ）。名前・連絡先・IP アドレス・User-Agent・リファラ・端末の情報は保存しない。列を足すときは、運営者に確かめ、先にプライバシーポリシー（`site-policies/shared/data/privacy-policy.ts` の「誤りの報告で受け取る情報」）を書き換える。根拠の資料の URL は、別の欄にせず本文に書いてもらう
+- **フォーム**（`client/components/error-report-section.tsx`・`error-report-form.tsx`）: 議案の公開ページの終わりに置く（プレビューには出さない）。`<details>` で開く。名前・連絡先を求めず、個人の情報を書かない・返事はしない・公開しない・保存の期間の注意書きを出す。画面の JavaScript が動き出すまで送信のボタンを押せない（本文が URL に載らないよう、フォームは `method="post"` で API を向けてある）。送ったら「受け付けました」に替えてフォーカスを移す。入力の誤りは欄の下と `role="alert"` に出す。ページはエッジキャッシュに載るので、利用者ごとの値（CSRF トークンなど）を埋め込まない
+- **受け取り**（`POST /api/error-reports`。`server/services/error-report-endpoint.ts`）: Cookie を読まず、付けない（フォームは `credentials: "omit"` で送る）。`Origin` がこのサイトと同じで、`Content-Type: application/json` のものだけを受ける（ほかのサイトのフォームや JavaScript からは送れない）。16KB より大きいものは読まない。ページのパスは、サイトの中のパスに整え（クエリと `#` を落とす。`//` で始まるもの・使わない文字・`..` は断る。`shared/utils/report-page-path.ts`）、いま公開している議案のページのときだけ受け付ける（`server/services/report-target.ts`。ほかの種類のページから受けるときは、ここと `parseReportablePagePath` に足す）
+- **連投を防ぐ**（`shared/utils/decide-report-intake.ts`・`error-report-settings.ts`）: 送った人を見分ける情報（IP アドレスなど）は使わない。ハッシュにした IP も持たない（日替わりの秘密の値と合わせても、その値を持つこちらは IPv4 を総当たりで元に戻せるので、「IP アドレスは持たない」と両立しないと判断した）。代わりに、サイト全体で10分に10件・24時間に100件まで（数えるのは保存した報告そのもの。超えたら 429）、同じページへの同じ本文は24時間のうちは2件目を保存しない、人には見えない欄（ハニーポット）が埋まっていたら保存しない（この2つは「受け付けた」と返す）。上限に当たると、ほかの人も送れなくなる。それで困るようになったら、Cloudflare の WAF のレート制限か、Workers の Rate Limiting の束縛（どちらも IP ごとに Cloudflare の側で数え、こちらは IP を持たない）を運営者と決める
+- **本文を出さない:** 報告の本文を、ログ・エラーの文言・エラーの応答・操作の記録・更新情報のフィードに出さない。DB のエラーの文言には、ドライバが SQL のパラメータ（本文）を入れることがあるので、記録するのはエラーの種類（`name`）だけにする（`error-report-endpoint.test.ts` で確かめている）。入力の誤りの知らせは決まった文だけで、送られた値を含めない
+- **管理画面:** 本文は文字のまま出す（HTML として読ませない。`whitespace-pre-wrap`）。URL らしい文字もリンクにしない（知らないサイトへ管理者を誘導されないため）。報告されたページのパスは、サイトの中のパスであることを確かめ直してからリンクにする。対応済みにする・未対応に戻すは、状態が変わったときだけ操作の記録に残す（対象は `error_report`、名前は番号とパスだけ）。メモの保存は記録しない
+- **保存の期間:** 対応済みにしてから90日で消す（`RESOLVED_REPORT_RETENTION_DAYS`）。取り込みの Workflow の最後に、1回1000件まで消す（`server/services/prune-error-reports.ts`）。未対応の報告は消さない。日数を変えるときは、プライバシーポリシーと、フォームの注意書き（同じ定数から出している）も確かめる
 
 ## コーディング規約
 

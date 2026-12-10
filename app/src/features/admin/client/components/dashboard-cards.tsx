@@ -1,5 +1,11 @@
 import { Link } from "@void/react";
-import { ArrowRight, CircleAlert, FileText, RefreshCw } from "lucide-react";
+import {
+  ArrowRight,
+  CircleAlert,
+  FileText,
+  MessageSquareWarning,
+  RefreshCw,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import type { ImportRunView } from "#src/features/assembly-site/shared/utils/import-views.ts";
 import { formatJapanDateTime } from "../../shared/utils/format-date-time.ts";
@@ -11,7 +17,11 @@ function Card({
   attention,
   children,
 }: {
-  href: "/admin/changes" | "/admin/bills?status=draft" | "/admin/imports";
+  href:
+    | "/admin/changes"
+    | "/admin/bills?status=draft"
+    | "/admin/imports"
+    | "/admin/error-reports";
   title: string;
   icon: ReactNode;
   /** 対応が要るときは、枠を目立たせる。 */
@@ -42,16 +52,18 @@ function Card({
 export function DashboardCards({
   pendingCandidates,
   drafts,
+  openErrorReports,
   latestRun,
   now,
 }: {
   pendingCandidates: number;
   drafts: number;
+  openErrorReports: number;
   latestRun: ImportRunView | null;
   now: Date;
 }) {
   return (
-    <div className="grid gap-3 md:grid-cols-3">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       <Card
         href="/admin/changes"
         title="判断待ちの変更の候補"
@@ -78,6 +90,22 @@ export function DashboardCards({
         <span className="ml-1">件</span>
         <span className="block text-sm text-ink-muted">
           確かめてから公開します
+        </span>
+      </Card>
+      <Card
+        href="/admin/error-reports"
+        title="未対応の誤りの報告"
+        icon={<MessageSquareWarning aria-hidden="true" className="size-4" />}
+        attention={openErrorReports > 0}
+      >
+        <span
+          className={`text-3xl font-bold ${openErrorReports > 0 ? "text-danger" : ""}`}
+        >
+          {openErrorReports}
+        </span>
+        <span className="ml-1">件</span>
+        <span className="block text-sm text-ink-muted">
+          読んだ人から届いた、誤りの知らせ
         </span>
       </Card>
       <Card

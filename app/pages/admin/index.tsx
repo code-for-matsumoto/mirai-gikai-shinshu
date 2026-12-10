@@ -28,6 +28,7 @@ export default function AdminTopPage({
       <DashboardCards
         pendingCandidates={shell.pendingCandidates}
         drafts={drafts}
+        openErrorReports={shell.openErrorReports}
         latestRun={latestRun}
         now={new Date(now)}
       />
