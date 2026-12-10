@@ -24,11 +24,18 @@ export function SiteFooter() {
           </a>
           しています。
         </p>
-        <p>
-          <Link className="underline" href="/about">
-            このサイトについて
-          </Link>
-        </p>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1">
+          <li>
+            <Link className="underline" href="/glossary">
+              議会の用語集
+            </Link>
+          </li>
+          <li>
+            <Link className="underline" href="/about">
+              このサイトについて
+            </Link>
+          </li>
+        </ul>
       </div>
     </footer>
   );

@@ -57,6 +57,7 @@ feature の中は、動く場所で分ける。要るものだけ作る。
 | `server/` の直下 | 上のどちらでもないサーバー側の関数（`auth/server/require-admin.ts` など） |
 | `client/components/`・`client/hooks/` | React のコンポーネントとフック |
 | `shared/utils/`・`shared/types/` | サーバーでもブラウザでも使う純粋関数と型 |
+| `shared/data/` | コードに持つ固定のデータ（`glossary/shared/data/` の用語の解説など） |
 
 `smoke-check`（テーブル・Workflow・画面の「疎通確認の記録」）は、土台が動くことを確かめるための仮のもので、この構成の例にもなっている。実データの機能を入れたら削除する。
 
