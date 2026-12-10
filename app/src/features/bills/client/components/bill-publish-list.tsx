@@ -5,12 +5,60 @@ import {
   FieldError,
   SubmitButton,
 } from "#src/features/admin/client/components/action-form.tsx";
+import type { ConfirmOptions } from "#src/features/admin/client/components/confirm-dialog.tsx";
+import type { FormObject } from "#src/features/admin/shared/utils/form-entries.ts";
+import { BILL_ONLY_PUBLISH_CHECKLIST } from "#src/features/bill-explanations/shared/data/publish-checklist.ts";
+import {
+  CHECKLIST_FIELD,
+  toChecklistOptions,
+} from "#src/features/bill-explanations/shared/utils/publish-checklist-field.ts";
 import type { BillListItem } from "../../shared/utils/bill-list-items.ts";
 import { PublishStatusBadge } from "./publish-status-badge.tsx";
+
+const CHECKLIST = {
+  name: CHECKLIST_FIELD,
+  legend: "公開の前に確かめる項目（公開するすべての議案について）",
+  options: toChecklistOptions(BILL_ONLY_PUBLISH_CHECKLIST),
+};
+
+const PUBLISH_NOTES = [
+  "公開すると、公開ページに出ます。あとから1件ずつ非公開（下書き）に戻せます。",
+  "公開する議案の番号・件名・結果と出典を、県議会のページと照らし合わせてから、下の項目にチェックしてください。チェックは保存しません。",
+];
+
+/**
+ * まとめて公開する前の確認。議案の基本情報だけを公開するときに確かめる項目
+ * （公開の前に確かめる項目の 1・3・5）を出し、すべてにチェックするまで公開できない。
+ * 選んでいないときは確認をはさまず、サーバーの「選んでください」を出す。
+ */
+function publishConfirm(
+  data: FormObject,
+  selectedSession: { name: string; drafts: number } | null
+): ConfirmOptions | null {
+  if (data.op === "session_drafts" && selectedSession) {
+    return {
+      title: `${selectedSession.name}の下書き${selectedSession.drafts}件を公開しますか`,
+      body: PUBLISH_NOTES,
+      confirmLabel: "全部公開する",
+      checklist: CHECKLIST,
+    };
+  }
+  const count = Array.isArray(data.ids) ? data.ids.length : 0;
+  if (data.op === "selected" && count > 0) {
+    return {
+      title: `選んだ${count}件の議案を公開しますか`,
+      body: PUBLISH_NOTES,
+      confirmLabel: "公開する",
+      checklist: CHECKLIST,
+    };
+  }
+  return null;
+}
 
 /**
  * 議案の一覧。下書きの議案にはチェックを付け、まとめて公開できる。
  * 会期で絞っているときは、その会期の下書きを全部公開するボタンも出す。
+ * どちらも、確認の画面で確かめる項目にチェックしてから公開する。
  */
 export function BillPublishList({
   items,
@@ -24,20 +72,9 @@ export function BillPublishList({
     <ActionForm
       action="/admin/bills?publish"
       label="まとめて公開"
-      fields={["ids", "op", "sessionId"]}
+      fields={["ids", "op", "sessionId", CHECKLIST_FIELD]}
       resetOnSuccess
-      confirm={(data) =>
-        data.op === "session_drafts" && selectedSession
-          ? {
-              title: `${selectedSession.name}の下書き${selectedSession.drafts}件を公開しますか`,
-              body: [
-                "公開すると、公開ページに出ます。",
-                "あとから1件ずつ非公開（下書き）に戻せます。",
-              ],
-              confirmLabel: "全部公開する",
-            }
-          : null
-      }
+      confirm={(data) => publishConfirm(data, selectedSession)}
       className="space-y-3"
     >
       <input type="hidden" name="sessionId" value={selectedSession?.id ?? ""} />
@@ -62,6 +99,7 @@ export function BillPublishList({
         </p>
       </div>
       <FieldError name="ids" />
+      <FieldError name={CHECKLIST_FIELD} />
       {items.length === 0 ? (
         <p className="rounded bg-surface-muted p-4">
           条件に合う議案はありません。

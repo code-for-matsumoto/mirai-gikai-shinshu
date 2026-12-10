@@ -72,9 +72,37 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
         bill(907, "通しのテスト用の条例案（プレビュー）", false),
         // 訂正の記録を足すテストに使う。
         bill(908, "通しのテスト用の条例案（訂正）", true),
+        // 議案の画面で、確かめる項目にチェックして公開するテストに使う。
+        bill(909, "通しのテスト用の条例案（確かめて公開）", false),
+        // 確かめる項目の印なしで送っても公開されないテストに使う。
+        bill(910, "通しのテスト用の条例案（印なしで送る）", false),
       ])
       .returning();
     const byNumber = new Map(created.map((row) => [row.number, row.id]));
+
+    // 「会期の下書きを全部公開」のテストに使う会期（ほかのテストの下書きを巻き込まないよう、別の会期にする）。
+    const [bulkSession] = await db
+      .insert(schema.assemblySessions)
+      .values({
+        kind: "extraordinary",
+        year: 2020,
+        month: 10,
+        openedOn: "2020-10-19",
+        closedOn: "2020-10-21",
+        sourceUrl: "https://example.com/e2e/session-bulk.html",
+      })
+      .returning();
+    await db.insert(schema.bills).values(
+      [921, 922].map((number) => ({
+        ...bill(
+          number,
+          `通しのテスト用の条例案（全部公開${number - 920}）`,
+          false
+        ),
+        sessionId: bulkSession.id,
+        introducedOn: "2020-10-19",
+      }))
+    );
 
     const decision = (from: string | null) => [
       { field: "decidedOn" as const, from, to: "2020-08-20" },

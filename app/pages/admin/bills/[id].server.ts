@@ -34,6 +34,7 @@ import {
   toBillEditValues,
 } from "#src/features/bills/shared/utils/bill-edit-form.ts";
 import { formatBillNumber } from "#src/features/bills/shared/utils/bill-number.ts";
+import { billSinglePublishFormSchema } from "#src/features/bills/shared/utils/bill-publish-form.ts";
 import {
   getPublicBillPath,
   getPublicPathsForBills,
@@ -167,21 +168,24 @@ export const actions = {
   ),
 
   // 公開する。
-  publish: defineHandler(async (c) => {
-    requireAdmin(c);
-    const billId = billIdOf(c);
-    const detail =
-      billId === null ? null : await findBillDetailForAdmin(db, billId);
-    if (!detail) {
-      return c.notFound();
+  // 確かめる項目（議案の基本情報だけを公開するときの 1・3・5）のすべてにチェックしていること。
+  publish: defineHandler.withValidator({ body: billSinglePublishFormSchema })(
+    async (c) => {
+      requireAdmin(c);
+      const billId = billIdOf(c);
+      const detail =
+        billId === null ? null : await findBillDetailForAdmin(db, billId);
+      if (!detail) {
+        return c.notFound();
+      }
+      await updateBillPublishStatus(db, detail.bill.id, "published");
+      await purgeBillPages(detail.bill.id);
+      return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
+        kind: "published",
+        count: detail.bill.publishStatus === "draft" ? 1 : 0,
+      });
     }
-    await updateBillPublishStatus(db, detail.bill.id, "published");
-    await purgeBillPages(detail.bill.id);
-    return redirectWithNotice(c, `/admin/bills/${detail.bill.id}`, {
-      kind: "published",
-      count: detail.bill.publishStatus === "draft" ? 1 : 0,
-    });
-  }),
+  ),
 
   // 非公開（下書き）に戻す。公開ページから外れる。
   unpublish: defineHandler(async (c) => {

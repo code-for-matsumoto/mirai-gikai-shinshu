@@ -28,7 +28,8 @@ import { ConfirmDialog, type ConfirmOptions } from "./confirm-dialog.tsx";
  * - 画面の JavaScript が動き出すまで、送信のボタンは押せない（SubmitButton）。
  *   押せないボタンしかないフォームは、Enter キーでも送られない
  * - 動き出したあとは、ページを読み込み直さずに送り（action()）、結果で画面を更新する
- * - confirm を渡すと、送る前に確認の画面をはさむ（取り消しにくい操作のため）
+ * - confirm を渡すと、送る前に確認の画面をはさむ（取り消しにくい操作のため）。
+ *   確認の画面に、確かめる項目のチェックを出すこともできる（confirm の checklist）
  * - 入力の誤りは、欄ごと（FieldError）と、フォームの上の知らせ（role="alert"）に出す
  */
 
@@ -230,10 +231,15 @@ export function ActionForm({
         <ConfirmDialog
           options={confirming.options}
           onCancel={() => setConfirming(null)}
-          onConfirm={() => {
-            const { data } = confirming;
+          onConfirm={(checked) => {
+            const { data, options } = confirming;
             setConfirming(null);
-            void submit(data);
+            // 確認の画面で確かめた項目は、フォームの値に足して送る。
+            void submit(
+              options.checklist
+                ? { ...data, [options.checklist.name]: checked }
+                : data
+            );
           }}
         />
       )}

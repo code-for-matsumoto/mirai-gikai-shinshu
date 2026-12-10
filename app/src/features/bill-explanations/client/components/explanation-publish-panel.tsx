@@ -4,9 +4,13 @@ import {
   ActionForm,
   SubmitButton,
 } from "#src/features/admin/client/components/action-form.tsx";
+import { ChecklistFieldset } from "#src/features/admin/client/components/checklist-fieldset.tsx";
 import { PUBLISH_CHECKLIST } from "../../shared/data/publish-checklist.ts";
 import type { ExplanationLevel } from "../../shared/types/bill-explanation-values.ts";
 import { EXPLANATION_LEVEL_LABELS } from "../../shared/utils/explanation-labels.ts";
+import { toChecklistOptions } from "../../shared/utils/publish-checklist-field.ts";
+
+const CHECKLIST_OPTIONS = toChecklistOptions(PUBLISH_CHECKLIST);
 
 export type ExplanationPublishState = {
   publishStatus: "draft" | "published";
@@ -28,8 +32,10 @@ function PublishForm({
   level: ExplanationLevel;
   state: ExplanationPublishState;
 }) {
-  const [checked, setChecked] = useState<Set<number>>(() => new Set());
-  const allChecked = checked.size === PUBLISH_CHECKLIST.length;
+  const [checked, setChecked] = useState<Set<string>>(() => new Set());
+  const allChecked = CHECKLIST_OPTIONS.every((option) =>
+    checked.has(option.value)
+  );
   const isUpdate = state.publishStatus === "published";
   return (
     <ActionForm
@@ -44,50 +50,15 @@ function PublishForm({
         name="checkedRevision"
         value={String(state.revision)}
       />
-      <fieldset className="space-y-2">
-        <legend className="font-bold">公開の前に確かめる項目</legend>
-        <p className="text-sm text-ink-muted">
-          保存した内容をプレビューで開き、1つずつ確かめてチェックします。すべてにチェックすると、
-          {isUpdate ? "更新" : "公開"}できます。チェックは保存しません。
-        </p>
-        <ul className="space-y-1">
-          {PUBLISH_CHECKLIST.map((item) => {
-            const id = `checklist-${level}-${item.number}`;
-            return (
-              <li key={item.number} className="flex items-start gap-2">
-                <input
-                  id={id}
-                  type="checkbox"
-                  name="checklist[]"
-                  value={String(item.number)}
-                  checked={checked.has(item.number)}
-                  onChange={(event) => {
-                    const next = new Set(checked);
-                    if (event.currentTarget.checked) {
-                      next.add(item.number);
-                    } else {
-                      next.delete(item.number);
-                    }
-                    setChecked(next);
-                  }}
-                  className="mt-1 size-5 shrink-0"
-                />
-                <label htmlFor={id} className="leading-relaxed">
-                  <span className="text-sm text-ink-muted">
-                    {item.number}. {item.category}:{" "}
-                  </span>
-                  {item.text}
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      </fieldset>
-      <p className="text-sm" aria-live="polite">
-        {allChecked
-          ? "すべて確かめました。"
-          : `あと${PUBLISH_CHECKLIST.length - checked.size}項目です。`}
-      </p>
+      <ChecklistFieldset
+        idPrefix={`checklist-${level}`}
+        legend="公開の前に確かめる項目"
+        description={`保存した内容をプレビューで開き、1つずつ確かめてチェックします。すべてにチェックすると、${isUpdate ? "更新" : "公開"}できます。チェックは保存しません。`}
+        options={CHECKLIST_OPTIONS}
+        name="checklist[]"
+        checked={checked}
+        onChange={setChecked}
+      />
       <SubmitButton variant="primary" disabled={!allChecked}>
         <Send aria-hidden="true" className="size-4" />
         {isUpdate

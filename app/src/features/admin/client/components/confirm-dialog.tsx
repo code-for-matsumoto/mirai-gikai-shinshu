@@ -1,4 +1,8 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  type ChecklistOption,
+  ChecklistFieldset,
+} from "./checklist-fieldset.tsx";
 
 export type ConfirmOptions = {
   title: string;
@@ -7,12 +11,22 @@ export type ConfirmOptions = {
   confirmLabel: string;
   /** 取り消しにくい操作なら danger（確かめるボタンを赤の枠にする）。 */
   tone?: "danger" | "default";
+  /**
+   * 確かめる項目。渡すと、すべてにチェックするまで確かめるボタンを押せない。
+   * チェックした値を、name の欄として送る値に足す（チェックの状態は保存しない）。
+   */
+  checklist?: {
+    name: string;
+    legend: string;
+    options: readonly ChecklistOption[];
+  };
 };
 
 /**
  * 送る前の確認。ブラウザの <dialog> をモーダルで開く（フォーカスを中に閉じ込め、
  * Esc で閉じられる）。最初のフォーカスは「やめる」に置く（Enter の押しまちがいで
  * 進まないようにするため）。
+ * options.checklist があれば、確かめる項目を出し、チェックした値を onConfirm に渡す。
  */
 export function ConfirmDialog({
   options,
@@ -20,13 +34,19 @@ export function ConfirmDialog({
   onCancel,
 }: {
   options: ConfirmOptions;
-  onConfirm: () => void;
+  onConfirm: (checked: string[]) => void;
   onCancel: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const bodyId = useId();
+  const checklistId = useId();
+  const [checked, setChecked] = useState<Set<string>>(() => new Set());
+  const checklist = options.checklist;
+  const allChecked =
+    !checklist ||
+    checklist.options.every((option) => checked.has(option.value));
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -64,6 +84,17 @@ export function ConfirmDialog({
           <p key={line}>{line}</p>
         ))}
       </div>
+      {checklist && (
+        <div className="mt-4">
+          <ChecklistFieldset
+            idPrefix={checklistId}
+            legend={checklist.legend}
+            options={checklist.options}
+            checked={checked}
+            onChange={setChecked}
+          />
+        </div>
+      )}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <button
           ref={cancelRef}
@@ -75,11 +106,12 @@ export function ConfirmDialog({
         </button>
         <button
           type="button"
-          onClick={onConfirm}
+          onClick={() => onConfirm([...checked])}
+          disabled={!allChecked}
           className={
             options.tone === "danger"
-              ? "inline-flex min-h-11 items-center rounded border border-danger bg-danger px-4 py-2 text-sm font-bold text-primary-ink"
-              : "inline-flex min-h-11 items-center rounded bg-brand-gradient px-4 py-2 text-sm font-bold text-primary-ink"
+              ? "inline-flex min-h-11 items-center rounded border border-danger bg-danger px-4 py-2 text-sm font-bold text-primary-ink disabled:cursor-not-allowed disabled:opacity-60"
+              : "inline-flex min-h-11 items-center rounded bg-brand-gradient px-4 py-2 text-sm font-bold text-primary-ink disabled:cursor-not-allowed disabled:opacity-60"
           }
         >
           {options.confirmLabel}

@@ -1,5 +1,5 @@
 /**
- * 解説を公開する前に確かめる項目。管理画面の「公開」の操作に、チェックボックスで出す。
+ * 公開する前に確かめる項目。管理画面の「公開」の操作に、チェックボックスで出す。
  * すべてにチェックしないと公開できない。チェックの状態は保存しない
  * （決めたこと B1。公開の履歴に、公開した人が残る）。
  *
@@ -65,3 +65,15 @@ export const PUBLISH_CHECKLIST = [
 ] as const;
 
 export type PublishChecklistItem = (typeof PUBLISH_CHECKLIST)[number];
+
+/**
+ * 解説のない議案（番号・件名・種類・結果・出典の基本情報だけ）を公開するときに見る項目の番号。
+ * 文書の「解説のない議案を公開するとき」と同じにする（publish-checklist.test.ts で照らし合わせる）。
+ */
+export const BILL_ONLY_CHECKLIST_NUMBERS = [1, 3, 5] as const;
+
+/** 議案の基本情報だけを公開するときに確かめる項目。 */
+export const BILL_ONLY_PUBLISH_CHECKLIST: readonly PublishChecklistItem[] =
+  PUBLISH_CHECKLIST.filter((item) =>
+    (BILL_ONLY_CHECKLIST_NUMBERS as readonly number[]).includes(item.number)
+  );

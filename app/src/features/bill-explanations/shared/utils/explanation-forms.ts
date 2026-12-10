@@ -8,6 +8,7 @@ import {
   MAX_EXPLANATION_SOURCES,
 } from "../types/bill-explanation-values.ts";
 import { MAX_EXPLANATION_BODY_LENGTH } from "./explanation-markdown.ts";
+import { checklistFieldSchema } from "./publish-checklist-field.ts";
 
 /*
  * 管理画面の解説のフォームの検証。フォームの値は文字列で届く
@@ -136,8 +137,6 @@ export const explanationEditFormSchema = z
 
 export type ExplanationEditInput = z.output<typeof explanationEditFormSchema>;
 
-const CHECKLIST_NUMBERS = PUBLISH_CHECKLIST.map((item) => String(item.number));
-
 /**
  * 公開（更新）のフォーム。公開の前に確かめる項目のすべてにチェックしていること。
  * checkedRevision は、確かめた書きかけの版の版数。確かめているあいだに
@@ -148,15 +147,5 @@ export const explanationPublishFormSchema = z.object({
     .number({ error: "画面を読み込み直してください" })
     .int()
     .positive({ error: "画面を読み込み直してください" }),
-  checklist: z
-    .preprocess(
-      (value) =>
-        value === undefined ? [] : Array.isArray(value) ? value : [value],
-      z.array(z.string())
-    )
-    .refine(
-      (checked) =>
-        CHECKLIST_NUMBERS.every((number) => checked.includes(number)),
-      { error: "公開の前に確かめる項目の、すべてにチェックしてください" }
-    ),
+  checklist: checklistFieldSchema(PUBLISH_CHECKLIST),
 });

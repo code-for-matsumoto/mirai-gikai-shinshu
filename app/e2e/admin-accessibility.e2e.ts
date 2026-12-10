@@ -67,6 +67,41 @@ test("アクセシビリティ: 会期の編集の画面", async ({ page }) => {
   await checkAccessibility(page);
 });
 
+test("アクセシビリティ: 下書きの議案の編集の画面（確かめる項目つき）", async ({
+  page,
+}) => {
+  await signInAsAdmin(page);
+  await page.goto("/admin/bills?status=draft");
+  await page
+    .getByRole("link", { name: "通しのテスト用の条例案（印なしで送る）" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "印なしで送る"
+  );
+  await waitForHydration(page);
+  await expect(
+    page.getByRole("group", { name: "公開の前に確かめる項目" })
+  ).toBeVisible();
+  await checkAccessibility(page);
+});
+
+test("アクセシビリティ: 確認の画面（議案を公開する、確かめる項目つき）", async ({
+  page,
+}) => {
+  await signInAsAdmin(page);
+  await page.goto("/admin/bills?status=draft");
+  await waitForHydration(page);
+  // 公開はしない（確認の画面を開いて、やめる）。
+  await page.getByRole("checkbox", { name: /第910号 .*を選ぶ/ }).check();
+  await page.getByRole("button", { name: "選んだ議案を公開" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "やめる" })).toBeFocused();
+  await checkAccessibility(page);
+  await dialog.getByRole("button", { name: "やめる" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test("アクセシビリティ: 確認の画面（反映しない）", async ({ page }) => {
   await signInAsAdmin(page);
   await page.goto("/admin/changes");
