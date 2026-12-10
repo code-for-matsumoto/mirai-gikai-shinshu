@@ -152,6 +152,9 @@ pnpm test
 - **DB に触るコードは repository に集める。** `server/repositories/<名前>-repository.ts` に置き、画面やハンドラから直接クエリを書かない。関数は第1引数で `db: Database`（`src/lib/database.ts`）を受け取る。`src/` の中で `void/db` の `db` を import しない（lint でエラーになる）。`eq`・`desc` などの演算子と型は `void/db` から import してよい
 - **外部に依存しない計算・変換・判定は純粋関数に切り出す。** `utils/` に置き、同じ階層に `*.test.ts` を書く
 - **repository のテストは、実物の D1 で動かす。** `createTestDb()`（`src/test-utils/create-test-db.ts`）が、Miniflare の D1 を作って `db/migrations/` を当てる。テストファイルごとに作り、終わったら `dispose()` で片づける。DB をモックしない
+- **列が取りうる値は、型と CHECK 制約の両方で縛る。** D1 には enum がないので、値の一覧を feature の `shared/types/` に `as const` の配列で置き、TypeScript の型と、`db/schema/` の CHECK 制約（`db/schema/sql-checks.ts` の `isOneOf`）の両方をそこから作る。表示名は `shared/utils/` に置く（例: `bills/shared/types/bill-values.ts`・`bill-labels.ts`）
+- **日付は `YYYY-MM-DD` の文字列で持つ。** タイムゾーンで日がずれないようにするため。和暦の表示は `assembly-sessions/shared/utils/japanese-date.ts` を使う
+- **下書き／公開を持つデータは、読み出しを公開ページ用と管理画面用に分ける。** 公開ページ用（`findPublished…`）は公開したものだけを返し、管理画面用（`…ForAdmin`）は下書きも返す。公開ページ用が下書きを返さないことをテストする（例: `bills/server/repositories/bill-repository.ts`）
 - **モックは最小限にする。** テストしたいロジックを純粋関数に切り出してからテストする。LLM などの外部 API は、インターフェースを定義して差し替える
 - **LLM は Vercel AI SDK（`ai`）で呼ぶ。** `void/ai` を主経路にしない（構造化出力とツール呼び出しの仕組みがないため）
 - **公開ページの応答に `Set-Cookie` を付けない。** エッジキャッシュが効かなくなる。匿名セッションは、チャットやインタビューを始めた時点で API から発行する
