@@ -33,26 +33,41 @@
 | 場所 | 中身 |
 |---|---|
 | `pages/` | 画面。`*.tsx` と、`loader`・`action`・`head`・`revalidate` を書く `*.server.ts` の組。`pages/admin/` が管理画面 |
-| `routes/` | API。`routes/api/health.ts` が `/api/health` になる |
+| `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く |
+| `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る |
 | `workflows/` | Cloudflare Workflows |
-| `db/` | `schema.ts`、`migrations/`、`seed.ts` |
+| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts` |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
-| `src/features/<feature>/` | 機能ごとのコード。`server/`・`client/`・`shared/` に分ける |
-| `src/lib/`・`src/styles/` | 共通の定数、`globals.css`（カラートークン） |
+| `src/features/<feature>/` | 機能ごとのコード（下の表） |
+| `src/components/` | 複数の feature で使う部品。`layout/`（ヘッダー・フッター）と `ui/`（ボタンなどの汎用の部品） |
+| `src/lib/` | 共通の定数と型（`site.ts`、`database.ts`） |
+| `src/styles/` | `globals.css`（カラートークン） |
+| `src/test-utils/` | テストの道具（`create-test-db.ts`） |
 | `.void/` | Void が生成するファイルと、ローカルの DB。コミットしない |
 
-`smoke-check`（テーブル・Workflow・画面の「疎通確認の記録」）は、土台が動くことを確かめるための仮のもの。実データの機能を入れたら削除する。
+feature の中は、動く場所で分ける。要るものだけ作る。
 
-feature の中の詳しい分け方、repository の書き方、テストの方針は、Issue #4 で決める。
+| 場所 | 中身 |
+|---|---|
+| `server/repositories/` | DB の読み書き |
+| `server/services/` | 複数の repository や外部の API をまたぐ処理 |
+| `server/` の直下 | 上のどちらでもないサーバー側の関数（`auth/server/require-admin.ts` など） |
+| `client/components/`・`client/hooks/` | React のコンポーネントとフック |
+| `shared/utils/`・`shared/types/` | サーバーでもブラウザでも使う純粋関数と型 |
+
+`smoke-check`（テーブル・Workflow・画面の「疎通確認の記録」）は、土台が動くことを確かめるための仮のもので、この構成の例にもなっている。実データの機能を入れたら削除する。
 
 ### Void を使うときの注意
 
 - Void の使い方は、`app/node_modules/void/docs/` のドキュメントを読む。入っているバージョンに合っている
 - `pages/`・`routes/`・`workflows/` などの規約ディレクトリに、テストや部品のファイルを置かない。ルートとして扱われる。`src/` に置く
-- 管理画面の `loader` と `action` は、先頭で `requireAdmin(c)` を呼ぶ（`src/features/auth/server/require-admin.ts`）
+- 管理者用の画面は `/admin` の下、API は `/api/admin` の下に置く。この2つは `middleware/01.admin-guard.ts` が管理者だけに絞る（ログインしていなければ、画面はログイン画面に移し、API は 401 を返す。管理者でなければ 403）
+- そのうえで、管理画面の `loader` と `action`、管理者用の API のハンドラは、先頭で `requireAdmin(c)` を呼ぶ（`src/features/auth/server/require-admin.ts`）。ミドルウェアの対象から外れても守られるようにするため
+- 管理画面は `void.config.ts` の `routing.revalidate` でキャッシュしない設定にしてある
+- `void/db` の `db` は、`pages/`・`routes/`・`workflows/` で import して、repository に引数で渡す
 - 公開ページは `*.server.ts` で `export const revalidate = <秒>` を指定する。値は数値をそのまま書く（`60 * 5` のような式は無視される）。内容を更新する action では、`void/isr` の `revalidate({ paths })` でキャッシュを消す
 - エッジキャッシュは、ローカル（`pnpm dev`・`pnpm preview`）では働かない。デプロイ先で確かめる
-- `db/schema.ts` か `auth.ts` を変えたら、`pnpm db:generate` でマイグレーションを作ってコミットする。Better Auth のテーブルも同じマイグレーションに入る
+- `db/schema/` か `auth.ts` を変えたら、`pnpm db:generate` でマイグレーションを作ってコミットする。Better Auth のテーブルも同じマイグレーションに入る
 
 ## 必ず守ること
 
@@ -105,9 +120,9 @@ cd app
 pnpm install
 pnpm db:seed      # ローカルの DB を作り直し、初期データとローカル用の管理者を入れる（db/seed.ts）
 pnpm dev          # http://localhost:5173 。管理画面は /admin
-pnpm lint         # Biome（format + lint）
+pnpm lint         # Biome（format + lint）。pnpm lint:fix で直せるものを直す
 pnpm typecheck
-pnpm test
+pnpm test         # ローカルの DB は使わない（テストごとに D1 を作る）
 pnpm build
 pnpm db:generate  # スキーマか認証の設定を変えたあと、マイグレーションを作る
 ```
@@ -127,8 +142,10 @@ pnpm test
 本家から引き継ぐ考え方。移行先でも同じにする。
 
 - **feature ごとに分ける。** `app/src/features/<feature>/` の下を `server/`・`client/`・`shared/` に分ける
-- **DB に触るコードは repository に集める。** 画面やハンドラから直接クエリを書かない。枠組み（Void）に依存しない関数にして、枠組みを替えても使えるようにする
+- **`pages/` と `routes/` は薄くする。** 入力を受け取り、権限を確かめ、feature の関数を呼んで、結果を返すだけにする。部品・計算・クエリは `src/` に置く
+- **DB に触るコードは repository に集める。** `server/repositories/<名前>-repository.ts` に置き、画面やハンドラから直接クエリを書かない。関数は第1引数で `db: Database`（`src/lib/database.ts`）を受け取る。`src/` の中で `void/db` の `db` を import しない（lint でエラーになる）。`eq`・`desc` などの演算子と型は `void/db` から import してよい
 - **外部に依存しない計算・変換・判定は純粋関数に切り出す。** `utils/` に置き、同じ階層に `*.test.ts` を書く
+- **repository のテストは、実物の D1 で動かす。** `createTestDb()`（`src/test-utils/create-test-db.ts`）が、Miniflare の D1 を作って `db/migrations/` を当てる。テストごとに作り、終わったら `dispose()` で片づける。DB をモックしない
 - **モックは最小限にする。** テストしたいロジックを純粋関数に切り出してからテストする。LLM などの外部 API は、インターフェースを定義して差し替える
 - **LLM は Vercel AI SDK（`ai`）で呼ぶ。** `void/ai` を主経路にしない（構造化出力とツール呼び出しの仕組みがないため）
 - **公開ページの応答に `Set-Cookie` を付けない。** エッジキャッシュが効かなくなる。匿名セッションは、チャットやインタビューを始めた時点で API から発行する
@@ -137,10 +154,11 @@ pnpm test
 
 - Biome: 2スペース、LF、ダブルクォート、セミコロン、80文字幅
 - ファイル名はケバブケース（`bill-contents-data.ts`）。コンポーネントと公開する型は PascalCase、関数とフックは camelCase
-- export 用の `index.ts` を作らない。必要なファイルから直接 import する
+- export 用の `index.ts` を作らない。必要なファイルから直接 import する。例外は `db/schema.ts`（Void がこのファイルをスキーマとして読む）
+- `src/` の中のファイルは `#src/` から書いて import する（`import { SITE_NAME } from "#src/lib/site.ts"`）。同じ feature の中は相対パスでよい。どちらも拡張子（`.ts`・`.tsx`）まで書く
 - アイコンは `lucide-react` を使う。インラインの SVG を書かない
 - 色は `globals.css` のカラートークンを使う。`text-[#xxx]` のような直接指定をしない
-- DB のテーブルと列は `snake_case`
+- DB のテーブルと列は `snake_case`。例外は Better Auth のテーブル（`user`・`session`・`account`・`verification`）で、Better Auth が決めた列名（camelCase）のまま使う
 
 ## 本家から残っている設定
 
