@@ -1,6 +1,7 @@
 name: App Check
 
-# 移行先のアプリ（app/）の lint・型チェック・テスト・ビルド。
+# 移行先のアプリ（app/）の lint・型チェック・テスト・ビルドと、
+# ブラウザでの通しのテスト（e2e）。
 # app/ は移行元のワークスペースから独立しているので、app/ の中で依存を入れる。
 
 on:
@@ -55,3 +56,67 @@ jobs:
 
       - name: Run build
         run: pnpm run build
+
+  # ブラウザでの通しのテスト（Playwright）とアクセシビリティの自動点検。
+  # check と並べて走らせ、全体の時間を延ばさないようにする。
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: app/package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: app/.nvmrc
+          cache: "pnpm"
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # ブラウザは Playwright の版ごとにキャッシュする。
+      - name: Get Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-headless-shell
+
+      # テストは headless で動かすので、headless 用の chromium だけを入れる。
+      - name: Install Playwright browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      # キャッシュからブラウザを戻したときも、OS のライブラリは入れる。
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      # webServer の起動のときに、ローカル用の BETTER_AUTH_SECRET を .env に作る
+      # （scripts/ensure-local-auth-secret.ts）。secret の登録は要らない。
+      - name: Run E2E tests
+        run: pnpm run test:e2e
+
+      # 失敗したときだけ、トレースとスクリーンショットを残す。
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results
+          path: app/test-results/
+          retention-days: 7

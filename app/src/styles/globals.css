@@ -14,6 +14,8 @@
   --color-ink: #18181b;
   --color-ink-muted: #52525b;
   --color-line: #d4d4d8;
+  /* 入力欄の枠。白地とのコントラストを 3:1 以上にする（WCAG 1.4.11）。 */
+  --color-line-strong: #71717a;
   --color-primary: #274c8f;
   --color-primary-ink: #ffffff;
   --color-gradient-from: #3565b5;
@@ -33,6 +35,18 @@
     var(--color-gradient-from),
     var(--color-gradient-to)
   );
+}
+
+/*
+ * キーボードで操作しているときのフォーカスの枠。ブラウザの既定の枠は、
+ * 藍のボタンの上では見分けにくいので、外側に primary の枠を出す。
+ * base の層に置き、focus:outline-none などのユーティリティで上書きできるようにする。
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
 }
 
 body {

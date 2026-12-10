@@ -40,6 +40,8 @@
       "!.cloudflare",
       "!dist",
       "!db/migrations",
+      "!test-results",
+      "!playwright-report",
       "!pnpm-lock.yaml"
     ]
   },
