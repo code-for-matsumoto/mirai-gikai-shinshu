@@ -8,6 +8,15 @@ import {
 } from "#src/features/assembly-sessions/shared/utils/assembly-session-slug.ts";
 import { formatAssemblySessionName } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
 import { isoTimestampToJapanDate } from "#src/features/assembly-sessions/shared/utils/japan-today.ts";
+import {
+  loadPublishedSummariesForMemberNotices,
+  loadPublishedSummariesForSession,
+  memberSummaryKey,
+} from "#src/features/question-summaries/server/services/public-question-summaries.ts";
+import {
+  type PublicQuestionSummary,
+  questionSummaryKey,
+} from "#src/features/question-summaries/shared/utils/question-summary-views.ts";
 import { loadPublishedRoster } from "#src/features/roster/server/services/public-roster-pages.ts";
 import type { Database } from "#src/lib/database.ts";
 import {
@@ -26,6 +35,7 @@ import {
  * 公開している版だけを読む（findPublished…）。画面に要る値だけを渡し、
  * 管理用の列（結びつけの状態・発言者の鍵）は渡さない。
  * 議員のページへのリンクは、いま公開している名簿にいる議員だけにする（いなければ 404 になるため）。
+ * 公開している質問の要約（#38）があれば、発言者に付けて渡す。
  */
 
 export type QuestionNoticeSessionInfo = { slug: string; name: string };
@@ -36,9 +46,16 @@ export type QuestionNoticeSource = {
   lastConfirmedOn: string | null;
 };
 
+/** 公開ページの発言者。公開している質問の要約があれば summary に入る。 */
+export type PublicQuestionNoticeItem = QuestionNoticeItem & {
+  summary: PublicQuestionSummary | null;
+};
+
 export type QuestionNoticeListPageData = {
   session: QuestionNoticeSessionInfo;
-  days: QuestionNoticeDay<QuestionNoticeItem>[];
+  days: QuestionNoticeDay<PublicQuestionNoticeItem>[];
+  /** 質問の要約を公開している発言者の数。 */
+  summaryCount: number;
   speakerCount: number;
   source: QuestionNoticeSource;
 };
@@ -62,8 +79,9 @@ async function loadCurrentMemberSlugs(db: Database): Promise<Set<string>> {
 
 function toItem(
   notice: QuestionNoticeRow,
-  memberSlugs: Set<string>
-): QuestionNoticeItem {
+  memberSlugs: Set<string>,
+  summary: PublicQuestionSummary | null
+): PublicQuestionNoticeItem {
   return {
     kind: notice.kind,
     speakingOn: notice.speakingOn,
@@ -76,6 +94,7 @@ function toItem(
         ? notice.memberSlug
         : null,
     topics: notice.topics.map((topic) => topic.title),
+    summary,
   };
 }
 
@@ -93,12 +112,22 @@ export async function loadQuestionNoticeListPage(
   if (!published || published.notices.length === 0) {
     return null;
   }
-  const memberSlugs = await loadCurrentMemberSlugs(db);
+  const [memberSlugs, summaries] = await Promise.all([
+    loadCurrentMemberSlugs(db),
+    loadPublishedSummariesForSession(db, session.id, published.notices),
+  ]);
   return {
     session: toSessionInfo(session),
     days: groupQuestionNoticesByDay(
-      published.notices.map((notice) => toItem(notice, memberSlugs))
+      published.notices.map((notice) =>
+        toItem(
+          notice,
+          memberSlugs,
+          summaries.get(questionSummaryKey(notice)) ?? null
+        )
+      )
     ),
+    summaryCount: summaries.size,
     speakerCount: published.notices.length,
     source: {
       url: published.snapshot.sourceUrl,
@@ -115,19 +144,31 @@ export type MemberQuestionNotice = {
   speakingOn: string;
   speakingOrder: number;
   topics: string[];
+  /** 公開している質問の要約。なければ null。 */
+  summary: PublicQuestionSummary | null;
 };
 
-/** 議員のページの「発言通告」。公開している版で、その議員に結びつけた通告（新しい会期から）。 */
+/**
+ * 議員のページの「発言通告」。公開している版で、その議員に結びつけた通告（新しい会期から）。
+ * 公開している質問の要約があれば付ける。
+ */
 export async function loadMemberQuestionNotices(
   db: Database,
   memberSlug: string
 ): Promise<MemberQuestionNotice[]> {
   const rows = await findPublishedQuestionNoticesForMember(db, memberSlug);
+  const summaries = await loadPublishedSummariesForMemberNotices(
+    db,
+    rows.map((row) => ({ ...row, sessionId: row.session.id }))
+  );
   return rows.map((row) => ({
     session: toSessionInfo(row.session),
     kind: row.kind,
     speakingOn: row.speakingOn,
     speakingOrder: row.speakingOrder,
     topics: row.topics.map((topic) => topic.title),
+    summary:
+      summaries.get(memberSummaryKey({ ...row, sessionId: row.session.id })) ??
+      null,
   }));
 }

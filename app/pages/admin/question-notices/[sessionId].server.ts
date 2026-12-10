@@ -1,7 +1,7 @@
 import { defineHandler, defineHead, type InferProps } from "void";
 import { db } from "void/db";
 import { revalidate as purgeCache } from "void/isr";
-import type { PageParams } from "void/routes";
+import type { Href, PageParams } from "void/routes";
 import { z } from "zod";
 import { loadAdminShell } from "#src/features/admin/server/load-admin-shell.ts";
 import { redirectWithNotice } from "#src/features/admin/server/redirect-with-notice.ts";
@@ -19,10 +19,15 @@ import {
   type QuestionNoticeActionResult,
   withdrawQuestionNotices,
 } from "#src/features/question-notices/server/services/admin-question-notices.ts";
+import { QUESTION_KINDS } from "#src/features/question-notices/shared/types/question-notice-values.ts";
 import { getPublicQuestionNoticeListPath } from "#src/features/question-notices/shared/utils/public-question-notice-paths.ts";
 import { questionNoticeAuditEntry } from "#src/features/question-notices/shared/utils/question-notice-audit-entries.ts";
 import { QUESTION_NOTICE_SNAPSHOT_STATUS_LABELS } from "#src/features/question-notices/shared/utils/question-notice-labels.ts";
 import { groupQuestionNoticesByDay } from "#src/features/question-notices/shared/utils/question-notice-views.ts";
+import {
+  loadSessionSummaryStatuses,
+  openQuestionSummary,
+} from "#src/features/question-summaries/server/services/admin-question-summaries.ts";
 
 export type Props = InferProps<typeof loader>;
 
@@ -43,7 +48,10 @@ export const loader = defineHandler(async (c) => {
   if (!data) {
     return c.notFound();
   }
-  const shell = await loadAdminShell(db, admin, c.req.query());
+  const [shell, summaries] = await Promise.all([
+    loadAdminShell(db, admin, c.req.query()),
+    loadSessionSummaryStatuses(db, data.session.id),
+  ]);
   const { session, draft, published } = data;
   return {
     shell,
@@ -97,6 +105,16 @@ export const loader = defineHandler(async (c) => {
       endedAt: snapshot.endedAt,
       lastConfirmedAt: snapshot.lastConfirmedAt,
     })),
+    summaries: {
+      speakers: summaries.speakers,
+      // 発言通告の版から外れた発言者の要約（公開ページには出ない）。
+      orphans: summaries.orphans.map((summary) => ({
+        id: summary.id,
+        kind: summary.kind,
+        speakerName: summary.speakerName,
+        publishStatus: summary.publishStatus,
+      })),
+    },
     rosterMembers: data.rosterMembers.map((member) => ({
       slug: member.slug,
       name: member.name,
@@ -122,6 +140,11 @@ const linkSchema = snapshotSchema.extend({
 });
 
 const unlinkSchema = snapshotSchema.extend({
+  speakerKey: z.string().min(1).max(200),
+});
+
+const openSummarySchema = z.object({
+  kind: z.enum(QUESTION_KINDS),
   speakerKey: z.string().min(1).max(200),
 });
 
@@ -155,6 +178,22 @@ async function afterChange(
 }
 
 export const actions = {
+  // 発言者の質問の要約の画面を開く（まだなければ、空の下書きを作る）。公開ページは変わらない。
+  openSummary: defineHandler.withValidator({ body: openSummarySchema })(
+    async (c, { body }) => {
+      requireAdmin(c);
+      const sessionId = sessionIdOf(c);
+      const summary =
+        sessionId === null
+          ? null
+          : await openQuestionSummary(db, { sessionId, ...body });
+      if (!summary) {
+        return redirectWithNotice(c, pathOf(c), { kind: "not_found" });
+      }
+      return c.redirect(`/admin/question-summaries/${summary.id}` as Href);
+    }
+  ),
+
   // 確認待ちの発言者を、名簿の議員に結びつける（同じ表記の氏名は、次の版でも同じ議員にする）。
   linkSpeaker: defineHandler.withValidator({ body: linkSchema })(
     async (c, { body }) => {

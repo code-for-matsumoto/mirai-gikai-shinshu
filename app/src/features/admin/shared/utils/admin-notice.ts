@@ -79,6 +79,17 @@ export const ADMIN_NOTICE_KINDS = [
   "budget_updated",
   "budget_unpublished",
   "budget_publish_blocked",
+  // 質問の要約の画面（/admin/question-summaries）
+  "question_summary_saved",
+  "question_summary_published",
+  "question_summary_updated",
+  "question_summary_unpublished",
+  "question_summary_stale",
+  "question_summary_incomplete",
+  "question_summary_ai_started",
+  "question_summary_ai_running",
+  "question_summary_ai_imported",
+  "question_summary_ai_stale",
 ] as const;
 export type AdminNoticeKind = (typeof ADMIN_NOTICE_KINDS)[number];
 
@@ -394,6 +405,73 @@ export function describeNotice(
         tone: "caution",
         lines: [
           "名簿とつながらない発言者が残っているため、公開しませんでした。議員を選ぶか、「結びつけない」を選んでください。",
+        ],
+      };
+    case "question_summary_saved":
+      return {
+        tone: "success",
+        lines: [
+          "要約を保存しました。公開ページに出すには、会議録と照らし合わせてから「公開」の操作をしてください。",
+        ],
+      };
+    case "question_summary_published":
+      return {
+        tone: "success",
+        lines: [
+          "要約を公開しました。会期の発言通告のページと、議員のページに出ます。",
+        ],
+      };
+    case "question_summary_updated":
+      return {
+        tone: "success",
+        lines: ["公開中の要約を、保存した内容に更新しました。"],
+      };
+    case "question_summary_unpublished":
+      return {
+        tone: "success",
+        lines: ["要約を非公開（下書き）にしました。公開ページから外れます。"],
+      };
+    case "question_summary_stale":
+      return {
+        tone: "caution",
+        lines: [
+          "公開しませんでした。確かめているあいだに、要約が保存し直されています。新しい内容を確かめてから、もう一度公開してください。",
+        ],
+      };
+    case "question_summary_incomplete":
+      return {
+        tone: "caution",
+        lines: [
+          "公開しませんでした。項目と会議録の出典を入れて保存してから、公開してください。",
+        ],
+      };
+    case "question_summary_ai_started":
+      return {
+        tone: "success",
+        lines: [
+          "AI に要約の下書きを作らせ始めました。数分かかります。しばらくしてから、この画面を読み込み直してください。",
+          "できた下書きは、この画面の「AI の下書き」に出ます。要約には、取り込むまで入りません。",
+        ],
+      };
+    case "question_summary_ai_running":
+      return {
+        tone: "caution",
+        lines: [
+          "この要約の下書きを作っているところのため、起動しませんでした。終わってから、もう一度押してください。",
+        ],
+      };
+    case "question_summary_ai_imported":
+      return {
+        tone: "success",
+        lines: [
+          "AI の下書きを要約に取り込みました。会議録と照らし合わせて直してから、公開の操作をしてください。公開ページはまだ変わりません。",
+        ],
+      };
+    case "question_summary_ai_stale":
+      return {
+        tone: "caution",
+        lines: [
+          "取り込みませんでした。見ているあいだに、要約が保存し直されています。画面を読み込み直して、いまの要約を確かめてから、もう一度取り込んでください。",
         ],
       };
     case "speaker_linked":

@@ -13,17 +13,20 @@ import {
  * 発言通告を、日ごと・種類ごとに、発言順位の順で並べる。
  * 議員の名前は、議員のページに結びつけたもの（memberSlug がある）だけをリンクにする。
  * speakerNote は、管理画面で結びつけの状態を添えるのに使う。
+ * renderExtra は、質問の項目の下に足すもの（公開ページでは、質問の要約）。
  */
 export function QuestionNoticeDayList<T extends QuestionNoticeItem>({
   days,
   headingLevel = 2,
   speakerNote,
+  renderExtra,
   linkMembers = true,
 }: {
   days: QuestionNoticeDay<T>[];
   /** 日の見出しの階層（その下の種類の見出しは1つ下）。 */
   headingLevel?: 2 | 3;
   speakerNote?: (item: T) => ReactNode;
+  renderExtra?: (item: T) => ReactNode;
   /** 議員の名前を、議員のページへのリンクにするか（管理画面ではしない）。 */
   linkMembers?: boolean;
 }) {
@@ -89,6 +92,7 @@ export function QuestionNoticeDayList<T extends QuestionNoticeItem>({
                           ))}
                         </ul>
                       )}
+                      {renderExtra?.(item)}
                     </div>
                   </li>
                 ))}

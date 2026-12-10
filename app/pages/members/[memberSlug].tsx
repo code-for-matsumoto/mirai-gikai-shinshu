@@ -7,6 +7,7 @@ import { GlossaryTerm } from "#src/features/glossary/client/components/glossary-
 import { formatMonthDayWithWeekday } from "#src/features/assembly-sessions/shared/utils/session-period.ts";
 import { questionNoticeDayHref } from "#src/features/question-notices/shared/utils/question-notice-hrefs.ts";
 import { QUESTION_KIND_LABELS } from "#src/features/question-notices/shared/utils/question-notice-labels.ts";
+import { QuestionSummaryDetails } from "#src/features/question-summaries/client/components/question-summary-content.tsx";
 import { RosterSourceNote } from "#src/features/roster/client/components/roster-source-note.tsx";
 import { districtHref } from "#src/features/roster/shared/utils/public-roster-paths.ts";
 import type { Props } from "./[memberSlug].server.ts";
@@ -133,7 +134,7 @@ export default function MemberPage({
           <p className="text-sm leading-relaxed text-ink-muted">
             このサイトで公開している
             <GlossaryTerm term="発言通告" />
-            のうち、この議員のものです。質問の項目は、通告の見出しだけです。
+            のうち、この議員のものです。質問の項目は、通告の見出しだけです。会議録が公表された会期は、質問と答えの要約も読めます。
           </p>
           <ul className="divide-y divide-line border-y border-line">
             {questionNotices.map((notice) => (
@@ -163,6 +164,12 @@ export default function MemberPage({
                       <li key={`${index}-${topic}`}>{topic}</li>
                     ))}
                   </ul>
+                )}
+                {notice.summary && (
+                  <QuestionSummaryDetails
+                    summary={notice.summary}
+                    speakerName={`${notice.session.name}・${QUESTION_KIND_LABELS[notice.kind]}`}
+                  />
                 )}
               </li>
             ))}

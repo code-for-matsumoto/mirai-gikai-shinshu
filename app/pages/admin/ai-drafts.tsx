@@ -5,7 +5,7 @@ import type { Props } from "./ai-drafts.server.ts";
 
 export default function AdminAiDraftsPage({
   shell,
-  modelId,
+  modelIds,
   missing,
   month,
   runs,
@@ -17,8 +17,8 @@ export default function AdminAiDraftsPage({
       title="AI の下書き"
       description={
         <p>
-          議案の解説の下書きを AI
-          に作らせた記録と、使った量・おおよその費用です。下書きは、議案の解説の画面（ふつう・くわしく）から作ります。記録には、貼った資料の本文と、AI
+          議案の解説と、一般質問・代表質問の要約の下書きを AI
+          に作らせた記録と、使った量・おおよその費用です。下書きは、議案の解説の画面（ふつう・くわしく）と、質問の要約の画面から作ります。記録には、貼った資料や会議録の本文と、AI
           が書いた文を残しません。
         </p>
       }
@@ -52,7 +52,7 @@ export default function AdminAiDraftsPage({
           ))}
         </dl>
         <p className="text-sm text-ink-muted">
-          使うモデルは {modelId}{" "}
+          使うモデルは {modelIds.join("、")}{" "}
           です。費用は、記録したトークン数にプロバイダの公開している単価を掛けた目安で、請求の額とは違うことがあります（単価は
           src/features/ai/shared/data/ai-model-prices.ts）。日本時間の月の初めから数えています。
         </p>

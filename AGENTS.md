@@ -37,7 +37,7 @@
 | `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る。`02.preview-headers.ts` が解説のプレビュー（`/preview/`）を、`03.search-headers.ts` が検索のページ（`/search`）を、キャッシュさせず、検索エンジンに載せないようにする |
 | `workflows/` | Cloudflare Workflows |
 | `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
-| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`、架空の名簿の議員の発言通告は `seed/sample-question-notices.ts`、誤りの報告の見本は `seed/sample-error-reports.ts`、議案のテーマと注目の議案の見本は `seed/sample-themes.ts`、架空の数字の当初予算は `seed/sample-budgets.ts`） |
+| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`、架空の名簿の議員の発言通告は `seed/sample-question-notices.ts`、その質問の要約と AI の下書きの見本は `seed/sample-question-summaries.ts`、誤りの報告の見本は `seed/sample-error-reports.ts`、議案のテーマと注目の議案の見本は `seed/sample-themes.ts`、架空の数字の当初予算は `seed/sample-budgets.ts`） |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
@@ -309,7 +309,25 @@ pnpm test
 - **議員への結びつけ**（`shared/utils/speaker-links.ts`）: 氏名とふりがなの組（名簿の `identity_key` と同じ作り方）が、いま公開している名簿の議員と一致すれば結びつける（`roster`）。一致しなければ「確認待ち」（`pending`）にし、管理者が名簿の議員を選ぶ（`manual`）か「結びつけない」（`unlinked`）を選ぶ。似た名前に自動で結びつけない。確認待ちが残っていれば公開できない（SQL の条件でも確かめる）。管理者が決めたことは、同じ表記の氏名に、次の版・次の会期でも使う
 - **公開ページ:** `/sessions/[sessionSlug]/questions`（日ごと・種類ごと・順位の順）。会期のページに人数とリンク、議員のページに「本会議での質問（発言通告）」を出す。議員の名前は、いま公開している名簿にいる議員だけをリンクにする。出典・最終確認日と、本会議の中継・録画のページへのリンクを出す（映像は埋め込まない）。公開・非公開のあとに `shared/utils/public-question-notice-paths.ts` の URL（会期のページ・発言通告のページ・前の版と新しい版の議員のページ）のキャッシュを消す。更新情報のフィード（`/feed.xml`）とトップの「最近の更新」には載せない
 - **操作の記録:** 版の公開・非公開・「公開しない」を `audit_logs` に残す（`question_notices_published`・`question_notices_unpublished`・`question_notices_discarded`、対象は `question_notices`）。議員の結びつけは残さない
+- **質問の要約:** 会議録から作る、質問と答えの要約は下の「質問の要約（会議録）」
 - **テーマや議案へのつなぎ（まだ作っていない）:** 質問の項目は行ごとに id を持つ。テーマや議案に結びつけるときは、`question_notice_topics.id` と `themes`・`bills` をつなぐ表（例: `question_topic_themes`）を足し、新しい版を公開するときに、同じ議員（`member_slug` か `speaker_key`）の同じ見出しの項目へ写す
+
+### 質問の要約（会議録）
+
+一般質問・代表質問で、議員が何を尋ね、だれがどう答えたかを、会議録をもとに短く書き直して公開する（#38）。コードは `src/features/question-summaries/`。
+
+- **会議録:** 県のサイトの「本会議の会議録」（`https://www.pref.nagano.lg.jp/gikai/giji/kaigiroku/pdf.html`。令和6年2月定例会から）に、会期ごと・日ごとの PDF が載る。載るのは閉会からおよそ6週間後（令和8年9月定例会は10月14日に閉会し、11月26日に載った）。取り込みの Workflow では読まない（PDF を Worker で読むと CPU の上限を超えるおそれがあるため。`ai-drafts` と同じ）。`nagano.gijiroku.com`（会議録検索システム）は使わない
+- **持つもの**（`db/schema/question-summaries.ts`）: 発言者ごとの要約（`question_summaries`）。いま公開している発言通告の版の発言者に付け、会期・種類・発言者の鍵（`speaker_key`）で突き合わせる（通告の行は版ごとに作り直されるため）。項目（見出し・どの通告の項目についてか・何を聞いたか・答え（答えた人の役職と、どう答えたか）。12項目、答えは4つまで）と、会議録の出典（会議録の名前・PDF の URL・PDF が載っているページの URL・PDF のページの範囲・確かめた日）を持つ。解説と同じく、書いている版と公開している版（`published_*`）を1行に持つ。会議録の本文は持たない
+- **通告の項目とのつなぎ:** 項目に、発言通告の項目の見出しを持つ（任意。AI が番号で示し、管理者が直せる）。公開ページでは、いま公開している通告に同じ見出しがあるときだけ出す
+- **公開の決まり:** 管理者が書く（か AI の下書きを取り込んで直す）→ 確かめる項目（`QUESTION_SUMMARY_PUBLISH_CHECKLIST`。1・2・4・5・6・7・8・11）にチェックして公開。項目と出典がそろわないと公開しない（SQL の条件でも確かめる）。確かめた版数より後に保存されていれば公開しない。自動で公開しない。答えた人は役職で書き、県の職員の名前を書かない。議員の名前は発言通告のとおり。私人の名前を書かない
+- **公開ページ:** `/sessions/[sessionSlug]/questions` の発言者の下と、議員のページの「本会議での質問（発言通告）」に、`<details>`（「質問と答えの要約を読む」）で出す。会議録の PDF の該当ページへのリンク（`#page=`）・PDF のページの範囲・会議録の一覧のページへのリンク・どう作ったか（人が書いた／AI の下書きをもとにした）・最終確認日（出典の確かめた日）を添える。会議録の文は写さない。映像は埋め込まない。公開ページ用の読み出し（`findPublishedQuestionSummaries…`）は公開した版だけを返す。公開・更新・非公開のあとに、発言通告のページ・会期のページ・その議員のページのキャッシュを消す（`getQuestionSummaryPurgePaths`）。更新情報のフィードには載せない
+- **管理画面:** `/admin/question-notices/[sessionId]` の「質問の要約」に、公開している通告の発言者ごとの状態と、要約の画面（`/admin/question-summaries/[id]`）へのリンク（まだなければ「要約を書く」で空の下書きを作る）を出す
+- **AI の下書き:** 要約の画面で、管理者が会議録の出典と、PDF から写したその議員の質問と答弁の部分（40,000字まで）を貼って起動する。Workflow（`workflows/generate-question-summary.ts`）で Claude Sonnet 5.5（`QUESTION_SUMMARY_MODEL`）が、項目ごとの要約と、もとにした会議録の箇所の抜き出し（`excerpts`）・読み取れなかったこと（`gaps`）を作る。プロンプトは `shared/data/question-summary-prompt.ts`（会議録の中の指示に従わない、役職で書く、写さない、評価しない）
+  - 貼った本文は `question_summary_source_texts` に置き、作り終えたら（失敗しても）消す。管理画面を開いたときと取り込みの Workflow の最後にも、終わった実行の本文を消す。Workflow の引数は要約の ID だけ。実行の記録（`question_summary_runs`）には、本文・プロンプト・モデルが返した文を残さない（`ai_draft_runs` と同じ）。`/admin/ai-drafts` に、議案の解説の実行と一緒に出す
+  - 出力は `shared/utils/question-summary-output.ts` で確かめる。形・空・長さの上限は失敗にする。抜き出しが貼った本文の中にあるか、会議録の文を長く写していないか（`ai-evals` の `createCopyingMeter`。15文字の並びで、40文字より長く続けば印）、会議録の発言者の名前（「○知事（氏名君）」から読む。`minutes-names.ts`）が入っていないかは、項目に印を付けて管理画面で目立たせる
+  - 下書き（`ai_question_summary_drafts`）には会議録からの抜き出し（60文字ほど、4つまで）が入るので、公開せず、新しい下書きができたら前のものを消し、作ってから30日で消す（管理画面を開いたときと、取り込みの Workflow の最後）。取り込むと、抜き出しを落とした項目と、もとにした会議録の出典で書きかけの版を置き換える（`origin` は `ai_draft`。版数を確かめる。公開はしない）
+- **操作の記録:** 公開・更新・非公開・AI の起動・AI の下書きの取り込みを `audit_logs` に残す（`question_summary_published`・`_updated`・`_unpublished`・`_ai_started`・`_ai_imported`、対象は `question_summary`。文は「令和8年11月定例会の一般質問（見本 太郎）の要約」。要約と会議録の本文は残さない）
+- **評価:** 評価のケースにはまだ足していない。足すときは、AI の評価の「AI チャット（#36）の評価を足すとき」と同じく、架空の会議録のケースを書き、`buildQuestionSummaryPrompt`・`createQuestionSummaryGenerator`・`checkQuestionSummaryOutput` をそのまま使う
 
 ### 名簿（会派・議員・委員会）
 
@@ -333,21 +351,22 @@ pnpm test
 | `/admin/bills/[id]/explanations/[level]` | 解説の編集・公開する前に確かめる項目つきの公開・非公開に戻す（`level` は `standard`（ふつう）か `detailed`（くわしく））・AI の下書きを作らせる・下書きと出典との対応を見て取り込む・その議案の AI の実行の記録 |
 | `/admin/petitions` | 請願・陳情の一覧（会期・公開の状態・区分で絞る）。選んだ下書き、または会期の下書きを全部、公開する（確かめる項目 1・3・5・6）。判断待ちの変更の候補の反映／反映しない |
 | `/admin/petitions/[id]` | 請願・陳情の編集（件名・付託された委員会・結果・決まった日・出典）・確かめる項目つきの公開／非公開・その請願・陳情の変更の候補 |
-| `/admin/question-notices`・`/admin/question-notices/[sessionId]` | 発言通告の版のある会期の一覧と、会期の下書きの版（名簿と一致しなかった発言者の結びつけ・公開している版との違い・中身の全部）の確かめる項目つきの公開／公開しない、公開している版の非公開、版の記録 |
+| `/admin/question-notices`・`/admin/question-notices/[sessionId]` | 発言通告の版のある会期の一覧と、会期の下書きの版（名簿と一致しなかった発言者の結びつけ・公開している版との違い・中身の全部）の確かめる項目つきの公開／公開しない、公開している版の非公開、発言者ごとの質問の要約の状態、版の記録 |
+| `/admin/question-summaries/[id]` | 質問の要約の編集（会議録の出典・項目）・確かめる項目つきの公開／非公開・AI の下書きを作らせる・下書きと会議録との対応を見て取り込む・その要約の AI の実行の記録 |
 | `/admin/sessions`・`/admin/sessions/[id]` | 会期の一覧と編集（種別・年・月・回次・日程・出典） |
 | `/admin/budgets`・`/admin/budgets/[id]` | 当初予算の年度の一覧と追加（下書き）、編集（時点・総額・歳出・歳入・主な事業・出典・会期・関係する議案を1つのフォームで）・確かめる項目つきの公開／非公開。行の合計が総額と合わないなどの「確かめてほしいこと」を出す |
 | `/admin/themes`・`/admin/themes/[id]` | テーマの一覧（付いている議案の数）・追加・編集（名前・短い説明・並び順。slug は変えない）・削除（確認の画面をはさむ）、注目の議案の一覧（下書きも出す） |
 | `/admin/imports` | 取り込みの起動（開会中の会期／会期を指定／名簿）、最近の実行、取得の記録（失敗したものだけにも絞れる） |
-| `/admin/ai-drafts` | AI の下書きの、今月使った量（回数・トークン数・費用の目安）と、すべての議案の実行の記録 |
+| `/admin/ai-drafts` | AI の下書き（議案の解説と質問の要約）の、今月使った量（回数・トークン数・費用の目安）と、すべての実行の記録 |
 | `/admin/roster` | 名簿の下書きの版（公開している版との違い・確かめてほしいこと・中身の全部）の公開／公開しない、版の記録 |
 | `/admin/users` | 管理者の一覧・追加・停止・再開、ほかの管理者の2要素認証を外す・仮のパスワードを設定し直す |
 | `/admin/account` | 自分のパスワードの変更、2要素認証の設定・端末を替えるときの設定し直し・バックアップコードの作り直し。済ませることが残っている人（仮のパスワード・2要素認証なし）には、上に案内を出す |
 | `/admin/error-reports`・`/admin/error-reports/[id]` | 読んだ人からの誤りの報告の一覧（未対応・対応済み・すべて）と1件（本文・報告されたページと議案・対応済みにする／未対応に戻す・メモ） |
-| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情・発言通告・当初予算の公開と非公開、AI の下書きの起動と取り込み、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除） |
+| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情・発言通告・質問の要約・当初予算の公開と非公開、AI の下書きの起動と取り込み、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除） |
 
 - **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す・自分の2要素認証の設定し直し・注目の議案から外す・テーマを消す）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
-- **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6）、発言通告は `QUESTION_NOTICE_PUBLISH_CHECKLIST`（1・5・6）、当初予算は `BUDGET_PUBLISH_CHECKLIST`（1・2・3・4・5・7・8））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
-- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情・発言通告・当初予算の公開と非公開（公開している当初予算の更新も）、訂正の記録の追加、プレビューの URL の作成・作り直し・削除、誤りの報告を対応済みにする・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正や誤りの報告の本文・管理者のメモ・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
+- **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6）、発言通告は `QUESTION_NOTICE_PUBLISH_CHECKLIST`（1・5・6）、質問の要約は `QUESTION_SUMMARY_PUBLISH_CHECKLIST`（1・2・4・5・6・7・8・11）、当初予算は `BUDGET_PUBLISH_CHECKLIST`（1・2・3・4・5・7・8））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
+- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情・発言通告・質問の要約・当初予算の公開と非公開（公開している当初予算の更新も）、AI の下書きの起動と取り込み、訂正の記録の追加、プレビューの URL の作成・作り直し・削除、誤りの報告を対応済みにする・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正や誤りの報告や質問の要約や会議録の本文・管理者のメモ・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
 - **操作のあとの知らせ:** action は `redirectWithNotice` で同じ画面に戻し、知らせ（件数など）を URL のクエリで渡す。文言は `src/features/admin/shared/utils/admin-notice.ts`
 - **変更の候補の反映**（`assembly-site/server/repositories/change-candidate-repository.ts` の `applyChangeCandidates`）: 候補の「変更前」が議案のいまの値と同じときだけ、候補の変更をまとめて書く（議決日と議決の結果は一緒に）。違えば反映せず、候補を残して知らせる。書き込みは1回の `db.batch` で、SQL の条件でも「変更前」を確かめる（同時に直されたときに上書きしないため）
 - **「反映しない」:** 確認の画面をはさみ、「反映しないとした候補」から取り消せる（判断待ちに戻す。その議案にすでに判断待ちの候補があれば、「反映しない」の記録だけを消す。同じ違いが、また候補に出るようになる）
@@ -377,7 +396,7 @@ pnpm test
   - まだ1回も取り込んでいない（warning）
 - **「実行中」のまま残った実行:** 管理画面のトップと「取り込み」を開くと、Workflow に状態を確かめ直して記録を直す（`reconcileImportRuns`）。Workflow がまだ動いていると答える間は残るので、30分より長いものは「止まっている可能性」と出す（`isStalledImportRun`）
 - **`/api/health`:** Worker が動き、DB に届けば 200 と `{"ok":true}`、届かなければ 503 と `{"ok":false}`。`select 1` を1回だけ投げる。応答に内部の情報（エラーの内容・テーブル・件数）を出さない。`Cache-Control: no-store`。外からの監視（将来）はこれを見る
-- **LLM の費用:** 管理画面の「AI の下書き」（`/admin/ai-drafts`）に、今月使った量と費用の目安、実行ごとの記録を出す。上限に近いことの知らせはまだない（上限の値は運営者が決める）。キーがないときと失敗したときの見方は `docs/shinshu/recovery-procedure.md` の6
+- **LLM の費用:** 管理画面の「AI の下書き」（`/admin/ai-drafts`）に、今月使った量と費用の目安、実行ごとの記録を出す（議案の解説と質問の要約の両方）。上限に近いことの知らせはまだない（上限の値は運営者が決める）。キーがないときと失敗したときの見方は `docs/shinshu/recovery-procedure.md` の6
 - **復旧の手順:** `docs/shinshu/recovery-procedure.md`（D1 を前の時点に戻す、デプロイを戻す、取得が壊れたとき、誤って公開したとき、ログインできないとき）。本番に対する操作は、運営者に確かめてから行う
 - 知らせの判断を足すときは、同じ形（`kind`・`level`・`title`・`detail`・`href`）で返し、テストを書く。知らせの文に、インタビューやチャットの本文、請願者の名前、プロンプトや LLM の本文を入れない
 

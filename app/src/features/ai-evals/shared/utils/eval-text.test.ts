@@ -3,6 +3,7 @@ import {
   collectSourceNumbers,
   countChars,
   countUnsupportedNumbers,
+  createCopyingMeter,
   extractNumberMentions,
   findTerms,
   matchesSourceNumber,
@@ -175,5 +176,16 @@ describe("measureCopying", () => {
       longestRun: 0,
       copiedRatio: 0,
     });
+  });
+
+  it("createCopyingMeter は、出典を1度だけ読んで、いくつもの文に同じ結果を返す", () => {
+    const meter = createCopyingMeter([source], 15);
+    const texts = [
+      source,
+      "事故のあと、県は県道を見回る回数を月2回に増やしています。",
+    ];
+    for (const text of texts) {
+      expect(meter(text)).toEqual(measureCopying(text, [source], 15));
+    }
   });
 });

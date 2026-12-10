@@ -20,6 +20,8 @@
  * - theme_*: テーマの追加・編集・削除（議案への付け外しは、議案の保存と同じく残さない）
  * - question_notices_*: 発言通告の版の公開・非公開・「公開しない」（議員の結びつけは残さない）
  * - budget_*: 当初予算の公開・公開しているものの更新・非公開（下書きの保存は残さない）
+ * - question_summary_*: 一般質問・代表質問の要約の公開・更新・非公開、AI に下書きを作らせた（起動）、
+ *   AI の下書きを要約に取り込んだ（要約と会議録の本文は残さない）
  */
 export const AUDIT_LOG_ACTIONS = [
   "admin_created",
@@ -59,6 +61,11 @@ export const AUDIT_LOG_ACTIONS = [
   "budget_published",
   "budget_updated",
   "budget_unpublished",
+  "question_summary_published",
+  "question_summary_updated",
+  "question_summary_unpublished",
+  "question_summary_ai_started",
+  "question_summary_ai_imported",
 ] as const;
 export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
 
@@ -66,6 +73,7 @@ export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
  * 何に対してか。解説・AI の下書き・訂正・プレビュー・注目の指定は、その議案（bill）を対象にする。
  * error_report は誤りの報告（error_reports.id）。question_notices は発言通告の版（question_notice_snapshots.id）。
  * budget は当初予算（budgets.id）。
+ * question_summary は一般質問・代表質問の要約（question_summaries.id）。
  */
 export const AUDIT_LOG_TARGET_TYPES = [
   "admin",
@@ -76,5 +84,6 @@ export const AUDIT_LOG_TARGET_TYPES = [
   "theme",
   "question_notices",
   "budget",
+  "question_summary",
 ] as const;
 export type AuditLogTargetType = (typeof AUDIT_LOG_TARGET_TYPES)[number];

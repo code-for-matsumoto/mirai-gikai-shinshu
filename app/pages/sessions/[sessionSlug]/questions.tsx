@@ -7,6 +7,7 @@ import { sessionHref } from "#src/features/bills/shared/utils/public-paths.ts";
 import { GlossaryTerm } from "#src/features/glossary/client/components/glossary-term.tsx";
 import { QuestionNoticeDayList } from "#src/features/question-notices/client/components/question-notice-day-list.tsx";
 import { ASSEMBLY_LIVE_URL } from "#src/features/question-notices/shared/data/assembly-links.ts";
+import { QuestionSummaryDetails } from "#src/features/question-summaries/client/components/question-summary-content.tsx";
 import { questionNoticeDayHref } from "#src/features/question-notices/shared/utils/question-notice-hrefs.ts";
 import { ISSUES_URL } from "#src/lib/site.ts";
 import type { Props } from "./questions.server.ts";
@@ -15,6 +16,7 @@ export default function SessionQuestionsPage({
   session,
   days,
   speakerCount,
+  summaryCount,
   source,
 }: Props) {
   return (
@@ -41,6 +43,12 @@ export default function SessionQuestionsPage({
           <p className="text-sm leading-relaxed text-ink-muted">
             質問の項目は、通告の見出しだけです。実際の質問と答えの内容は、本会議の中継・録画か、後日公表される会議録で確かめてください。日程や順番は変わることがあります。
           </p>
+          {summaryCount > 0 && (
+            <p className="text-sm leading-relaxed">
+              会議録が公表された議員（{summaryCount}
+              人）は、「質問と答えの要約を読む」から、何を尋ね、だれがどう答えたかを短くまとめたものを読めます。要約は、このサイトが会議録をもとに書き直したもので、会議録の該当するページへのリンクを付けています。
+            </p>
+          )}
         </div>
         {days.length > 1 && (
           <nav aria-label="質問する日">
@@ -60,14 +68,24 @@ export default function SessionQuestionsPage({
         )}
       </div>
 
-      <QuestionNoticeDayList days={days} />
+      <QuestionNoticeDayList
+        days={days}
+        renderExtra={(item) =>
+          item.summary && (
+            <QuestionSummaryDetails
+              summary={item.summary}
+              speakerName={item.speakerName}
+            />
+          )
+        }
+      />
 
       <section aria-labelledby="question-source" className="space-y-3">
         <h2 id="question-source" className="text-xl font-bold">
           出典
         </h2>
         <p className="leading-relaxed">
-          日・順位・氏名・会派・質問の項目は、長野県議会が公表している発言通告をまとめたものです。会派は、県議会のページの略称のまま載せています。
+          日・順位・氏名・会派・質問の項目は、長野県議会が公表している発言通告をまとめたものです。会派は、県議会のページの略称のまま載せています。質問と答えの要約の出典（会議録とそのページ）は、それぞれの要約の終わりに載せています。
         </p>
         <ul className="space-y-2">
           <li className="space-y-1">

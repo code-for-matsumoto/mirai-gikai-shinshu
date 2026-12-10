@@ -1,6 +1,7 @@
 import { defineHandler, defineHead, type InferProps } from "void";
 import { db } from "void/db";
 import { env } from "void/env";
+import type { RouteUrl } from "void/routes";
 import { loadAdminShell } from "#src/features/admin/server/load-admin-shell.ts";
 import { checkAiAvailability } from "#src/features/ai/server/ai-availability.ts";
 import { formatMicroUsd } from "#src/features/ai/shared/utils/estimate-ai-cost.ts";
@@ -14,9 +15,18 @@ import {
   startOfJapanMonthUtc,
   toAiDraftRunView,
 } from "#src/features/ai-drafts/shared/utils/ai-draft-views.ts";
+import { formatAssemblySessionName } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
 import { requireAdmin } from "#src/features/auth/server/require-admin.ts";
 import { formatBillAuditLabel } from "#src/features/bills/shared/utils/bill-audit-entries.ts";
+import {
+  findRecentQuestionSummaryRuns,
+  summarizeQuestionSummaryUsage,
+} from "#src/features/question-summaries/server/repositories/question-summary-run-repository.ts";
+import { reconcileQuestionSummaryRuns } from "#src/features/question-summaries/server/services/question-summary-runs.ts";
+import { QUESTION_SUMMARY_MODEL } from "#src/features/question-summaries/shared/types/question-summary-values.ts";
+import { formatQuestionSummaryAuditLabel } from "#src/features/question-summaries/shared/utils/question-summary-audit-entries.ts";
 import GenerateExplanationDraft from "../../workflows/generate-explanation-draft.ts";
+import GenerateQuestionSummary from "../../workflows/generate-question-summary.ts";
 
 export type Props = InferProps<typeof loader>;
 
@@ -33,28 +43,66 @@ export const loader = defineHandler(async (c) => {
     },
     now
   );
+  await reconcileQuestionSummaryRuns(
+    db,
+    async (id) => {
+      const instance = await GenerateQuestionSummary.get(id);
+      return instance.status();
+    },
+    now
+  );
   const month = startOfJapanMonthUtc(now);
-  const [shell, runs, usage] = await Promise.all([
+  const [shell, runs, usage, summaryRuns, summaryUsage] = await Promise.all([
     loadAdminShell(db, admin, c.req.query()),
     findRecentAiDraftRuns(db, 50),
     summarizeAiDraftUsage(db, month.startedFrom),
+    findRecentQuestionSummaryRuns(db, 50),
+    summarizeQuestionSummaryUsage(db, month.startedFrom),
   ]);
   const availability = checkAiAvailability(env, AI_DRAFT_MODEL);
+  // 議案の解説と、質問の要約の実行を、新しい順に1つの一覧にする。
+  const allRuns = [
+    ...runs.map((run) => ({
+      ...toAiDraftRunView(run),
+      target: {
+        href: `/admin/bills/${run.bill.id}` as RouteUrl,
+        label: `解説: ${formatBillAuditLabel(run.bill)}`,
+      },
+    })),
+    ...summaryRuns.map((run) => ({
+      ...toAiDraftRunView({ ...run, sources: [run.source] }),
+      target: {
+        href: `/admin/question-summaries/${run.target.summaryId}` as RouteUrl,
+        label: `要約: ${formatQuestionSummaryAuditLabel({
+          sessionName: formatAssemblySessionName(run.target.session),
+          kind: run.target.kind,
+          speakerName: run.target.speakerName,
+        })}`,
+      },
+    })),
+  ]
+    .sort((a, b) =>
+      a.startedAt === b.startedAt ? 0 : a.startedAt < b.startedAt ? 1 : -1
+    )
+    .slice(0, 50);
   return {
     shell,
-    modelId: AI_DRAFT_MODEL,
+    modelIds: [...new Set([AI_DRAFT_MODEL, QUESTION_SUMMARY_MODEL])],
     missing: availability.available ? [] : availability.missing,
     month: {
       label: month.label,
-      runs: usage.runs,
-      inputTokens: usage.inputTokens.toLocaleString("ja-JP"),
-      outputTokens: usage.outputTokens.toLocaleString("ja-JP"),
-      cost: formatMicroUsd(usage.estimatedCostMicroUsd),
+      runs: usage.runs + summaryUsage.runs,
+      inputTokens: (
+        usage.inputTokens + summaryUsage.inputTokens
+      ).toLocaleString("ja-JP"),
+      outputTokens: (
+        usage.outputTokens + summaryUsage.outputTokens
+      ).toLocaleString("ja-JP"),
+      cost: formatMicroUsd(
+        usage.estimatedCostMicroUsd + summaryUsage.estimatedCostMicroUsd
+      ),
     },
-    runs: runs.map((run) => ({
-      ...toAiDraftRunView(run),
-      bill: { id: run.bill.id, label: formatBillAuditLabel(run.bill) },
-    })),
+    runs: allRuns,
     now: now.toISOString(),
   };
 });

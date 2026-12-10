@@ -173,10 +173,17 @@ export function measureCopying(
   sourceTexts: readonly string[],
   ngram: number
 ): { longestRun: number; copiedRatio: number } {
-  const target = normalizeForMatch(text);
-  if (target.length < ngram) {
-    return { longestRun: 0, copiedRatio: 0 };
-  }
+  return createCopyingMeter(sourceTexts, ngram)(text);
+}
+
+/**
+ * measureCopying と同じ数え方で、同じ出典にいくつもの文を当てるための関数を作る
+ * （出典の文字の並びの一覧を1回だけ作る。一般質問の要約で、項目ごとに数えるのに使う）。
+ */
+export function createCopyingMeter(
+  sourceTexts: readonly string[],
+  ngram: number
+): (text: string) => { longestRun: number; copiedRatio: number } {
   const grams = new Set<string>();
   for (const source of sourceTexts) {
     const normalized = normalizeForMatch(source);
@@ -184,20 +191,26 @@ export function measureCopying(
       grams.add(normalized.slice(index, index + ngram));
     }
   }
-  const covered = new Uint8Array(target.length);
-  let longestRun = 0;
-  let runStart = -1;
-  for (let index = 0; index + ngram <= target.length; index += 1) {
-    if (grams.has(target.slice(index, index + ngram))) {
-      covered.fill(1, index, index + ngram);
-      if (runStart < 0) {
-        runStart = index;
-      }
-      longestRun = Math.max(longestRun, index - runStart + ngram);
-    } else {
-      runStart = -1;
+  return (text) => {
+    const target = normalizeForMatch(text);
+    if (target.length < ngram) {
+      return { longestRun: 0, copiedRatio: 0 };
     }
-  }
-  const coveredCount = covered.reduce((sum, value) => sum + value, 0);
-  return { longestRun, copiedRatio: coveredCount / target.length };
+    const covered = new Uint8Array(target.length);
+    let longestRun = 0;
+    let runStart = -1;
+    for (let index = 0; index + ngram <= target.length; index += 1) {
+      if (grams.has(target.slice(index, index + ngram))) {
+        covered.fill(1, index, index + ngram);
+        if (runStart < 0) {
+          runStart = index;
+        }
+        longestRun = Math.max(longestRun, index - runStart + ngram);
+      } else {
+        runStart = -1;
+      }
+    }
+    const coveredCount = covered.reduce((sum, value) => sum + value, 0);
+    return { longestRun, copiedRatio: coveredCount / target.length };
+  };
 }

@@ -19,6 +19,7 @@ import { runRosterImport } from "#src/features/assembly-site/server/services/run
 import { createSiteFetcher } from "#src/features/assembly-site/server/services/site-fetcher.ts";
 import { deleteOldRateLimits } from "#src/features/auth/server/repositories/rate-limit-repository.ts";
 import { pruneErrorReports } from "#src/features/error-reports/server/services/prune-error-reports.ts";
+import { pruneQuestionSummaryDrafts } from "#src/features/question-summaries/server/services/prune-question-summary-drafts.ts";
 
 /** 失敗の内容の長さの上限。 */
 const MAX_ERROR_MESSAGE_LENGTH = 500;
@@ -126,6 +127,19 @@ export default defineWorkflow({
           // 文言には報告の本文が入りうるので、種類だけを出す。
           console.error(
             "対応済みの古い誤りの報告を消せなかった",
+            error instanceof Error ? error.name : typeof error
+          );
+          return null;
+        }
+      });
+      await step.do("古い AI の要約の下書きを消す", async () => {
+        try {
+          return await pruneQuestionSummaryDrafts(db, new Date());
+        } catch (error) {
+          // 消せなくても取り込みには関係しないので、実行は失敗にしない（次の実行で消す）。
+          // 文言には会議録の抜き出しが入りうるので、種類だけを出す。
+          console.error(
+            "古い AI の要約の下書きを消せなかった",
             error instanceof Error ? error.name : typeof error
           );
           return null;

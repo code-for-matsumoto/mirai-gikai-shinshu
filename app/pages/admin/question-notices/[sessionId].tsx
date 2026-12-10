@@ -10,6 +10,7 @@ import {
 } from "#src/features/question-notices/client/components/question-notice-publish-forms.tsx";
 import { QuestionNoticeDayList } from "#src/features/question-notices/client/components/question-notice-day-list.tsx";
 import { SpeakerLinkForms } from "#src/features/question-notices/client/components/speaker-link-forms.tsx";
+import { SessionSummaryList } from "#src/features/question-summaries/client/components/session-summary-list.tsx";
 import { SPEAKER_LINK_LABELS } from "#src/features/question-notices/shared/utils/question-notice-labels.ts";
 import type { Props } from "./[sessionId].server.ts";
 
@@ -19,6 +20,7 @@ export default function AdminQuestionNoticeSessionPage({
   draft,
   published,
   snapshots,
+  summaries,
   rosterMembers,
   now,
 }: Props) {
@@ -169,6 +171,20 @@ export default function AdminQuestionNoticeSessionPage({
         ) : (
           <p className="text-sm">この会期の発言通告は、公開していません。</p>
         )}
+      </section>
+
+      <section
+        aria-labelledby="question-summaries-heading"
+        className="space-y-2"
+      >
+        <h2 id="question-summaries-heading" className="text-lg font-bold">
+          質問の要約
+        </h2>
+        <SessionSummaryList
+          sessionId={session.id}
+          speakers={summaries.speakers}
+          orphans={summaries.orphans}
+        />
       </section>
 
       <section aria-labelledby="snapshots-heading" className="space-y-2">
