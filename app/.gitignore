@@ -13,3 +13,5 @@ dist
 # 通しのテスト（Playwright）の出力
 /test-results
 /playwright-report
+# AI の評価（pnpm ai:eval）の結果。基準（evals/baselines/）だけをコミットする
+/evals/results

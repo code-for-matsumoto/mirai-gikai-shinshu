@@ -43,6 +43,7 @@
       "!db/migrations",
       "!test-results",
       "!playwright-report",
+      "!evals/results",
       "!pnpm-lock.yaml"
     ]
   },
