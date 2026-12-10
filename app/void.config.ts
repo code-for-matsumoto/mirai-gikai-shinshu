@@ -1,4 +1,5 @@
 import { defineConfig } from "void/config";
+import { CLOUDFLARE_ACCOUNT_ID } from "./src/lib/cloudflare-account.ts";
 import { resolveDeployTarget, WORKER_NAMES } from "./src/lib/deploy-target.ts";
 import { LOGO_MARK_PATH, SITE_DESCRIPTION, SITE_NAME } from "./src/lib/site.ts";
 
@@ -51,7 +52,7 @@ export default defineConfig({
   },
   cloudflare: {
     // Code for Matsumoto のアカウント。
-    account_id: "acd3d33016372d50abaab9d692876781",
+    account_id: CLOUDFLARE_ACCOUNT_ID,
     name: WORKER_NAMES[deployTarget],
   },
 });

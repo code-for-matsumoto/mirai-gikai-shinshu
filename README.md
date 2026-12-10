@@ -27,6 +27,7 @@ AGPL-3.0 第5条 (a) に基づき、改変の内容と日付をここに記録�
 | 2026-12-10 | 移行先のアプリを Cloudflare Workers にデプロイする仕組みを追加（ステージングと本番を分ける設定、GitHub Actions、管理者を作るスクリプト） |
 | 2026-12-10 | 移行先のアプリに、長野県議会の用語集のページ（`/glossary`）を追加。県議会のしくみの入門と、議案の番号・議決の結果などの解説 |
 | 2026-12-10 | 移行先のアプリに、利用規約・プライバシーポリシー・免責事項・編集方針・訂正の履歴のページ（`/terms`・`/privacy`・`/disclaimer`・`/editorial-policy`・`/corrections`）を追加（文面は運営者の確認前の案）。フッターのリンクを整理 |
+| 2026-12-10 | 移行先のアプリに、LLM を Cloudflare AI Gateway 経由で呼ぶ土台を追加（Vercel AI SDK と OpenAI・Anthropic のプロバイダ。本家の Vercel AI Gateway・Langfuse は使わない） |
 
 今後、次の改変を予定しています。
 
