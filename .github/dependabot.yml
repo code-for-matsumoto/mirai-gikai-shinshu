@@ -1,0 +1,56 @@
+# 依存パッケージの更新を、週に1回 PR にする。
+# 対象は、移行先のアプリ（app/）と GitHub Actions。
+# 移行元（ルートのワークスペース。web/・admin/ など）は対象にしない。
+# PR の扱い方は AGENTS.md の「依存パッケージの更新」を参照。
+
+version: 2
+
+updates:
+  - package-ecosystem: "npm"
+    directory: "/app"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Tokyo"
+    open-pull-requests-limit: 5
+    # 公開から日が浅いバージョンは入れない。
+    # app/pnpm-workspace.yaml の minimumReleaseAge（3日）より長くしてある。
+    cooldown:
+      default-days: 4
+    groups:
+      # Void の本体と React 連携は、同じバージョンで上げる。
+      void:
+        patterns:
+          - "void"
+          - "@void/*"
+      # それ以外の minor・patch は1本にまとめる。major は1つずつ PR になる。
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # Void が入れている workerd と同じ版に固定している。Void を上げるときに手で合わせる。
+      - dependency-name: "miniflare"
+      # Void の雛形が指定している範囲（React Compiler 用）のまま使っている。Void を上げるときに手で合わせる。
+      - dependency-name: "oxc-transform-react"
+      # ルートの Biome と同じ版に固定している。移行元を消すまでは手で合わせる。
+      - dependency-name: "@biomejs/biome"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Tokyo"
+    groups:
+      actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
