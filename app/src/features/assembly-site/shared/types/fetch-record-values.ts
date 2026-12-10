@@ -13,6 +13,8 @@ export const FETCHED_PAGE_KINDS = [
   "schedule",
   // 議案の一覧（知事提出・議員提出・委員会提出）
   "bill_list",
+  // 請願・陳情の一覧（受理番号・件名・審査結果）
+  "petition_list",
   // 議員の紹介（3つの名簿へのリンク）
   "roster_index",
   // 党派別議員名簿

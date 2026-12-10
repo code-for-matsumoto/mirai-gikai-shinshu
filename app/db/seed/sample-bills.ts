@@ -22,7 +22,7 @@ import { assemblySessions, billDeliberationSteps, bills } from "../schema.ts";
  * 種類（予算・条例など）は、県が公表していないので件名から判断した。
  * 委員会への付託と委員会での採決は、一覧のページに載っていないので入れていない。
  * 議案は各定例会から十数件を選んだ（全件ではない）。下書きの議案を2件入れてある。
- * 請願・陳情は入れていない（請願者の氏名などを扱わないため）。
+ * 請願・陳情は、架空のものを db/seed/sample-petitions.ts で入れる（県議会サイトから写さない）。
  */
 
 const SITE = "https://www.pref.nagano.lg.jp/gikai";

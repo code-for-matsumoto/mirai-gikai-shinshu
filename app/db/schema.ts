@@ -5,6 +5,7 @@ export * from "./schema/assembly-site.ts";
 export * from "./schema/bill-explanations.ts";
 export * from "./schema/audit-logs.ts";
 export * from "./schema/bills.ts";
+export * from "./schema/petitions.ts";
 export * from "./schema/roster.ts";
 export * from "./schema/corrections.ts";
 export * from "./schema/smoke-checks.ts";

@@ -3,7 +3,7 @@ import { FIXTURE_URLS, readFixture } from "./fixtures/read-fixture.ts";
 import { parseSessionPage } from "./parse-session-page.ts";
 
 describe("parseSessionPage", () => {
-  it("令和8年11月定例会: 知事提出・議員提出の一覧と会期日程へのリンクを読む", () => {
+  it("令和8年11月定例会: 知事提出・議員提出の一覧と会期日程・請願・陳情へのリンクを読む", () => {
     const result = parseSessionPage(
       readFixture("r0811-session.html"),
       FIXTURE_URLS.r0811Session
@@ -17,6 +17,7 @@ describe("parseSessionPage", () => {
           { kind: "governor", url: FIXTURE_URLS.r0811Governor },
           { kind: "member", url: FIXTURE_URLS.r0811Member },
         ],
+        petitionListPageUrl: FIXTURE_URLS.r0811Petitions,
       },
     });
   });
@@ -46,6 +47,7 @@ describe("parseSessionPage", () => {
         { kind: "governor", url: FIXTURE_URLS.r0806Governor },
         { kind: "member", url: FIXTURE_URLS.r0806Member },
       ],
+      petitionListPageUrl: FIXTURE_URLS.r0806Petitions,
     });
   });
 
@@ -60,6 +62,7 @@ describe("parseSessionPage", () => {
         term: { kind: "regular", year: 2027, month: 2 },
         schedulePageUrl: null,
         billListPages: [],
+        petitionListPageUrl: null,
       },
     });
   });

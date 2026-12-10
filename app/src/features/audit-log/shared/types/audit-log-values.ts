@@ -13,6 +13,7 @@
  * - explanation_*: 議案の解説（ふつう／くわしく）の公開・更新・非公開
  * - correction_added・preview_*: 議案の訂正の記録、プレビューの URL
  * - roster_*: 名簿の版の公開・「公開しない」
+ * - petition_*: 請願・陳情の公開の状態の変更
  */
 export const AUDIT_LOG_ACTIONS = [
   "admin_created",
@@ -35,9 +36,16 @@ export const AUDIT_LOG_ACTIONS = [
   "preview_deleted",
   "roster_published",
   "roster_discarded",
+  "petition_published",
+  "petition_unpublished",
 ] as const;
 export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
 
 /** 何に対してか。解説・訂正・プレビューは、その議案（bill）を対象にする。 */
-export const AUDIT_LOG_TARGET_TYPES = ["admin", "bill", "roster"] as const;
+export const AUDIT_LOG_TARGET_TYPES = [
+  "admin",
+  "bill",
+  "roster",
+  "petition",
+] as const;
 export type AuditLogTargetType = (typeof AUDIT_LOG_TARGET_TYPES)[number];

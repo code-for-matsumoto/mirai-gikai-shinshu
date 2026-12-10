@@ -77,3 +77,16 @@ export const BILL_ONLY_PUBLISH_CHECKLIST: readonly PublishChecklistItem[] =
   PUBLISH_CHECKLIST.filter((item) =>
     (BILL_ONLY_CHECKLIST_NUMBERS as readonly number[]).includes(item.number)
   );
+
+/**
+ * 請願・陳情（受理番号・件名・結果・出典）を公開するときに見る項目の番号（#22）。
+ * 議案の基本情報と同じ 1・3・5 に、件名に私人の名前が入っていないかを見る 6 を足す。
+ * 文書の「請願・陳情を公開するとき」と同じにする（publish-checklist.test.ts で照らし合わせる）。
+ */
+export const PETITION_CHECKLIST_NUMBERS = [1, 3, 5, 6] as const;
+
+/** 請願・陳情を公開するときに確かめる項目。 */
+export const PETITION_PUBLISH_CHECKLIST: readonly PublishChecklistItem[] =
+  PUBLISH_CHECKLIST.filter((item) =>
+    (PETITION_CHECKLIST_NUMBERS as readonly number[]).includes(item.number)
+  );

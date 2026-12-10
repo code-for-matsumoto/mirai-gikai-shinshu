@@ -6,6 +6,8 @@ import type {
   billChangeCandidates,
   billExplanations,
   bills,
+  petitionChangeCandidates,
+  petitions,
 } from "../../db/schema.ts";
 
 /**
@@ -24,6 +26,8 @@ type Schema = {
   bills: typeof bills;
   billChangeCandidates: typeof billChangeCandidates;
   billExplanations: typeof billExplanations;
+  petitions: typeof petitions;
+  petitionChangeCandidates: typeof petitionChangeCandidates;
 };
 
 export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
@@ -117,6 +121,35 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
         sourceUrl: SOURCE_URL,
       }))
     );
+
+    // 請願・陳情（e2e/admin-petitions.e2e.ts）。件名は架空のもの。請願者の名前は持たない。
+    const petition = (number: number, title: string, published: boolean) => ({
+      sessionId: session.id,
+      kind: "chinjo" as const,
+      number,
+      title,
+      sourceUrl: "https://example.com/e2e/petitions.html",
+      publishStatus: published ? ("published" as const) : ("draft" as const),
+    });
+    const createdPetitions = await db
+      .insert(schema.petitions)
+      .values([
+        // 「下書きを確かめて公開する」のテストに使う。
+        petition(991, "通しのテスト用の陳情（下書き）", false),
+        // 「変更の候補を反映する」のテストに使う。
+        petition(992, "通しのテスト用の陳情（候補あり）", true),
+        // 編集の画面のアクセシビリティの点検に使う（公開しない）。
+        petition(993, "通しのテスト用の陳情（点検）", false),
+      ])
+      .returning();
+    await db.insert(schema.petitionChangeCandidates).values({
+      petitionId: createdPetitions[1].id,
+      changes: [
+        { field: "result" as const, from: null, to: "adopted" },
+        { field: "decidedOn" as const, from: null, to: "2020-08-20" },
+      ],
+      sourceUrl: "https://example.com/e2e/petitions.html",
+    });
 
     // 「名簿の下書きを公開する」のテストに使う。公開している架空の名簿に1人足した版。
     await seedSampleRosterDraft(db);

@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   BILL_ONLY_CHECKLIST_NUMBERS,
   BILL_ONLY_PUBLISH_CHECKLIST,
+  PETITION_CHECKLIST_NUMBERS,
+  PETITION_PUBLISH_CHECKLIST,
   PUBLISH_CHECKLIST,
 } from "./publish-checklist.ts";
 
@@ -31,14 +33,17 @@ function readDocumentItems(): {
     }));
 }
 
-/** 文書の「解説のない議案を公開するとき」に書いてある項目の番号を読む。 */
-function readDocumentBillOnlyNumbers(): number[] {
+/** 文書の節（「### 見出し」）に書いてある「項目 1・3・5 だけ」の番号を読む。 */
+function readDocumentSectionNumbers(heading: string): number[] {
   const markdown = readFileSync(DOC_PATH, "utf8");
-  const section =
-    markdown.split("### 解説のない議案を公開するとき")[1]?.split("\n## ")[0] ??
-    "";
+  const section = markdown.split(`### ${heading}`)[1]?.split(/\n##+ /)[0] ?? "";
   const match = section.match(/項目\s*([\d・]+)\s*だけ/);
   return match ? match[1].split("・").map(Number) : [];
+}
+
+/** 文書の「解説のない議案を公開するとき」に書いてある項目の番号を読む。 */
+function readDocumentBillOnlyNumbers(): number[] {
+  return readDocumentSectionNumbers("解説のない議案を公開するとき");
 }
 
 describe("PUBLISH_CHECKLIST", () => {
@@ -69,6 +74,20 @@ describe("BILL_ONLY_PUBLISH_CHECKLIST", () => {
   it("全体の一覧から、同じ文の項目を取り出す", () => {
     expect(BILL_ONLY_PUBLISH_CHECKLIST.map((item) => item.number)).toEqual([
       ...BILL_ONLY_CHECKLIST_NUMBERS,
+    ]);
+  });
+});
+
+describe("PETITION_PUBLISH_CHECKLIST", () => {
+  it("docs/shinshu/publish-checklist.md の「請願・陳情を公開するとき」と同じ項目", () => {
+    expect(readDocumentSectionNumbers("請願・陳情を公開するとき")).toEqual([
+      ...PETITION_CHECKLIST_NUMBERS,
+    ]);
+  });
+
+  it("全体の一覧から、同じ文の項目を取り出す", () => {
+    expect(PETITION_PUBLISH_CHECKLIST.map((item) => item.number)).toEqual([
+      ...PETITION_CHECKLIST_NUMBERS,
     ]);
   });
 });

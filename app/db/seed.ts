@@ -3,6 +3,7 @@ import { hashPassword } from "better-auth/crypto";
 import { defineSeed } from "void/seed";
 import type { smokeChecks } from "./schema.ts";
 import { seedSampleBills } from "./seed/sample-bills.ts";
+import { seedSamplePetitions } from "./seed/sample-petitions.ts";
 import { seedSampleRoster } from "./seed/sample-roster.ts";
 import { seedSampleExplanations } from "./seed/sample-explanations.ts";
 
@@ -29,6 +30,8 @@ export default defineSeed<{
 
   // 公開ページを確かめるための会期と議案（db/seed/sample-bills.ts）。
   await seedSampleBills(db);
+  // 架空の請願・陳情（db/seed/sample-petitions.ts）。会期は上の議案の初期データのもの。
+  await seedSamplePetitions(db);
   // 解説と訂正の見本（db/seed/sample-explanations.ts）。
   await seedSampleExplanations(db, LOCAL_ADMIN);
 

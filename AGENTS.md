@@ -37,7 +37,7 @@
 | `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る。`02.preview-headers.ts` が解説のプレビュー（`/preview/`）をキャッシュさせず、検索エンジンに載せないようにする |
 | `workflows/` | Cloudflare Workflows |
 | `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
-| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`） |
+| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`） |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
@@ -75,7 +75,7 @@ feature の中は、動く場所で分ける。要るものだけ作る。
 - 公開ページは `*.server.ts` で `export const revalidate = <秒>` を指定する。値は数値をそのまま書く（`60 * 5` のような式は無視される）。内容を更新する action では、`void/isr` の `revalidate({ paths })` でキャッシュを消す
 - エッジキャッシュは、ローカル（`pnpm dev`・`pnpm preview`）では働かない。デプロイ先で確かめる
 - `revalidate({ paths })` が消すのは、共有の保存先と、その処理が動いた拠点のエッジキャッシュだけ。ほかの拠点には、`revalidate` に指定した秒数まで古いページが残る。Workflow は利用者と別の拠点で動くことがあり、ステージングでは、Workflow が消したあとも東京の拠点に古いページが残った。`revalidate` の秒数は「古いまま見えてよい最長の時間」として決める
-- 公開ページの URL には DB の id を使わず、県議会が使う区切りから作る（会期は `/sessions/2026-11-regular`、議案は `/sessions/2026-11-regular/bills/governor-1`。`assembly-session-slug.ts`・`bill-slug.ts`）。取り込みをやり直して id が変わっても、URL が変わらないようにするため
+- 公開ページの URL には DB の id を使わず、県議会が使う区切りから作る（会期は `/sessions/2026-11-regular`、議案は `/sessions/2026-11-regular/bills/governor-1`、請願・陳情は `/sessions/2026-11-regular/petitions/chin-806`。`assembly-session-slug.ts`・`bill-slug.ts`・`petition-slug.ts`）。取り込みをやり直して id が変わっても、URL が変わらないようにするため
 - 議員のページの URL は、ふりがなのローマ字の「姓-名」（`/members/aoki-takashi`。`roster/shared/utils/member-slug.ts`）。一度決めた slug は、同じ人（氏名とふりがなの組が同じ）には次の版でも使う。同じ読みの別の人には、後から出た人に `-2`・`-3` を付ける。氏名が変わると別の人として新しい URL になり、名簿から外れた議員のページは 404 になる。選挙区は、県議会サイトの名簿のアンカーの名前を使う（`/members#district-naganosi`）
 - 公開ページでクエリを読むとき（会期のページの絞り込み `?kind=`・`?result=` など）は、読むクエリの名前を `void.config.ts` の `routing.revalidateQueryAllowlist` に入れる。入れないと、キャッシュの鍵からクエリが外れ、別の条件のページが返る
 - `db/schema/` か `auth.ts` を変えたら、`pnpm db:generate` でマイグレーションを作ってコミットする。Better Auth のテーブルも同じマイグレーションに入る
@@ -249,6 +249,15 @@ pnpm test
 - **県のサイトの形が変わったら:** `fetch_records` の `outcome = 'unreadable'` の行の `error_kind` と `error_message` に、どのページのどこで読めなかったかが残る。読み取りは `shared/utils/parse-*.ts`（表や見出しを探す規則）と `html-outline.ts`（HTML の読み取り）にある。直したら、実物から切り出した HTML を `shared/utils/fixtures/` に足してテストする。テストから県のサイトにアクセスしない（取得の関数は `PageFetcher` で差し替える）。手順は `docs/shinshu/recovery-procedure.md` の3
 - `nagano.gijiroku.com`（会議録検索システム）は robots.txt が禁止しているので、対象にしない
 
+### 請願・陳情
+
+- **流れ:** 議案と同じ実行（`target = 'bills'`）の中で、会期のページの「請願・陳情（〇年〇月定例会）」のリンクから、請願・陳情の一覧のページ（`pageKind = 'petition_list'`）を読む（`server/services/assembly-site-import.ts` の `readPetitionListPage`）。上限は1回4ページ（`MAX_PETITION_PAGES_PER_RUN`）で、議案の24ページとは別に数える（`ImportRunResult.petitionPages`）
+- **読むもの:** 表の見出しが「受理番号」「件名」「審査結果」の列だけを、見出しの名前で選んで読む（`shared/utils/parse-petition-list-page.ts`）。請願者・陳情者・紹介議員の列と、「地方自治法第125条の規定による措置」の節（請願者の名前と住所が載る）は読まない。決まった日は、表の上の「…令和8年7月3日決定」（取下げは「…許可」）から付ける。「令和7年11月定例会付託分」の表は、その会期の請願・陳情として取り込む（DB にない会期のものは取り込まず、記録の `skippedSessions` に残す）
+- **持つもの**（`db/schema/petitions.ts`）: 会期・区分（請願・陳情）・受理番号・件名・付託された委員会（県のページにないので、管理者が手で入れる）・審査の結果（採択・不採択・継続審査・取下げ・審議未了。空は審査中）・決まった日・出典・公開の状態。請願者・陳情者の名前と住所、紹介議員は持たない。fixtures でも請願者の欄は「（請願者の欄）」に置き換え、テストではそこを目印（`fixtures/petitioner-marker.ts`）に戻して、DB・取得の記録・読み取りの結果のどこにも出ないことを確かめる
+- **取り込みの決まり**（`shared/utils/plan-petition-import.ts`）: 議案と同じ。新しいものは下書き、下書きは読んだ内容で更新、公開済みは `petition_change_candidates` に違いを残す。管理者が件名を直すと `petitions.title_set_manually` が立ち、以後の取り込みで件名を戻さない（件名に私人の名前があったときに「（個人名を省略）」にするため。編集の基準の A9）。結果は、空（審査中）では消さず、DB の決まった日より前のもので戻さない
+- **公開ページ:** `/sessions/[sessionSlug]/petitions`（会期ごとの一覧）・`/sessions/[sessionSlug]/petitions/[petitionSlug]`（1件）。会期のページに件数とリンクを出す。件名・番号・結果・日付と出典のリンク・最終確認日だけを出し、請願・陳情の本文（願意）は写さない。公開・非公開・保存・候補の反映のあとに、`petitions/shared/utils/public-petition-paths.ts` の URL のキャッシュを消す。更新情報のフィード（`/feed.xml`）とトップの「最近の更新」には載せない
+- **操作の記録:** 公開・非公開（まとめての公開も、1件ずつ）は、議案と同じく `audit_logs` に残す（`petition_published`・`petition_unpublished`、対象は `petition`。対象の文は受理番号と件名。`petitions/shared/utils/petition-audit-entries.ts`）。実際に状態が変わったものだけを残す
+
 ### 名簿（会派・議員・委員会）
 
 - **流れ:** `crons/fetch-roster.ts`（1日1回、日本時間 12:10）か、「取り込み」の画面の「名簿を読む」（API の本文に `target: "roster"`）が、同じ `workflows/fetch-assembly-site.ts` を起動する（`assembly_site_import_runs.target = 'roster'`）。議員の紹介（`ROSTER_INDEX_URL`）→ 選挙区別・党派別・委員会別議員名簿の順に、リンクの文字で辿る。取得・記録・`unreadable` の扱いは議案と同じ（`readPage`・`PageFetcher`・`fetch_records`）。上限は1回4ページ（`MAX_ROSTER_PAGES_PER_RUN`）で、議案の24ページとは別。議案の取り込みと同時には手で起動しない
@@ -269,17 +278,19 @@ pnpm test
 | `/admin/bills` | 議案の一覧（会期・公開の状態・種類で絞る）。選んだ下書き、または会期の下書きを全部、公開する（確認の画面で、確かめる項目にチェックする） |
 | `/admin/bills/[id]` | 議案の編集・審議の経過・確かめる項目つきの公開／非公開・その議案の変更の候補・解説（ふつう／くわしく）の状態と公開の履歴・プレビューの URL・訂正の記録 |
 | `/admin/bills/[id]/explanations/[level]` | 解説の編集・公開する前に確かめる項目つきの公開・非公開に戻す（`level` は `standard`（ふつう）か `detailed`（くわしく）） |
+| `/admin/petitions` | 請願・陳情の一覧（会期・公開の状態・区分で絞る）。選んだ下書き、または会期の下書きを全部、公開する（確かめる項目 1・3・5・6）。判断待ちの変更の候補の反映／反映しない |
+| `/admin/petitions/[id]` | 請願・陳情の編集（件名・付託された委員会・結果・決まった日・出典）・確かめる項目つきの公開／非公開・その請願・陳情の変更の候補 |
 | `/admin/sessions`・`/admin/sessions/[id]` | 会期の一覧と編集（種別・年・月・回次・日程・出典） |
 | `/admin/imports` | 取り込みの起動（開会中の会期／会期を指定／名簿）、最近の実行、取得の記録（失敗したものだけにも絞れる） |
 | `/admin/roster` | 名簿の下書きの版（公開している版との違い・確かめてほしいこと・中身の全部）の公開／公開しない、版の記録 |
 | `/admin/users` | 管理者の一覧・追加・停止・再開、ほかの管理者の2要素認証を外す・仮のパスワードを設定し直す |
 | `/admin/account` | 自分のパスワードの変更、2要素認証の設定・解除・バックアップコードの作り直し |
-| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿の公開と非公開、訂正の記録の追加、プレビューの URL） |
+| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL） |
 | `/admin/smoke-check` | 疎通確認（仮） |
 
 - **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
-- **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
-- **操作の記録:** 管理者の操作、議案・解説・名簿の公開と非公開、訂正の記録の追加、プレビューの URL の作成・作り直し・削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正の本文・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
+- **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
+- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL の作成・作り直し・削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正の本文・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
 - **操作のあとの知らせ:** action は `redirectWithNotice` で同じ画面に戻し、知らせ（件数など）を URL のクエリで渡す。文言は `src/features/admin/shared/utils/admin-notice.ts`
 - **変更の候補の反映**（`assembly-site/server/repositories/change-candidate-repository.ts` の `applyChangeCandidates`）: 候補の「変更前」が議案のいまの値と同じときだけ、候補の変更をまとめて書く（議決日と議決の結果は一緒に）。違えば反映せず、候補を残して知らせる。書き込みは1回の `db.batch` で、SQL の条件でも「変更前」を確かめる（同時に直されたときに上書きしないため）
 - **「反映しない」:** 確認の画面をはさみ、「反映しないとした候補」から取り消せる（判断待ちに戻す。その議案にすでに判断待ちの候補があれば、「反映しない」の記録だけを消す。同じ違いが、また候補に出るようになる）

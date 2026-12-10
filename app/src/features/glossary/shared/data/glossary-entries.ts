@@ -178,6 +178,16 @@ export const GLOSSARY_ENTRIES: readonly GlossaryEntry[] = [
       "請願や陳情を出した人が、結論が出る前に、自分からそれを引っこめることです。取り下げられた請願や陳情は、採択か不採択かが決まらないまま終わります。長野県議会のサイトでは、請願・陳情の審査結果の欄に「取下げ」と書かれます。",
     related: ["seigan", "chinjo"],
   },
+  {
+    slug: "shingi-miryo",
+    term: "審議未了",
+    reading: "しんぎみりょう",
+    category: "results",
+    aliases: ["審査未了"],
+    description:
+      "議案や請願・陳情の審査が終わらないまま、結論が出ずに終わることです。継続審査になっていたものも、議員の任期が終わると、審議未了として終わります。長野県議会のサイトでは、請願・陳情の審査結果の欄に「審議未了」と書かれることがあります。",
+    related: ["keizoku-shinsa", "seigan", "chinjo"],
+  },
 
   // --- 議会のしくみ ---
   {
