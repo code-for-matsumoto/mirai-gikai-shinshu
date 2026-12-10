@@ -3,4 +3,5 @@
 export * from "./schema/assembly-sessions.ts";
 export * from "./schema/assembly-site.ts";
 export * from "./schema/bills.ts";
+export * from "./schema/roster.ts";
 export * from "./schema/smoke-checks.ts";

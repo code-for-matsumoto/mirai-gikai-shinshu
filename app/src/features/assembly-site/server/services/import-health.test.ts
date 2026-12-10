@@ -26,11 +26,13 @@ beforeEach(async () => {
 function run(
   id: string,
   status: "running" | "succeeded" | "failed",
-  startedAt: string
+  startedAt: string,
+  target: "bills" | "roster" = "bills"
 ) {
   return {
     workflowInstanceId: id,
     trigger: "cron" as const,
+    target,
     status,
     startedAt,
     finishedAt: status === "running" ? null : startedAt.replace(":00Z", ":30Z"),
@@ -59,12 +61,58 @@ describe("findLatestSucceededImportRun", () => {
         run("c", "failed", "2026-12-10T08:00:00Z"),
       ]);
     expect(
-      (await findLatestSucceededImportRun(testDb.db))?.workflowInstanceId
+      (await findLatestSucceededImportRun(testDb.db, "bills"))
+        ?.workflowInstanceId
     ).toBe("b");
   });
 
   it("完了した実行がなければ null", async () => {
-    expect(await findLatestSucceededImportRun(testDb.db)).toBeNull();
+    expect(await findLatestSucceededImportRun(testDb.db, "bills")).toBeNull();
+  });
+
+  it("名簿の実行は、議案の取り込みの完了に数えない", async () => {
+    await testDb.db
+      .insert(assemblySiteImportRuns)
+      .values([
+        run("a", "succeeded", "2026-12-08T08:00:00Z"),
+        run("r", "succeeded", "2026-12-10T03:10:00Z", "roster"),
+      ]);
+    expect(
+      (await findLatestSucceededImportRun(testDb.db, "bills"))
+        ?.workflowInstanceId
+    ).toBe("a");
+    expect(
+      (await findLatestSucceededImportRun(testDb.db, "roster"))
+        ?.workflowInstanceId
+    ).toBe("r");
+  });
+});
+
+describe("loadImportHealth（議案と名簿を分けて見る）", () => {
+  it("名簿の実行が完了していても、議案の取り込みが長く完了していなければ知らせる", async () => {
+    await testDb.db
+      .insert(assemblySiteImportRuns)
+      .values([
+        run("a", "succeeded", "2026-12-08T08:00:00Z"),
+        run("r", "succeeded", "2026-12-10T03:10:00Z", "roster"),
+      ]);
+    const health = await loadImportHealth(testDb.db, NOW);
+    expect(health.issues.map((issue) => issue.kind)).toEqual([
+      "no_recent_success",
+    ]);
+  });
+
+  it("名簿の取り込みの失敗は、議案の失敗とは別に知らせる", async () => {
+    await testDb.db
+      .insert(assemblySiteImportRuns)
+      .values([
+        run("a", "succeeded", "2026-12-10T08:00:00Z"),
+        run("r", "failed", "2026-12-10T03:10:00Z", "roster"),
+      ]);
+    const health = await loadImportHealth(testDb.db, NOW);
+    expect(health.issues).toMatchObject([
+      { kind: "latest_roster_run_failed", level: "warning" },
+    ]);
   });
 });
 

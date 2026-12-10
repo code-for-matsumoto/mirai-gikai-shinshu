@@ -86,9 +86,50 @@ describe("startAssemblySiteImport", () => {
       }
     );
     expect(result).toEqual({ ok: true, workflowInstanceId: "run-1" });
-    expect(created).toEqual([{ id: "run-1", terms: TERMS }]);
+    expect(created).toEqual([{ id: "run-1", target: "bills", terms: TERMS }]);
     const [run] = await findRecentImportRuns(testDb.db);
-    expect(run).toMatchObject({ trigger: "admin", status: "running" });
+    expect(run).toMatchObject({
+      trigger: "admin",
+      target: "bills",
+      status: "running",
+    });
+  });
+
+  it("名簿の取り込みを起動する。会期の指定は渡さない", async () => {
+    const created: unknown[] = [];
+    await startAssemblySiteImport(
+      testDb.db,
+      { target: "roster", terms: TERMS },
+      {
+        create: async (input) => {
+          created.push(input);
+        },
+        newId: () => "run-roster",
+      }
+    );
+    expect(created).toEqual([
+      { id: "run-roster", target: "roster", terms: undefined },
+    ]);
+    const [run] = await findRecentImportRuns(testDb.db);
+    expect(run).toMatchObject({ target: "roster", terms: null });
+  });
+
+  it("名簿の取り込みが実行中なら、会期と議案の取り込みも起動しない", async () => {
+    await recordImportRunStarted(testDb.db, {
+      workflowInstanceId: "roster-1",
+      trigger: "cron",
+      target: "roster",
+      terms: null,
+    });
+    const result = await startAssemblySiteImport(
+      testDb.db,
+      {},
+      { create: async () => {} }
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      running: { workflowInstanceId: "roster-1", target: "roster" },
+    });
   });
 
   it("実行中のものがあれば起動しない（定期実行が動いているときも）", async () => {

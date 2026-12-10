@@ -19,6 +19,12 @@ describe("describeImportTerms", () => {
     expect(describeImportTerms(null)).toBe("開会中と閉会直後の会期");
     expect(describeImportTerms([])).toBe("開会中と閉会直後の会期");
   });
+
+  it("名簿の取り込みなら、名簿と書く", () => {
+    expect(describeImportTerms(null, "roster")).toBe(
+      "会派・議員・委員会の名簿"
+    );
+  });
 });
 
 describe("describeImportRunResult", () => {
@@ -29,6 +35,23 @@ describe("describeImportRunResult", () => {
     expect(
       describeImportRunResult({ pages: 24, sessions: 4, skipped: 2 })
     ).toBe("24ページを取得・会期4件・上限を超えて読まなかったページ2件");
+  });
+
+  it("名簿の取り込みの結果を文にする", () => {
+    expect(
+      describeImportRunResult({
+        pages: 4,
+        roster: "create",
+        warnings: 2,
+        skipped: 0,
+      })
+    ).toBe("4ページを取得・名簿の下書きを作成・確かめてほしいこと2件");
+    expect(
+      describeImportRunResult({ pages: 4, roster: "unchanged", warnings: 0 })
+    ).toBe("4ページを取得・名簿は公開中のものと同じ");
+    expect(describeImportRunResult({ pages: 2, roster: null })).toBe(
+      "2ページを取得・名簿を読めなかったため、版を作らなかった"
+    );
   });
 
   it("結果がなければ null", () => {
@@ -81,6 +104,23 @@ describe("describeFetchSummary", () => {
     expect(describeFetchSummary("schedule", { updated: [] })).toBe(
       "日程は変わらず"
     );
+  });
+
+  it("名簿のページの結果を文にする", () => {
+    expect(
+      describeFetchSummary("faction_roster", {
+        asOf: "2026-08-12",
+        factions: 6,
+        members: 57,
+      })
+    ).toBe("令和8年8月12日現在・会派6（無所属を含む）・議員57人");
+    expect(
+      describeFetchSummary("district_roster", { districts: 23, members: 57 })
+    ).toBe("選挙区23・議員57人");
+    expect(describeFetchSummary("committee_roster", { committees: 9 })).toBe(
+      "委員会9"
+    );
+    expect(describeFetchSummary("roster_index", {})).toBeNull();
   });
 
   it("summary がなければ null", () => {

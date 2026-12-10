@@ -37,7 +37,7 @@
 | `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る |
 | `workflows/` | Cloudflare Workflows |
 | `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
-| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`） |
+| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`） |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
@@ -76,6 +76,7 @@ feature の中は、動く場所で分ける。要るものだけ作る。
 - エッジキャッシュは、ローカル（`pnpm dev`・`pnpm preview`）では働かない。デプロイ先で確かめる
 - `revalidate({ paths })` が消すのは、共有の保存先と、その処理が動いた拠点のエッジキャッシュだけ。ほかの拠点には、`revalidate` に指定した秒数まで古いページが残る。Workflow は利用者と別の拠点で動くことがあり、ステージングでは、Workflow が消したあとも東京の拠点に古いページが残った。`revalidate` の秒数は「古いまま見えてよい最長の時間」として決める
 - 公開ページの URL には DB の id を使わず、県議会が使う区切りから作る（会期は `/sessions/2026-11-regular`、議案は `/sessions/2026-11-regular/bills/governor-1`。`assembly-session-slug.ts`・`bill-slug.ts`）。取り込みをやり直して id が変わっても、URL が変わらないようにするため
+- 議員のページの URL は、ふりがなのローマ字の「姓-名」（`/members/aoki-takashi`。`roster/shared/utils/member-slug.ts`）。一度決めた slug は、同じ人（氏名とふりがなの組が同じ）には次の版でも使う。同じ読みの別の人には、後から出た人に `-2`・`-3` を付ける。氏名が変わると別の人として新しい URL になり、名簿から外れた議員のページは 404 になる。選挙区は、県議会サイトの名簿のアンカーの名前を使う（`/members#district-naganosi`）
 - 公開ページでクエリを読むとき（会期のページの絞り込み `?kind=`・`?result=` など）は、読むクエリの名前を `void.config.ts` の `routing.revalidateQueryAllowlist` に入れる。入れないと、キャッシュの鍵からクエリが外れ、別の条件のページが返る
 - `db/schema/` か `auth.ts` を変えたら、`pnpm db:generate` でマイグレーションを作ってコミットする。Better Auth のテーブルも同じマイグレーションに入る
 
@@ -232,6 +233,15 @@ pnpm test
 - **県のサイトの形が変わったら:** `fetch_records` の `outcome = 'unreadable'` の行の `error_kind` と `error_message` に、どのページのどこで読めなかったかが残る。読み取りは `shared/utils/parse-*.ts`（表や見出しを探す規則）と `html-outline.ts`（HTML の読み取り）にある。直したら、実物から切り出した HTML を `shared/utils/fixtures/` に足してテストする。テストから県のサイトにアクセスしない（取得の関数は `PageFetcher` で差し替える）。手順は `docs/shinshu/recovery-procedure.md` の3
 - `nagano.gijiroku.com`（会議録検索システム）は robots.txt が禁止しているので、対象にしない
 
+### 名簿（会派・議員・委員会）
+
+- **流れ:** `crons/fetch-roster.ts`（1日1回、日本時間 12:10）か、「取り込み」の画面の「名簿を読む」（API の本文に `target: "roster"`）が、同じ `workflows/fetch-assembly-site.ts` を起動する（`assembly_site_import_runs.target = 'roster'`）。議員の紹介（`ROSTER_INDEX_URL`）→ 選挙区別・党派別・委員会別議員名簿の順に、リンクの文字で辿る。取得・記録・`unreadable` の扱いは議案と同じ（`readPage`・`PageFetcher`・`fetch_records`）。上限は1回4ページ（`MAX_ROSTER_PAGES_PER_RUN`）で、議案の24ページとは別。議案の取り込みと同時には手で起動しない
+- **持つもの:** 氏名・ふりがな・選挙区・会派と会派の役職・委員会と委員会の役職・県議会サイトのその議員の紹介のページの URL だけ（`db/schema/roster.ts`）。顔写真・連絡先・住所・電話・メール・生年月日・経歴・個人のサイトは、読まない・持たない・出さない。選挙区別議員名簿の連絡先の列も読まない。fixtures にも残さない（氏名は残してよい）
+- **版:** 3つの名簿をそろえて、1つの「版」（`roster_snapshots`）を作る。版は時点（党派別議員名簿の「〇年〇月〇日現在」、ほかの名簿の更新日）と出典を持つ。取り込みは下書きの版だけを作り、管理者が `/admin/roster` で確かめて公開する。公開した版は書き換えない。古い版も残し、議員のページの「会派の所属の記録」に使う
+- **変わったかの判定**（`roster/shared/utils/decide-roster-snapshot.ts`）: 版の中身のハッシュ（slug とページの更新日は含めない）を、いま公開している版・判断待ちの下書き・「公開しない」とした版と比べる。同じなら版を作らず、`last_confirmed_at`（公開ページの「最終確認日」）だけを更新する。違えば下書きを作る（古い下書きは消す。下書きは1つまで）。名簿のどれかを読めなければ版を作らない
+- **名簿どうしの食い違い**（人数が合わない・氏名が見つからない・略称が違うなど）は止めずに版の `warnings` に残し、管理画面に出す（`assembly-site/shared/utils/build-roster-content.ts`）。議員は選挙区別議員名簿を基にし、会派は党派別、委員会は委員会別の名簿から氏名でつなぐ
+- **公開ページ:** `/factions`・`/members`・`/members/[memberSlug]`・`/committees`。名簿の事実だけを出し、議員を評価したり順位を付けたりしない。時点・出典・最終確認日を出す。公開したら `roster/shared/utils/public-roster-paths.ts` の URL のキャッシュを消す（前の版にいた議員のページも）
+
 ## 管理画面
 
 運営者（2〜3人）が、会期中は毎日使う。`app/pages/admin/` に画面、`app/src/features/admin/` に共通の部品を置く。
@@ -243,10 +253,11 @@ pnpm test
 | `/admin/bills` | 議案の一覧（会期・公開の状態・種類で絞る）。選んだ下書き、または会期の下書きを全部、公開する |
 | `/admin/bills/[id]` | 議案の編集・審議の経過・公開／非公開・その議案の変更の候補 |
 | `/admin/sessions`・`/admin/sessions/[id]` | 会期の一覧と編集（種別・年・月・回次・日程・出典） |
-| `/admin/imports` | 取り込みの起動（開会中の会期／会期を指定）、最近の実行、取得の記録（失敗したものだけにも絞れる） |
+| `/admin/imports` | 取り込みの起動（開会中の会期／会期を指定／名簿）、最近の実行、取得の記録（失敗したものだけにも絞れる） |
+| `/admin/roster` | 名簿の下書きの版（公開している版との違い・確かめてほしいこと・中身の全部）の公開／公開しない、版の記録 |
 | `/admin/smoke-check` | 疎通確認（仮） |
 
-- **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開）は `confirm` で確認の画面をはさむ
+- **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない）は `confirm` で確認の画面をはさむ
 - **操作のあとの知らせ:** action は `redirectWithNotice` で同じ画面に戻し、知らせ（件数など）を URL のクエリで渡す。文言は `src/features/admin/shared/utils/admin-notice.ts`
 - **変更の候補の反映**（`assembly-site/server/repositories/change-candidate-repository.ts` の `applyChangeCandidates`）: 候補の「変更前」が議案のいまの値と同じときだけ、候補の変更をまとめて書く（議決日と議決の結果は一緒に）。違えば反映せず、候補を残して知らせる。書き込みは1回の `db.batch` で、SQL の条件でも「変更前」を確かめる（同時に直されたときに上書きしないため）
 - **「反映しない」:** 確認の画面をはさみ、「反映しないとした候補」から取り消せる（判断待ちに戻す。その議案にすでに判断待ちの候補があれば、「反映しない」の記録だけを消す。同じ違いが、また候補に出るようになる）

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   decodeEntities,
   normalizeSpace,
+  type OutlineCell,
   parseHtmlOutline,
   resolveLink,
+  toTableGrid,
 } from "./html-outline.ts";
 
 describe("decodeEntities", () => {
@@ -107,5 +109,57 @@ describe("resolveLink", () => {
   it("http(s) 以外は null", () => {
     expect(resolveLink("mailto:a@example.com", page)).toBeNull();
     expect(resolveLink("javascript:void(0)", page)).toBeNull();
+  });
+});
+
+describe("parseHtmlOutline: 名簿の表", () => {
+  it("rowspan・colspan が 2 以上のときだけ、セルに持たせる", () => {
+    const table = parseHtmlOutline(
+      '<table><tr><td rowspan="2">長野市</td><td colspan="1">11</td><td colspan="2">埋橋</td></tr></table>'
+    ).find((item) => item.type === "table");
+    expect(table).toEqual({
+      type: "table",
+      rows: [
+        [
+          { text: "長野市", header: false, links: [], rowSpan: 2 },
+          { text: "11", header: false, links: [] },
+          { text: "埋橋", header: false, links: [], colSpan: 2 },
+        ],
+      ],
+    });
+  });
+
+  it("姓と名の間をあける span（space_lft）を、空白にする", () => {
+    expect(
+      parseHtmlOutline('<p>うずはし<span class="space_lft1">し</span>げと</p>')
+    ).toEqual([{ type: "text", text: "うずはし しげと" }]);
+  });
+});
+
+describe("toTableGrid", () => {
+  function cell(text: string, spans: Partial<OutlineCell> = {}): OutlineCell {
+    return { text, header: false, links: [], ...spans };
+  }
+
+  it("rowspan・colspan を広げ、広がった先にも同じセルを入れる", () => {
+    const district = cell("長野市", { rowSpan: 2 });
+    const wide = cell("見出し", { colSpan: 2 });
+    const grid = toTableGrid([
+      [wide, cell("x")],
+      [district, cell("埋橋"), cell("改革信")],
+      [cell("風間"), cell("自民党")],
+    ]);
+    expect(grid.map((row) => row.map((entry) => entry?.text))).toEqual([
+      ["見出し", "見出し", "x"],
+      ["長野市", "埋橋", "改革信"],
+      ["長野市", "風間", "自民党"],
+    ]);
+    expect(grid[1][0]).toBe(grid[2][0]);
+  });
+
+  it("表の行数を超える rowspan は、表の終わりで打ち切る", () => {
+    const grid = toTableGrid([[cell("a", { rowSpan: 5 }), cell("b")]]);
+    expect(grid).toHaveLength(1);
+    expect(grid[0].map((entry) => entry?.text)).toEqual(["a", "b"]);
   });
 });

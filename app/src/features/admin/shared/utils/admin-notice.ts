@@ -17,6 +17,8 @@ export const ADMIN_NOTICE_KINDS = [
   "import_started",
   "import_running",
   "session_saved",
+  "roster_published",
+  "roster_discarded",
   "not_found",
 ] as const;
 export type AdminNoticeKind = (typeof ADMIN_NOTICE_KINDS)[number];
@@ -139,6 +141,20 @@ export function describeNotice(
         tone: "success",
         lines: [
           "「反映しない」を取り消しました。この議案には新しい候補が出ているので、取り消した記録は判断待ちに戻さずに消しました。",
+        ],
+      };
+    case "roster_published":
+      return {
+        tone: "success",
+        lines: [
+          "名簿を公開しました。公開ページの会派・議員・委員会が、この版に変わります。",
+        ],
+      };
+    case "roster_discarded":
+      return {
+        tone: "success",
+        lines: [
+          "この名簿の版を「公開しない」にしました。同じ内容の名簿は、次の取り込みから下書きになりません。",
         ],
       };
     case "not_found":

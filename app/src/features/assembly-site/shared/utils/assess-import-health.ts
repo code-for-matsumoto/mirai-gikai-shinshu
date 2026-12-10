@@ -23,6 +23,7 @@ export const REPEATED_FAILURE_COUNT = 2;
 export type ImportHealthIssueKind =
   | "never_imported"
   | "latest_run_failed"
+  | "latest_roster_run_failed"
   | "no_recent_success"
   | "stalled_run"
   | "repeated_fetch_failures"
@@ -39,10 +40,12 @@ export type ImportHealthIssue = {
 };
 
 export type ImportHealthInput = {
-  /** いちばん新しい実行の記録。 */
+  /** 会期と議案の取り込みの、いちばん新しい実行の記録。 */
   latestRun: { status: ImportRunStatus; startedAt: string } | null;
-  /** 最後に完了した実行の記録。 */
+  /** 会期と議案の取り込みの、最後に完了した実行の記録。 */
   latestSucceededRun: { startedAt: string; finishedAt: string | null } | null;
+  /** 名簿の取り込みの、いちばん新しい実行の記録（まだなければ null）。 */
+  latestRosterRun?: { status: ImportRunStatus; startedAt: string } | null;
   /** 「実行中」のままの記録（Workflow に確かめ直したあと）。 */
   unfinishedRuns: { startedAt: string }[];
   /** 振り返る期間（fetchProblemsSince 以降）の取得記録。新しい順。 */
@@ -169,6 +172,16 @@ export function assessImportHealth(input: ImportHealthInput): ImportHealth {
         href: "/admin/imports",
       });
     }
+  }
+
+  if (input.latestRosterRun?.status === "failed") {
+    issues.push({
+      kind: "latest_roster_run_failed",
+      level: "warning",
+      title: "最後の名簿の取り込みが失敗しました",
+      detail: `${formatJapanDateTime(input.latestRosterRun.startedAt, now)} に始まった名簿の取り込みが、途中で止まりました。公開している名簿は変わりません。失敗の理由は「取り込み」の画面にあります。続けて失敗するときは開発の担当に知らせてください。`,
+      href: "/admin/imports",
+    });
   }
 
   const stalled = input.unfinishedRuns.filter((run) =>

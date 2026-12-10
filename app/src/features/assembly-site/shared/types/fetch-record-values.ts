@@ -13,6 +13,14 @@ export const FETCHED_PAGE_KINDS = [
   "schedule",
   // 議案の一覧（知事提出・議員提出・委員会提出）
   "bill_list",
+  // 議員の紹介（3つの名簿へのリンク）
+  "roster_index",
+  // 党派別議員名簿
+  "faction_roster",
+  // 選挙区別議員名簿
+  "district_roster",
+  // 委員会別議員名簿
+  "committee_roster",
 ] as const;
 export type FetchedPageKind = (typeof FETCHED_PAGE_KINDS)[number];
 

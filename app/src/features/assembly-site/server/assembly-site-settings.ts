@@ -33,6 +33,19 @@ export function isAssemblySiteUrl(url: string): boolean {
  */
 export const MAX_PAGES_PER_RUN = 24;
 
+/**
+ * 名簿の起点のページ（議員の紹介）。ここから、党派別・選挙区別・委員会別の
+ * 名簿へのリンクを、リンクの文字を手がかりに辿る。
+ */
+export const ROSTER_INDEX_URL =
+  "https://www.pref.nagano.lg.jp/gikai/gikai/giin/index.html";
+
+/**
+ * 名簿の取り込みの1回で取得するページの上限。起点と3つの名簿で4ページ。
+ * 議案の取り込みとは別の実行なので、議案の上限（MAX_PAGES_PER_RUN）は使わない。
+ */
+export const MAX_ROSTER_PAGES_PER_RUN = 4;
+
 /** ページを取得する間隔（Workflow の step.sleep に渡す）。 */
 export const FETCH_INTERVAL = "2 seconds";
 

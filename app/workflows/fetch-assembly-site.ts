@@ -1,29 +1,39 @@
 import { db } from "void/db";
 import { defineWorkflow } from "void/workflows";
 import { z } from "zod";
+import {
+  IMPORT_RUN_TARGETS,
+  IMPORT_RUN_TRIGGERS,
+} from "#src/features/assembly-site/shared/types/import-run-values.ts";
 import { FETCH_INTERVAL } from "#src/features/assembly-site/server/assembly-site-settings.ts";
 import {
   recordImportRunFinished,
   recordImportRunStarted,
 } from "#src/features/assembly-site/server/repositories/import-run-repository.ts";
 import { pruneImportRecords } from "#src/features/assembly-site/server/services/prune-import-records.ts";
-import { runAssemblySiteImport } from "#src/features/assembly-site/server/services/run-assembly-site-import.ts";
+import {
+  type ImportRunner,
+  runAssemblySiteImport,
+} from "#src/features/assembly-site/server/services/run-assembly-site-import.ts";
+import { runRosterImport } from "#src/features/assembly-site/server/services/run-roster-import.ts";
 import { createSiteFetcher } from "#src/features/assembly-site/server/services/site-fetcher.ts";
 
 /** 失敗の内容の長さの上限。 */
 const MAX_ERROR_MESSAGE_LENGTH = 500;
 
 /**
- * 県議会サイトから会期と議案を取り込む。1ステップで1ページを読み、
- * ステップの間をあける。ステップの間で渡すのは URL や ID などの小さな値だけ。
- * 取り込んだ議案は下書きか「変更の候補」になり、自動では公開しない。
+ * 県議会サイトから会期と議案（target: bills）、または会派・議員・委員会の名簿
+ * （target: roster）を取り込む。1ステップで1ページを読み、ステップの間をあける。
+ * ステップの間で渡すのは URL や ID、読んだ名簿などの小さな値だけ。
+ * 取り込んだ議案は下書きか「変更の候補」に、名簿は下書きの版になり、自動では公開しない。
  * terms を渡すと、その会期だけを読む（過去の会期を1回だけ取り込むとき）。
  * 始まりと終わりを assembly_site_import_runs に記録する（管理画面で状態を見せるため）。
  * 最後に、古い取得記録と実行の記録を消す（残す日数は assembly-site-settings.ts）。
  */
 export default defineWorkflow({
   params: z.object({
-    trigger: z.enum(["cron", "admin"]),
+    trigger: z.enum(IMPORT_RUN_TRIGGERS),
+    target: z.enum(IMPORT_RUN_TARGETS).optional(),
     terms: z
       .array(
         z.object({
@@ -37,33 +47,46 @@ export default defineWorkflow({
       .optional(),
   }),
   async run({ payload, instanceId }, step) {
+    const target = payload.target ?? "bills";
     await step.do("実行の始まりを記録する", () =>
       recordImportRunStarted(db, {
         workflowInstanceId: instanceId,
         trigger: payload.trigger,
-        terms: payload.terms ?? null,
+        target,
+        terms: target === "bills" ? (payload.terms ?? null) : null,
       })
     );
     const deps = { db, fetchPage: createSiteFetcher() };
+    const runner: ImportRunner = {
+      // 戻り値は JSON にできる値だけ（null・配列・オブジェクト・真偽値）。
+      step: (name, run) =>
+        step.do(name, run as () => Promise<never>) as Promise<never>,
+      pause: (name) => step.sleep(name, FETCH_INTERVAL),
+    };
     try {
-      const result = await runAssemblySiteImport(
-        deps,
-        {
-          // 戻り値は JSON にできる値だけ（null・配列・オブジェクト・真偽値）。
-          step: (name, run) =>
-            step.do(name, run as () => Promise<never>) as Promise<never>,
-          pause: (name) => step.sleep(name, FETCH_INTERVAL),
-        },
-        { terms: payload.terms }
-      );
+      let summary: Record<string, unknown>;
+      if (target === "roster") {
+        const result = await runRosterImport(deps, runner);
+        summary = {
+          pages: result.pages,
+          roster: result.saved?.action ?? null,
+          warnings: result.saved?.warnings ?? null,
+          skipped: result.skipped.length,
+        };
+      } else {
+        const result = await runAssemblySiteImport(deps, runner, {
+          terms: payload.terms,
+        });
+        summary = {
+          pages: result.pages,
+          sessions: result.sessions.length,
+          skipped: result.skipped.length,
+        };
+      }
       await step.do("実行の終わりを記録する", () =>
         recordImportRunFinished(db, instanceId, {
           status: "succeeded",
-          result: {
-            pages: result.pages,
-            sessions: result.sessions.length,
-            skipped: result.skipped.length,
-          },
+          result: summary,
         })
       );
       await step.do("古い記録を消す", async () => {
@@ -78,7 +101,7 @@ export default defineWorkflow({
           return null;
         }
       });
-      return result;
+      return summary;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       await step.do("実行の失敗を記録する", () =>

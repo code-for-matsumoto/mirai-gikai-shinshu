@@ -17,6 +17,7 @@ import {
 } from "#src/features/assembly-site/shared/types/fetch-record-values.ts";
 import {
   IMPORT_RUN_STATUSES,
+  IMPORT_RUN_TARGETS,
   IMPORT_RUN_TRIGGERS,
 } from "#src/features/assembly-site/shared/types/import-run-values.ts";
 import type { SessionTerm } from "#src/features/assembly-site/shared/types/assembly-site-pages.ts";
@@ -36,7 +37,7 @@ export const fetchRecords = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     url: text("url").notNull(),
     pageKind: text("page_kind", { enum: FETCHED_PAGE_KINDS }).notNull(),
-    // 会期のページ・会期日程・議案の一覧なら、その会期。
+    // 会期のページ・会期日程・議案の一覧なら、その会期。名簿のページは空。
     sessionId: integer("session_id").references(() => assemblySessions.id, {
       onDelete: "set null",
     }),
@@ -135,6 +136,10 @@ export const assemblySiteImportRuns = sqliteTable(
     // Workflow のインスタンスの ID。進み具合を Workflow に問い合わせるのに使う。
     workflowInstanceId: text("workflow_instance_id").notNull(),
     trigger: text("trigger", { enum: IMPORT_RUN_TRIGGERS }).notNull(),
+    // 何を読んだか（会期と議案か、名簿か）。
+    target: text("target", { enum: IMPORT_RUN_TARGETS })
+      .notNull()
+      .default("bills"),
     // 会期を指定して読んだときの会期。指定しなければ空（開会中と閉会直後の会期を読む）。
     terms: text("terms", { mode: "json" }).$type<SessionTerm[]>(),
     status: text("status", { enum: IMPORT_RUN_STATUSES })
@@ -154,6 +159,10 @@ export const assemblySiteImportRuns = sqliteTable(
     check(
       "assembly_site_import_runs_trigger_check",
       isOneOf(table.trigger, IMPORT_RUN_TRIGGERS)
+    ),
+    check(
+      "assembly_site_import_runs_target_check",
+      isOneOf(table.target, IMPORT_RUN_TARGETS)
     ),
     check(
       "assembly_site_import_runs_status_check",

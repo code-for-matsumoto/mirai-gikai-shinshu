@@ -62,7 +62,7 @@ export function ImportRunList({
             </span>
             <span className="text-sm text-ink-muted">{run.triggerLabel}</span>
           </div>
-          <p className="text-sm">読んだ会期: {run.termsText}</p>
+          <p className="text-sm">読んだもの: {run.termsText}</p>
           {run.stalled && (
             <p className="text-sm text-caution">
               始まってから30分より長くたっても、終わっていません。Workflow

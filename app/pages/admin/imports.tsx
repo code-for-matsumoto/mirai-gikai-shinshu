@@ -3,6 +3,7 @@ import { AdminShell } from "#src/features/admin/client/components/admin-shell.ts
 import { FetchRecordList } from "#src/features/assembly-site/client/components/fetch-record-list.tsx";
 import { ImportRunList } from "#src/features/assembly-site/client/components/import-run-list.tsx";
 import { ImportStartForms } from "#src/features/assembly-site/client/components/import-start-forms.tsx";
+import { RosterImportForm } from "#src/features/assembly-site/client/components/roster-import-form.tsx";
 import { useRefreshWhile } from "#src/features/assembly-site/client/hooks/use-refresh-while.ts";
 import type { Props } from "./imports.server.ts";
 
@@ -27,7 +28,7 @@ export default function AdminImportsPage({
       title="取り込み"
       description={
         <p>
-          県議会サイトから会期と議案を読みます。ふだんは定期実行（毎日7時と17時）に任せ、すぐに読みたいときや、過去の会期を取り込むときに使います。新しい議案は下書きとして入り、公開済みの議案の変わったところは「変更の候補」に出ます。
+          県議会サイトから会期と議案、会派・議員・委員会の名簿を読みます。ふだんは定期実行（議案は毎日7時と17時、名簿は毎日12時ごろ）に任せ、すぐに読みたいときや、過去の会期を取り込むときに使います。新しい議案は下書きとして入り、公開済みの議案の変わったところは「変更の候補」に出ます。名簿の変わったところは「名簿」の画面に下書きとして出ます。
         </p>
       }
     >
@@ -38,6 +39,7 @@ export default function AdminImportsPage({
       )}
 
       <ImportStartForms running={running} years={years} />
+      <RosterImportForm running={running} />
 
       <section aria-labelledby="runs-heading" className="space-y-3">
         <h2 id="runs-heading" className="text-lg font-bold">

@@ -1,5 +1,6 @@
 import type { Database } from "#src/lib/database.ts";
 import type { SessionTerm } from "../../shared/types/assembly-site-pages.ts";
+import type { ImportRunTarget } from "../../shared/types/import-run-values.ts";
 import {
   activeRunCutoff,
   reconcileImportRun,
@@ -19,6 +20,7 @@ import {
  */
 export type CreateImportInstance = (input: {
   id: string;
+  target: ImportRunTarget;
   terms: SessionTerm[] | undefined;
 }) => Promise<void>;
 
@@ -28,11 +30,13 @@ export type StartImportResult =
 
 /**
  * 管理者の操作で、取り込みを起動する。実行中のものがあれば起動しない
- * （同じページを続けて取りに行かないため。定期実行が動いているときも含む）。
+ * （同じページを続けて取りに行かないため。定期実行が動いているときも含む。
+ * 会期と議案の取り込みと、名簿の取り込みは、同時に動かさない）。
+ * target を省略すると、会期と議案を読む。
  */
 export async function startAssemblySiteImport(
   db: Database,
-  input: { terms?: SessionTerm[] },
+  input: { terms?: SessionTerm[]; target?: ImportRunTarget },
   deps: { create: CreateImportInstance; now?: Date; newId?: () => string }
 ): Promise<StartImportResult> {
   const now = deps.now ?? new Date();
@@ -41,12 +45,15 @@ export async function startAssemblySiteImport(
     return { ok: false, reason: "running", running };
   }
   const id = deps.newId?.() ?? crypto.randomUUID();
-  await deps.create({ id, terms: input.terms });
+  const target = input.target ?? "bills";
+  const terms = target === "bills" ? input.terms : undefined;
+  await deps.create({ id, target, terms });
   // Workflow の側でも、最初のステップで同じ記録を作る（先に作ったほうが残る）。
   await recordImportRunStarted(db, {
     workflowInstanceId: id,
     trigger: "admin",
-    terms: input.terms ?? null,
+    target,
+    terms: terms ?? null,
   });
   return { ok: true, workflowInstanceId: id };
 }

@@ -10,6 +10,7 @@ type NavItem = {
     | "/admin/changes"
     | "/admin/bills"
     | "/admin/sessions"
+    | "/admin/roster"
     | "/admin/imports";
   label: string;
   exact?: boolean;
@@ -20,6 +21,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/changes", label: "変更の候補" },
   { href: "/admin/bills", label: "議案" },
   { href: "/admin/sessions", label: "会期" },
+  { href: "/admin/roster", label: "名簿" },
   { href: "/admin/imports", label: "取り込み" },
 ];
 
