@@ -15,6 +15,11 @@ import {
   FETCH_OUTCOMES,
   FETCHED_PAGE_KINDS,
 } from "#src/features/assembly-site/shared/types/fetch-record-values.ts";
+import {
+  IMPORT_RUN_STATUSES,
+  IMPORT_RUN_TRIGGERS,
+} from "#src/features/assembly-site/shared/types/import-run-values.ts";
+import type { SessionTerm } from "#src/features/assembly-site/shared/types/assembly-site-pages.ts";
 import { assemblySessions } from "./assembly-sessions.ts";
 import { bills } from "./bills.ts";
 import { isOneOf } from "./sql-checks.ts";
@@ -114,6 +119,57 @@ export const billChangeCandidates = sqliteTable(
     check(
       "bill_change_candidates_resolved_at_check",
       sql`(${table.status} = 'pending') = (${table.resolvedAt} is null)`
+    ),
+  ]
+);
+
+/**
+ * 取り込みの実行（Workflow の1回分）の記録。定期実行と手での起動の両方を残す。
+ * 管理画面で、実行中か・終わったか・失敗したかを見せ、二重の起動を止めるのに使う。
+ * ページごとの結果は fetch_records に残る。
+ */
+export const assemblySiteImportRuns = sqliteTable(
+  "assembly_site_import_runs",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    // Workflow のインスタンスの ID。進み具合を Workflow に問い合わせるのに使う。
+    workflowInstanceId: text("workflow_instance_id").notNull(),
+    trigger: text("trigger", { enum: IMPORT_RUN_TRIGGERS }).notNull(),
+    // 会期を指定して読んだときの会期。指定しなければ空（開会中と閉会直後の会期を読む）。
+    terms: text("terms", { mode: "json" }).$type<SessionTerm[]>(),
+    status: text("status", { enum: IMPORT_RUN_STATUSES })
+      .notNull()
+      .default("running"),
+    startedAt: text("started_at").notNull().default(NOW),
+    finishedAt: text("finished_at"),
+    // 取得したページの数など（JSON）。
+    result: text("result", { mode: "json" }).$type<Record<string, unknown>>(),
+    errorMessage: text("error_message"),
+  },
+  (table) => [
+    uniqueIndex("assembly_site_import_runs_instance_unique").on(
+      table.workflowInstanceId
+    ),
+    index("assembly_site_import_runs_started_at_idx").on(table.startedAt),
+    check(
+      "assembly_site_import_runs_trigger_check",
+      isOneOf(table.trigger, IMPORT_RUN_TRIGGERS)
+    ),
+    check(
+      "assembly_site_import_runs_status_check",
+      isOneOf(table.status, IMPORT_RUN_STATUSES)
+    ),
+    check(
+      "assembly_site_import_runs_finished_at_check",
+      sql`(${table.status} = 'running') = (${table.finishedAt} is null)`
+    ),
+    check(
+      "assembly_site_import_runs_terms_check",
+      sql`${table.terms} is null or (json_valid(${table.terms}) and json_type(${table.terms}) = 'array')`
+    ),
+    check(
+      "assembly_site_import_runs_result_check",
+      sql`${table.result} is null or json_valid(${table.result})`
     ),
   ]
 );

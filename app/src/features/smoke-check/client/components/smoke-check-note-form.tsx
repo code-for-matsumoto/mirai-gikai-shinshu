@@ -2,7 +2,7 @@ import { Form, useForm } from "@void/react";
 
 type Props = {
   /** 送信先の named action。 */
-  action: "/admin?record" | "/admin?startWorkflow";
+  action: "/admin/smoke-check?record" | "/admin/smoke-check?startWorkflow";
   inputLabel: string;
   submitLabel: string;
 };

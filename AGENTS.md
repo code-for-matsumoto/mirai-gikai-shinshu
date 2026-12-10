@@ -62,7 +62,7 @@ feature の中は、動く場所で分ける。要るものだけ作る。
 | `shared/utils/`・`shared/types/` | サーバーでもブラウザでも使う純粋関数と型 |
 | `shared/data/` | コードに持つ固定のデータ（`glossary/shared/data/` の用語の解説など） |
 
-`smoke-check`（テーブル・Workflow・管理画面の「疎通確認の記録」）は、土台が動くことを確かめるための仮のもので、この構成の例にもなっている。公開ページ（トップ）からは外した。管理画面で議案を公開できるようになったら、テーブル・Workflow・通しのテストとともに削除する。
+`smoke-check`（テーブル・Workflow・管理画面の `/admin/smoke-check` の「疎通確認の記録」）は、土台が動くことを確かめるための仮のもので、この構成の例にもなっている。公開ページ（トップ）からは外した。議案を管理画面で公開できるようになったので、テーブル・Workflow・通しのテストとともに、次の片づけで削除する。
 
 ### Void を使うときの注意
 
@@ -146,7 +146,7 @@ pnpm ai:verify    # AI Gateway 経由で LLM の機能が通るかを確かめ�
 
 ### 通しのテスト（`pnpm test:e2e`）
 
-- ビルドしたもの（`vite preview`）を、`pnpm db:seed` で作り直したローカルの DB で動かす。本番のビルドに近く、画面の JavaScript が動き出す前後の違いによる不具合を見つけやすい。毎回 DB を作り直すので、動いている `pnpm dev` のローカルの DB も消える
+- ビルドしたもの（`vite preview`）を、作り直したローカルの DB で動かす。初期データは `e2e/support/seed.ts`（`db/seed.ts` に、管理画面のテスト用の会期・議案・変更の候補を足したもの。県議会サイトには取りに行かない）。本番のビルドに近く、画面の JavaScript が動き出す前後の違いによる不具合を見つけやすい。毎回 DB を作り直すので、動いている `pnpm dev` のローカルの DB も消える
 - `vite preview` には `BETTER_AUTH_SECRET` が要る。`.env` になければ、`scripts/ensure-local-auth-secret.ts` がランダムな値で足す（CI でも同じ）
 - ポートは 4173。変えるときは `E2E_PORT=5205 pnpm test:e2e`
 - 手元では、入っている Chrome を使う（`channel: "chrome"`）。CI では chromium を入れて使う
@@ -201,13 +201,45 @@ pnpm test
 
 会期と議案は、県議会サイトから取り込む（`app/src/features/assembly-site/`）。
 
-- **流れ:** `crons/fetch-assembly-site.ts`（1日2回）か `POST /api/admin/assembly-site-imports` が `workflows/fetch-assembly-site.ts` を起動する。定例会等の一覧 → 会期のページ → 会期日程・議案の一覧（知事提出・議員提出・委員会提出）の順に、リンクの文字を手がかりに辿る。URL は起点（`server/assembly-site-settings.ts`）のほかは組み立てない
+- **流れ:** `crons/fetch-assembly-site.ts`（1日2回）か、管理画面の「取り込み」（`/admin/imports`）・`POST /api/admin/assembly-site-imports` が `workflows/fetch-assembly-site.ts` を起動する。実行ごとに `assembly_site_import_runs` に1行残す（実行中・完了・失敗。Workflow の最初と最後のステップが書く）。手で起動するときは、実行中（30分以内に始まって終わっていないもの）があれば起動しない（API は 409）。定期実行はこの確かめをしない。定例会等の一覧 → 会期のページ → 会期日程・議案の一覧（知事提出・議員提出・委員会提出）の順に、リンクの文字を手がかりに辿る。URL は起点（`server/assembly-site-settings.ts`）のほかは組み立てない
 - **対象:** 開会中と閉会から60日以内の会期、一覧に新しく現れた会期（`shared/utils/select-target-sessions.ts`）。API の本文に `terms`（会期の種別・年・月、4つまで）を渡すと、日付に関係なくその会期だけを1回読む（過去の会期の取り込み）
 - **上限:** 1ステップで1ページ、ページの間は2秒あける。1回の実行で24ページまで（`server/assembly-site-settings.ts`）
 - **取り込みの決まり**（`shared/utils/plan-bill-import.ts`）: DB にない議案は下書きで作る。下書きの議案は読んだ内容で更新する（`bills.kind_set_manually` が立っている種類は上書きしない）。公開済みの議案は書き換えず、違いを `bill_change_candidates` に残す（判断待ちは1議案に1つ。反映しないとした違いは再び候補にしない）。議決は、DB の議決日より後のものだけで更新する（継続審査の議案は、後の会期のページに最終の結果が載る）。ページから消えた議案は消さない。会期の開会日・閉会日・出典は、読んだ事実で更新する
 - **記録:** 取得のたびに `fetch_records` に1行残す（URL・日時・HTTP の状態・本文のハッシュ・変わったか・結果）。本文は保存しない。出典の「最終確認日」は `findLatestSucceededFetchRecord` で引く
 - **県のサイトの形が変わったら:** `fetch_records` の `outcome = 'unreadable'` の行の `error_kind` と `error_message` に、どのページのどこで読めなかったかが残る。読み取りは `shared/utils/parse-*.ts`（表や見出しを探す規則）と `html-outline.ts`（HTML の読み取り）にある。直したら、実物から切り出した HTML を `shared/utils/fixtures/` に足してテストする。テストから県のサイトにアクセスしない（取得の関数は `PageFetcher` で差し替える）
 - `nagano.gijiroku.com`（会議録検索システム）は robots.txt が禁止しているので、対象にしない
+
+## 管理画面
+
+運営者（2〜3人）が、会期中は毎日使う。`app/pages/admin/` に画面、`app/src/features/admin/` に共通の部品を置く。
+
+| 画面 | 中身 |
+|---|---|
+| `/admin` | 判断待ちの変更の候補・下書きの議案の数、最後の取り込み、最近の会期、採決の日の手順 |
+| `/admin/changes` | 変更の候補。会期ごとに「全部反映」・選んだものを反映／反映しない・1件ずつ。下に「反映しないとした候補」（取り消せる） |
+| `/admin/bills` | 議案の一覧（会期・公開の状態・種類で絞る）。選んだ下書き、または会期の下書きを全部、公開する |
+| `/admin/bills/[id]` | 議案の編集・審議の経過・公開／非公開・その議案の変更の候補 |
+| `/admin/sessions`・`/admin/sessions/[id]` | 会期の一覧と編集（種別・年・月・回次・日程・出典） |
+| `/admin/imports` | 取り込みの起動（開会中の会期／会期を指定）、最近の実行、取得の記録（失敗したものだけにも絞れる） |
+| `/admin/smoke-check` | 疎通確認（仮） |
+
+- **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開）は `confirm` で確認の画面をはさむ
+- **操作のあとの知らせ:** action は `redirectWithNotice` で同じ画面に戻し、知らせ（件数など）を URL のクエリで渡す。文言は `src/features/admin/shared/utils/admin-notice.ts`
+- **変更の候補の反映**（`assembly-site/server/repositories/change-candidate-repository.ts` の `applyChangeCandidates`）: 候補の「変更前」が議案のいまの値と同じときだけ、候補の変更をまとめて書く（議決日と議決の結果は一緒に）。違えば反映せず、候補を残して知らせる。書き込みは1回の `db.batch` で、SQL の条件でも「変更前」を確かめる（同時に直されたときに上書きしないため）
+- **「反映しない」:** 確認の画面をはさみ、「反映しないとした候補」から取り消せる（判断待ちに戻す。その議案にすでに判断待ちの候補があれば、「反映しない」の記録だけを消す。同じ違いが、また候補に出るようになる）
+- **公開ページのキャッシュ:** 公開・非公開・保存・候補の反映のあとに、`bills/shared/utils/public-bill-paths.ts` の URL を `revalidate({ paths })` で消す。公開ページに議案や会期の URL を足したら、ここに足す
+
+### 採決の日の手順
+
+`/admin` の画面にも同じものを出している（`src/features/admin/client/components/vote-day-steps.tsx`）。変えるときは両方を直す。
+
+1. 県議会サイトに議決結果が載ったら、「取り込み」の画面で「開会中の会期を読む」を押す（17時の定期実行を待ってもよい）
+2. 実行が「完了」になったら、「変更の候補」の画面を開く。公開済みの議案の議決結果と議決日が、候補として並ぶ
+3. いくつかの候補の「いまの値 → 新しい値」と出典を見て、おかしくなければ、会期の「全部反映」を押す
+4. 反映できなかった候補（議案がすでに書き換わっていたもの）は残る。議案を開いて確かめ、反映するか「反映しない」を選ぶ
+5. 下書きの議案（その日に新しく出た議案など）は、「議案」の画面で確かめてから公開する
+
+過去の会期を取り込むときは、「取り込み」の画面の「会期を指定して読む」で、種別・年・月を選ぶ（4つまで）。新しい議案は下書きで入る。
 
 ## コーディング規約
 

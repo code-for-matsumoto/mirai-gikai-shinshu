@@ -1,12 +1,15 @@
 import { assemblySessions, billDeliberationSteps, bills } from "@schema";
-import { and, count, desc, eq, isNotNull, sql } from "void/db";
+import { and, count, desc, eq, inArray, isNotNull, sql } from "void/db";
 import type { AssemblySession } from "#src/features/assembly-sessions/server/repositories/assembly-session-repository.ts";
 import type { Database } from "#src/lib/database.ts";
 import {
   BILL_NUMBER_SERIES,
+  type BillKind,
   type BillNumberSeries,
   type BillPublishStatus,
 } from "../../shared/types/bill-values.ts";
+import type { BillEditValues } from "../../shared/utils/bill-edit-form.ts";
+import type { BillPathSource } from "../../shared/utils/public-bill-paths.ts";
 import { compareBillNumbers } from "../../shared/utils/bill-number.ts";
 import { compareDeliberationSteps } from "../../shared/utils/deliberation-step-order.ts";
 
@@ -31,6 +34,17 @@ export type BillDetail = {
 };
 
 const isPublished = eq(bills.publishStatus, "published");
+const NOW = sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`;
+/** D1 の1つのクエリに渡せる値は100個まで。ID の一覧は80個ずつに分ける。 */
+const IDS_PER_STATEMENT = 80;
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    chunks.push(items.slice(index, index + size));
+  }
+  return chunks;
+}
 
 /** 番号の区分を、県議会のページと同じ順（compareBillNumbers と同じ）に並べる式。 */
 const seriesOrder = sql`case ${bills.numberSeries} ${sql.join(
@@ -233,4 +247,177 @@ export async function replaceBillDeliberationSteps(
       .insert(billDeliberationSteps)
       .values(steps.map((step) => ({ ...step, billId }))),
   ]);
+}
+
+/** 管理画面の議案の一覧の絞り込み。指定しない項目では絞らない。 */
+export type BillFilterForAdmin = {
+  sessionId?: number;
+  publishStatus?: BillPublishStatus;
+  kind?: BillKind;
+};
+
+/**
+ * 管理画面用。議案を、下書きも含めて返す。会期の新しい順、会期の中は番号の順。
+ */
+export async function findBillsForAdmin(
+  db: Database,
+  filter: BillFilterForAdmin = {}
+): Promise<Bill[]> {
+  const rows = await db
+    .select({
+      bill: bills,
+      year: assemblySessions.year,
+      month: assemblySessions.month,
+    })
+    .from(bills)
+    .innerJoin(assemblySessions, eq(bills.sessionId, assemblySessions.id))
+    .where(
+      and(
+        filter.sessionId === undefined
+          ? undefined
+          : eq(bills.sessionId, filter.sessionId),
+        filter.publishStatus === undefined
+          ? undefined
+          : eq(bills.publishStatus, filter.publishStatus),
+        filter.kind === undefined ? undefined : eq(bills.kind, filter.kind)
+      )
+    );
+  return rows
+    .sort(
+      (a, b) =>
+        b.year - a.year ||
+        b.month - a.month ||
+        b.bill.sessionId - a.bill.sessionId ||
+        compareBillNumbers(
+          { series: a.bill.numberSeries, number: a.bill.number },
+          { series: b.bill.numberSeries, number: b.bill.number }
+        )
+    )
+    .map((row) => row.bill);
+}
+
+/** 会期ごとの、議案の数（公開の状態ごと）。 */
+export type BillCountsBySession = Map<
+  number,
+  { total: number; draft: number; published: number }
+>;
+
+export async function countBillsBySession(
+  db: Database
+): Promise<BillCountsBySession> {
+  const rows = await db
+    .select({
+      sessionId: bills.sessionId,
+      publishStatus: bills.publishStatus,
+      count: count(),
+    })
+    .from(bills)
+    .groupBy(bills.sessionId, bills.publishStatus);
+  const counts: BillCountsBySession = new Map();
+  for (const row of rows) {
+    const current = counts.get(row.sessionId) ?? {
+      total: 0,
+      draft: 0,
+      published: 0,
+    };
+    current[row.publishStatus] += row.count;
+    current.total += row.count;
+    counts.set(row.sessionId, current);
+  }
+  return counts;
+}
+
+/** 管理画面で編集した値で、議案を更新する。 */
+export async function updateBillForAdmin(
+  db: Database,
+  billId: number,
+  values: BillEditValues
+): Promise<void> {
+  await db
+    .update(bills)
+    .set({ ...values, updatedAt: NOW })
+    .where(eq(bills.id, billId));
+}
+
+/** 公開の状態を変えた議案（公開ページのキャッシュを消すのに使う）。 */
+export type ChangedBill = Pick<
+  Bill,
+  "id" | "sessionId" | "numberSeries" | "number"
+>;
+
+const changedBillColumns = {
+  id: bills.id,
+  sessionId: bills.sessionId,
+  numberSeries: bills.numberSeries,
+  number: bills.number,
+};
+
+/**
+ * 選んだ議案のうち、下書きのものをまとめて公開する。公開した議案を返す
+ * （すでに公開していた議案は含まない）。
+ */
+export async function publishBills(
+  db: Database,
+  billIds: number[]
+): Promise<ChangedBill[]> {
+  const changed: ChangedBill[] = [];
+  for (const idChunk of chunk([...new Set(billIds)], IDS_PER_STATEMENT)) {
+    changed.push(
+      ...(await db
+        .update(bills)
+        .set({ publishStatus: "published", updatedAt: NOW })
+        .where(
+          and(inArray(bills.id, idChunk), eq(bills.publishStatus, "draft"))
+        )
+        .returning(changedBillColumns))
+    );
+  }
+  return changed;
+}
+
+/** 会期の下書きの議案を、すべて公開する。公開した議案を返す。 */
+export async function publishDraftBillsInSession(
+  db: Database,
+  sessionId: number
+): Promise<ChangedBill[]> {
+  return db
+    .update(bills)
+    .set({ publishStatus: "published", updatedAt: NOW })
+    .where(
+      and(eq(bills.sessionId, sessionId), eq(bills.publishStatus, "draft"))
+    )
+    .returning(changedBillColumns);
+}
+
+/**
+ * 公開ページのキャッシュを消すのに使う、議案と会期の値。下書きの議案も返す
+ * （非公開にした議案のページも消すため）。
+ */
+export async function findBillPathSources(
+  db: Database,
+  billIds: number[]
+): Promise<BillPathSource[]> {
+  const sources: BillPathSource[] = [];
+  for (const idChunk of chunk([...new Set(billIds)], IDS_PER_STATEMENT)) {
+    sources.push(
+      ...(await db
+        .select({
+          bill: {
+            id: bills.id,
+            numberSeries: bills.numberSeries,
+            number: bills.number,
+          },
+          session: {
+            id: assemblySessions.id,
+            kind: assemblySessions.kind,
+            year: assemblySessions.year,
+            month: assemblySessions.month,
+          },
+        })
+        .from(bills)
+        .innerJoin(assemblySessions, eq(bills.sessionId, assemblySessions.id))
+        .where(inArray(bills.id, idChunk)))
+    );
+  }
+  return sources;
 }
