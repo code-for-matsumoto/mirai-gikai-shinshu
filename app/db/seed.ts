@@ -6,6 +6,7 @@ import { seedSampleBills } from "./seed/sample-bills.ts";
 import { seedSampleBudgets } from "./seed/sample-budgets.ts";
 import { seedSamplePetitions } from "./seed/sample-petitions.ts";
 import { seedSampleQuestionNotices } from "./seed/sample-question-notices.ts";
+import { seedSampleQuestionSummaries } from "./seed/sample-question-summaries.ts";
 import { seedSampleRoster } from "./seed/sample-roster.ts";
 import { seedSampleExplanations } from "./seed/sample-explanations.ts";
 import { seedSampleErrorReports } from "./seed/sample-error-reports.ts";
@@ -37,6 +38,8 @@ export default defineSeed<{
   await seedSampleRoster(db);
   // 架空の名簿の議員の発言通告（db/seed/sample-question-notices.ts）。名簿のあとに入れる。
   await seedSampleQuestionNotices(db);
+  // 架空の発言通告の議員の、質問の要約（db/seed/sample-question-summaries.ts）。
+  await seedSampleQuestionSummaries(db);
 
   // ローカル用の管理者。2要素認証を有効にした状態で入れる。
   await seedLocalAdmin(db);

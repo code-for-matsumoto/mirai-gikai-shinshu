@@ -11,6 +11,8 @@ import {
   PUBLISH_CHECKLIST,
   QUESTION_NOTICE_CHECKLIST_NUMBERS,
   QUESTION_NOTICE_PUBLISH_CHECKLIST,
+  QUESTION_SUMMARY_CHECKLIST_NUMBERS,
+  QUESTION_SUMMARY_PUBLISH_CHECKLIST,
 } from "./publish-checklist.ts";
 
 const DOC_PATH = join(
@@ -124,5 +126,19 @@ describe("BUDGET_PUBLISH_CHECKLIST", () => {
     expect(BUDGET_PUBLISH_CHECKLIST.some((item) => item.number === 2)).toBe(
       true
     );
+  });
+});
+
+describe("QUESTION_SUMMARY_PUBLISH_CHECKLIST", () => {
+  it("docs/shinshu/publish-checklist.md の「質問の要約を公開するとき」と同じ項目", () => {
+    expect(readDocumentSectionNumbers("質問の要約を公開するとき")).toEqual([
+      ...QUESTION_SUMMARY_CHECKLIST_NUMBERS,
+    ]);
+  });
+
+  it("全体の一覧から、同じ文の項目を取り出す", () => {
+    expect(
+      QUESTION_SUMMARY_PUBLISH_CHECKLIST.map((item) => item.number)
+    ).toEqual([...QUESTION_SUMMARY_CHECKLIST_NUMBERS]);
   });
 });

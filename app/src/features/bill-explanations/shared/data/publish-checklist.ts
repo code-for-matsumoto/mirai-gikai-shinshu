@@ -119,3 +119,22 @@ export const BUDGET_PUBLISH_CHECKLIST: readonly PublishChecklistItem[] =
   PUBLISH_CHECKLIST.filter((item) =>
     (BUDGET_CHECKLIST_NUMBERS as readonly number[]).includes(item.number)
   );
+
+/**
+ * 一般質問・代表質問の要約（項目ごとの「何を聞いたか」「だれ（役職）がどう答えたか」と、
+ * 会議録の出典）を公開するときに見る項目の番号（#38）。
+ * 1（読み替えて、質問した議員・答えた人の役職・日が会議録と合っている）・2（数字）・4（出典）・
+ * 5（出典のリンク）・6（私人と県の職員の名前が入っていない）・7（写し）・8（中立）・11（別の人が確かめた）。
+ * 文書の「質問の要約を公開するとき」と同じにする（publish-checklist.test.ts で照らし合わせる）。
+ */
+export const QUESTION_SUMMARY_CHECKLIST_NUMBERS = [
+  1, 2, 4, 5, 6, 7, 8, 11,
+] as const;
+
+/** 質問の要約を公開するときに確かめる項目。 */
+export const QUESTION_SUMMARY_PUBLISH_CHECKLIST: readonly PublishChecklistItem[] =
+  PUBLISH_CHECKLIST.filter((item) =>
+    (QUESTION_SUMMARY_CHECKLIST_NUMBERS as readonly number[]).includes(
+      item.number
+    )
+  );

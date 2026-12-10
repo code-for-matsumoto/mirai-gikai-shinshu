@@ -1,5 +1,6 @@
 import { Link } from "@void/react";
 import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
+import type { RouteUrl } from "void/routes";
 import { formatJapanDateTime } from "#src/features/admin/shared/utils/format-date-time.ts";
 import type { AiDraftRunView } from "../../shared/utils/ai-draft-views.ts";
 
@@ -20,8 +21,8 @@ function StatusIcon({ status }: { status: AiDraftRunView["status"] }) {
 }
 
 export type AiDraftRunListItem = AiDraftRunView & {
-  /** すべての議案の一覧で、どの議案の実行かを出す。 */
-  bill?: { id: number; label: string };
+  /** すべての実行の一覧で、どの議案（質問の要約）の実行かを出す。 */
+  target?: { href: RouteUrl; label: string };
 };
 
 /** AI の下書きの実行の記録（新しい順）。使った量と、おおよその費用を出す。 */
@@ -54,13 +55,13 @@ export function AiDraftRunList({
               {formatJapanDateTime(run.startedAt, now)} 開始・{run.actorName}
             </span>
           </div>
-          {run.bill && (
+          {run.target && (
             <p className="text-sm">
               <Link
-                href={`/admin/bills/${run.bill.id}`}
+                href={run.target.href}
                 className="text-primary underline underline-offset-4"
               >
-                {run.bill.label}
+                {run.target.label}
               </Link>
             </p>
           )}

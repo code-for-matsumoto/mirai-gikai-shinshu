@@ -42,6 +42,11 @@ export const AUDIT_LOG_ACTION_LABELS: Record<AuditLogAction, string> = {
   budget_published: "当初予算を公開",
   budget_updated: "公開している当初予算を更新",
   budget_unpublished: "当初予算を非公開に",
+  question_summary_published: "質問の要約を公開",
+  question_summary_updated: "公開している質問の要約を更新",
+  question_summary_unpublished: "質問の要約を非公開に",
+  question_summary_ai_started: "AI に質問の要約の下書きを作らせた",
+  question_summary_ai_imported: "AI の下書きを質問の要約に取り込んだ",
 };
 
 /** 対象の種類の表示名。 */
@@ -55,4 +60,5 @@ export const AUDIT_LOG_TARGET_TYPE_LABELS: Record<AuditLogTargetType, string> =
     theme: "テーマ",
     question_notices: "発言通告",
     budget: "当初予算",
+    question_summary: "質問の要約",
   };
