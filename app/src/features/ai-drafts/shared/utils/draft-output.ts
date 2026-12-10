@@ -79,8 +79,10 @@ function normalizeNewlines(text: string): string {
  * 出典との対応の1行を、確かめた形にする。
  * - 出典の番号は、渡した範囲（0〜出典の数）のものだけを残す（重ねない・小さい順）
  * - 抜き出しが、番号の出典の本文の中に実際にあるかを確かめる
+ * normalizedSources は、出典0から順の本文を normalizeForSearch にかけたもの。
+ * 評価（ai-evals）も、同じ確かめ方で数えるためにこれを使う。
  */
-function checkClaim(
+export function checkClaim(
   claim: z.infer<typeof claimSchema>,
   normalizedSources: string[]
 ): AiDraftClaim {

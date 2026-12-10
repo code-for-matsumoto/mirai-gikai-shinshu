@@ -47,7 +47,8 @@
 | `public/` | そのまま配信するファイル。ロゴのマーク（`logo-mark.svg`）、`apple-touch-icon.png`、共有用の画像（`ogp.png`） |
 | `src/test-utils/` | テストの道具（`create-test-db.ts`） |
 | `e2e/` | ブラウザでの通しのテスト（Playwright）。`*.e2e.ts` と、共通の点検・ログインなどの道具（`support/`）。設定は `playwright.config.ts` |
-| `scripts/` | 手元と CI で実行するスクリプト（デプロイ、管理者の作成、AI Gateway の確認） |
+| `scripts/` | 手元と CI で実行するスクリプト（デプロイ、管理者の作成、AI Gateway の確認、AI の評価） |
+| `evals/` | AI の評価（`pnpm ai:eval`）の比べる基準（`baselines/<評価の種類>.json`。コミットする）と、手元の結果（`results/`。コミットしない） |
 | `deploy/` | デプロイ先ごとの、Cloudflare のリソースの ID の記録（`staging.lock.json`・`production.lock.json`）。Void が書く。コミットする |
 | `.void/` | Void が生成するファイルと、ローカルの DB。コミットしない |
 
@@ -144,9 +145,11 @@ pnpm db:generate  # スキーマか認証の設定を変えたあと、マイグ
 pnpm deploy:staging                # ステージングにデプロイする（下の「デプロイ」）
 pnpm admin:create --target local --email <メールアドレス> --name <表示名>  # 管理者を作る
 pnpm ai:verify    # AI Gateway 経由で LLM の機能が通るかを確かめる（実際に API を呼ぶ。料金がかかる）
+pnpm ai:eval      # AI の下書きの質を、評価のケースで測る（実際に API を呼ぶ。全部で $0.6 ほど。下の「AI の評価」）
+pnpm ai:eval:compare <前.json> <今回.json>  # 評価の結果を2つ比べる（API は呼ばない）
 ```
 
-ローカルの環境変数は `app/.env` に置く（コミットしない。Void は `.env.example` などほかの名前のファイルを読まないので、変数の名前は `env.ts` で確かめる）。`pnpm dev` は Void が `.env` を読む。`scripts/` のスクリプトは `node --env-file-if-exists=.env` で読む（`pnpm ai:verify` はそうしてある）。`.env` の中身を表示しない。
+ローカルの環境変数は `app/.env` に置く（コミットしない。Void は `.env.example` などほかの名前のファイルを読まないので、変数の名前は `env.ts` で確かめる）。`pnpm dev` は Void が `.env` を読む。`scripts/` のスクリプトは `node --env-file-if-exists=.env` で読む（`pnpm ai:verify`・`pnpm ai:eval` はそうしてある）。`.env` の中身を表示しない。
 
 ### 通しのテスト（`pnpm test:e2e`）
 
@@ -205,6 +208,20 @@ pnpm test
 - 使った量は、AI SDK の `usage` を `toAiUsage`（`src/features/ai/server/to-ai-usage.ts`）で入力・出力・キャッシュ・推論のトークン数にし、`estimateAiCostMicroUsd`（`src/features/ai/shared/utils/estimate-ai-cost.ts`）で費用の目安（100万分の1ドルの整数）にして、実行ごとに DB に残す。単価は `src/features/ai/shared/data/ai-model-prices.ts`（出典と日付をコメントに書く。単価のないモデルの費用は「不明」）。モデルを足したり単価が変わったりしたら、ここを直す
 - LLM を呼ぶ処理は、Workflow のステップの中で呼ぶ（待ち時間は Worker の CPU の時間に入らない）。呼んで保存するまでを1つのステップにし、`retries` を 0 にする（やり直すと二重に費用がかかる）
 - LLM の呼び出しは、インターフェース（例: `ai-drafts/server/explanation-draft-generator.ts` の `ExplanationDraftGenerator`）を通し、テストでは差し替える。プロンプトを組み立てる関数と、出力を確かめる関数は純粋関数にしてテストする。通しのテストで LLM を呼ばない
+
+### AI の評価（#35）
+
+プロンプトやモデルを変えたときに、AI の出力の質が落ちていないかを確かめる。コードは `src/features/ai-evals/`、実行は `scripts/run-ai-eval.ts`（`pnpm ai:eval`）。
+
+- **対象:** いまは AI の下書き（`explanation-draft`）。`ai-drafts` と同じプロンプト（`buildExplanationDraftPrompt`）・同じ生成（`createExplanationDraftGenerator`）で下書きを作り、確かめる
+- **ケース:** `shared/data/explanation-eval-cases.ts` の10件（予算・条例の制定・条例の改正・賛否の分かれた条例・人事・契約・意見書・決算・専決処分の承認・損害賠償）。**議案と資料はすべて架空**で、このリポジトリで書き下ろした（県・県議会の文書をリポジトリに入れないため。`fictional: true`、資料の URL は example.com）。ケースごとに「書いてあるべきこと」（語か金額）と「書いてはいけないこと」（語）を持つ。どちらも出典と食い違わないことを、`explanation-eval-cases.test.ts` が確かめる。公開の前の確認や訂正で見つかった AI の誤りの傾向は、ここにケースか「書いてはいけないこと」として足す。ケースの `id` は比べるときの鍵なので変えない
+- **機械で確かめること**（`shared/utils/score-explanation-draft.ts`。純粋関数）: 書いてあるべきこと・書いてはいけないこと、議決の結果の語・審議中なのに決まったように書いていないか、評価の語・主語を隠す言い方・国会の言葉（出典にある語は数えない）、出典にない数（11以上。和暦と西暦の書き換え・「約」のまるめは合うとする）、出典との対応の抜き出しが出典にあるか、出典の文の写し（同じ文字の並びの長さと割合）、見出し・要約・本文・1文の長さ、本文の見出しの数、HTML・リンク・出典の番号などを書いていないか、サイトが取り込める形か。語の一覧と合否の線は `shared/data/explanation-eval-rules.ts`（プロンプトの決まりの写し。プロンプトを変えたら見直す）
+- **LLM の採点**（`server/explanation-draft-judge.ts`）: 機械では分からない、出典にない記述の数・数字の食い違いの数・中立さ（1〜5）・読みやすさ（1〜5）を、`createLanguageModel` を通して採点させる（既定は Claude Sonnet 5.5。`--judge-model` で変えられる）。採点の基準は `shared/data/explanation-judge-rubric.ts` の固定の文。答えは数と点だけにさせる（理由の文を書かせない）。基準か採点のモデルを変えると、前の結果と点を比べられない（比べるときに注意が出る）
+- **結果:** `evals/results/` に JSON（前の結果と比べる用）と Markdown（PR の本文に貼る用）を書く。結果と端末の表示には、プロンプトとモデルが返した本文を入れない（点・件数・落とした確認・こちらで決めた文・トークン数・費用の目安まで）。何で評価したかは、プロンプト（指示）・採点の基準・ケースごと（中身と組み立てた本文）の SHA-256 の先頭12文字（`fingerprints`・ケースの `fingerprint`）で残す
+- **比べる基準:** `evals/baselines/explanation-draft.json` をコミットしておき、`pnpm ai:eval` はそれと比べた Markdown（全体・観点ごと・ケースごとの差、新しく落ちた／通った確認、ケースやモデルが変わったときの注意）も出す。`--cases` で一部のケースだけを流したときは、基準も同じケースだけで数える。いまの基準は、2026-12-11 に全10件を流したもの（確認 467/485）。プロンプトやモデルを変える PR では、`pnpm ai:eval` の結果と比べた結果を本文に貼り、基準を変えるときは `pnpm ai:eval --update-baseline`（すべてのケースのときだけ）でできた基準を同じ PR に入れる。LLM の出力は毎回少し変わるので、1〜2件の差で判断せず、落ちた確認の中身を見る
+- **費用:** 1件あたり、下書きが $0.03〜0.07、採点が $0.01 ほど、10件で $0.56（Claude Sonnet 5.5。2026-12-11 に測った）。`--max-cost-usd`（既定 $1.5）に達すると、残りのケースは呼ばない。CI では走らせない
+- **テスト:** 評価の単体テストでは LLM を呼ばない（生成と採点を差し替える。`server/services/run-explanation-eval.test.ts`）
+- **AI チャット（#36）の評価を足すとき:** 結果の形（`shared/types/eval-report.ts` の `EvalReport`）・まとめ・Markdown・比べ方はそのまま使う。チャットのケース（質問と議案と、書いてあるべきこと・いけないこと）、答えを確かめる純粋関数（`eval-text.ts`・`markdown-metrics.ts` の語・数・長さの関数を使い回す）、採点の基準と答えの形、ケースを流す service を `ai-evals` に足し、`scripts/run-ai-eval.ts` の `SUITES` に1つ足す（`pnpm ai:eval --suite chat`）。チャットの評価でも、ケースは架空の議案にし、利用者の本文を使わない
 
 ### 共有用の画像（og:image）
 

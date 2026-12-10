@@ -22,6 +22,8 @@
     "admin:create": "node scripts/create-admin.ts",
     "admin:local-totp": "node scripts/show-local-totp.ts",
     "ai:verify": "node --env-file-if-exists=.env scripts/verify-ai-gateway.ts",
+    "ai:eval": "node --env-file-if-exists=.env scripts/run-ai-eval.ts",
+    "ai:eval:compare": "node scripts/compare-ai-eval.ts",
     "postinstall": "void prepare"
   },
   "dependencies": {
