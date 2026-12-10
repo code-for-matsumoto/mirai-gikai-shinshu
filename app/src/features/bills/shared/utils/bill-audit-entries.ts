@@ -18,11 +18,12 @@ export function formatBillAuditLabel(bill: BillForAudit): string {
   return `${formatBillNumber({ series: bill.numberSeries, number: bill.number })} ${bill.title}`;
 }
 
-/** 議案を対象にする操作（議案・解説の公開の状態、訂正の記録、プレビューの URL）。 */
+/** 議案を対象にする操作（議案・解説の公開の状態、AI の下書き、訂正の記録、プレビューの URL）。 */
 export type BillAuditAction = Extract<
   AuditLogAction,
   | `bill_${string}`
   | `explanation_${string}`
+  | `ai_draft_${string}`
   | `preview_${string}`
   | "correction_added"
 >;

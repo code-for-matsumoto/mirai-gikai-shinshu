@@ -1,0 +1,69 @@
+import { CircleAlert } from "lucide-react";
+import { AdminShell } from "#src/features/admin/client/components/admin-shell.tsx";
+import { AiDraftRunList } from "#src/features/ai-drafts/client/components/ai-draft-run-list.tsx";
+import type { Props } from "./ai-drafts.server.ts";
+
+export default function AdminAiDraftsPage({
+  shell,
+  modelId,
+  missing,
+  month,
+  runs,
+  now,
+}: Props) {
+  return (
+    <AdminShell
+      shell={shell}
+      title="AI の下書き"
+      description={
+        <p>
+          議案の解説の下書きを AI
+          に作らせた記録と、使った量・おおよその費用です。下書きは、議案の解説の画面（ふつう・くわしく）から作ります。記録には、貼った資料の本文と、AI
+          が書いた文を残しません。
+        </p>
+      }
+    >
+      {missing.length > 0 && (
+        <div className="flex gap-2 rounded border border-caution-line bg-caution-surface px-3 py-2 text-sm text-caution">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p>
+            AI
+            を呼ぶための設定がされていないため、下書きは作れません（足りない設定:{" "}
+            {missing.join("、")}）。
+          </p>
+        </div>
+      )}
+
+      <section aria-labelledby="ai-usage-heading" className="space-y-3">
+        <h2 id="ai-usage-heading" className="text-lg font-bold">
+          {month.label}に使った量
+        </h2>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { label: "作らせた回数", value: `${month.runs}回` },
+            { label: "入力トークン", value: month.inputTokens },
+            { label: "出力トークン", value: month.outputTokens },
+            { label: "費用（目安）", value: month.cost },
+          ].map((item) => (
+            <div key={item.label} className="rounded bg-surface-muted p-3">
+              <dt className="text-sm text-ink-muted">{item.label}</dt>
+              <dd className="text-xl font-bold">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-sm text-ink-muted">
+          使うモデルは {modelId}{" "}
+          です。費用は、記録したトークン数にプロバイダの公開している単価を掛けた目安で、請求の額とは違うことがあります（単価は
+          src/features/ai/shared/data/ai-model-prices.ts）。日本時間の月の初めから数えています。
+        </p>
+      </section>
+
+      <section aria-labelledby="ai-runs-heading" className="space-y-3">
+        <h2 id="ai-runs-heading" className="text-lg font-bold">
+          最近の記録（50件まで）
+        </h2>
+        <AiDraftRunList runs={runs} now={new Date(now)} />
+      </section>
+    </AdminShell>
+  );
+}

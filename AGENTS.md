@@ -201,6 +201,10 @@ pnpm test
 - プロンプトと、モデルが返した本文を、ログ・エラーの文言・外部の監視サービスに出さない。確かめるときは、トークン数や長さだけを出す
 - `ai` は v7。構造化出力は `generateText` の `output: Output.object({ schema })` で書く（`generateObject` はない）。system のメッセージは `messages` ではなく `instructions` に渡す（Anthropic のプロンプトキャッシュの指定も `instructions` の `providerOptions` に書く）
 - Gateway 経由で、OpenAI の Web 検索、Anthropic のプロンプトキャッシュ、ストリーミング、推論トークンを含む使用量、構造化出力が通ることを確かめてある（Issue #3）。`pnpm ai:verify` でもう一度確かめられる
+- 管理画面で、キーがそろっているかを出すときは、`src/features/ai/server/ai-availability.ts` の `checkAiAvailability(env, モデル)` を使う（呼び出しはしない。足りない変数の名前だけを返す）。キーがなくても、ほかの画面とデプロイが壊れないようにする
+- 使った量は、AI SDK の `usage` を `toAiUsage`（`src/features/ai/server/to-ai-usage.ts`）で入力・出力・キャッシュ・推論のトークン数にし、`estimateAiCostMicroUsd`（`src/features/ai/shared/utils/estimate-ai-cost.ts`）で費用の目安（100万分の1ドルの整数）にして、実行ごとに DB に残す。単価は `src/features/ai/shared/data/ai-model-prices.ts`（出典と日付をコメントに書く。単価のないモデルの費用は「不明」）。モデルを足したり単価が変わったりしたら、ここを直す
+- LLM を呼ぶ処理は、Workflow のステップの中で呼ぶ（待ち時間は Worker の CPU の時間に入らない）。呼んで保存するまでを1つのステップにし、`retries` を 0 にする（やり直すと二重に費用がかかる）
+- LLM の呼び出しは、インターフェース（例: `ai-drafts/server/explanation-draft-generator.ts` の `ExplanationDraftGenerator`）を通し、テストでは差し替える。プロンプトを組み立てる関数と、出力を確かめる関数は純粋関数にしてテストする。通しのテストで LLM を呼ばない
 
 ### 共有用の画像（og:image）
 
@@ -296,17 +300,18 @@ pnpm test
 | `/admin/changes` | 変更の候補。会期ごとに「全部反映」・選んだものを反映／反映しない・1件ずつ。下に「反映しないとした候補」（取り消せる） |
 | `/admin/bills` | 議案の一覧（会期・公開の状態・種類・注目の議案だけで絞る）。選んだ下書き、または会期の下書きを全部、公開する（確認の画面で、確かめる項目にチェックする） |
 | `/admin/bills/[id]` | 議案の編集・テーマの付け外しと注目の議案の指定／解除・審議の経過・確かめる項目つきの公開／非公開・その議案の変更の候補・解説（ふつう／くわしく）の状態と公開の履歴・プレビューの URL・訂正の記録 |
-| `/admin/bills/[id]/explanations/[level]` | 解説の編集・公開する前に確かめる項目つきの公開・非公開に戻す（`level` は `standard`（ふつう）か `detailed`（くわしく）） |
+| `/admin/bills/[id]/explanations/[level]` | 解説の編集・公開する前に確かめる項目つきの公開・非公開に戻す（`level` は `standard`（ふつう）か `detailed`（くわしく））・AI の下書きを作らせる・下書きと出典との対応を見て取り込む・その議案の AI の実行の記録 |
 | `/admin/petitions` | 請願・陳情の一覧（会期・公開の状態・区分で絞る）。選んだ下書き、または会期の下書きを全部、公開する（確かめる項目 1・3・5・6）。判断待ちの変更の候補の反映／反映しない |
 | `/admin/petitions/[id]` | 請願・陳情の編集（件名・付託された委員会・結果・決まった日・出典）・確かめる項目つきの公開／非公開・その請願・陳情の変更の候補 |
 | `/admin/sessions`・`/admin/sessions/[id]` | 会期の一覧と編集（種別・年・月・回次・日程・出典） |
 | `/admin/themes`・`/admin/themes/[id]` | テーマの一覧（付いている議案の数）・追加・編集（名前・短い説明・並び順。slug は変えない）・削除（確認の画面をはさむ）、注目の議案の一覧（下書きも出す） |
 | `/admin/imports` | 取り込みの起動（開会中の会期／会期を指定／名簿）、最近の実行、取得の記録（失敗したものだけにも絞れる） |
+| `/admin/ai-drafts` | AI の下書きの、今月使った量（回数・トークン数・費用の目安）と、すべての議案の実行の記録 |
 | `/admin/roster` | 名簿の下書きの版（公開している版との違い・確かめてほしいこと・中身の全部）の公開／公開しない、版の記録 |
 | `/admin/users` | 管理者の一覧・追加・停止・再開、ほかの管理者の2要素認証を外す・仮のパスワードを設定し直す |
 | `/admin/account` | 自分のパスワードの変更、2要素認証の設定・端末を替えるときの設定し直し・バックアップコードの作り直し。済ませることが残っている人（仮のパスワード・2要素認証なし）には、上に案内を出す |
 | `/admin/error-reports`・`/admin/error-reports/[id]` | 読んだ人からの誤りの報告の一覧（未対応・対応済み・すべて）と1件（本文・報告されたページと議案・対応済みにする／未対応に戻す・メモ） |
-| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除） |
+| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、AI の下書きの起動と取り込み、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除） |
 | `/admin/smoke-check` | 疎通確認（仮） |
 
 - **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す・自分の2要素認証の設定し直し・注目の議案から外す・テーマを消す）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
@@ -341,7 +346,7 @@ pnpm test
   - まだ1回も取り込んでいない（warning）
 - **「実行中」のまま残った実行:** 管理画面のトップと「取り込み」を開くと、Workflow に状態を確かめ直して記録を直す（`reconcileImportRuns`）。Workflow がまだ動いていると答える間は残るので、30分より長いものは「止まっている可能性」と出す（`isStalledImportRun`）
 - **`/api/health`:** Worker が動き、DB に届けば 200 と `{"ok":true}`、届かなければ 503 と `{"ok":false}`。`select 1` を1回だけ投げる。応答に内部の情報（エラーの内容・テーブル・件数）を出さない。`Cache-Control: no-store`。外からの監視（将来）はこれを見る
-- **LLM の費用:** まだ LLM を使う機能がないので、知らせはない。作るときの置き場所は `docs/shinshu/recovery-procedure.md` の6
+- **LLM の費用:** 管理画面の「AI の下書き」（`/admin/ai-drafts`）に、今月使った量と費用の目安、実行ごとの記録を出す。上限に近いことの知らせはまだない（上限の値は運営者が決める）。キーがないときと失敗したときの見方は `docs/shinshu/recovery-procedure.md` の6
 - **復旧の手順:** `docs/shinshu/recovery-procedure.md`（D1 を前の時点に戻す、デプロイを戻す、取得が壊れたとき、誤って公開したとき、ログインできないとき）。本番に対する操作は、運営者に確かめてから行う
 - 知らせの判断を足すときは、同じ形（`kind`・`level`・`title`・`detail`・`href`）で返し、テストを書く。知らせの文に、インタビューやチャットの本文、請願者の名前、プロンプトや LLM の本文を入れない
 
@@ -357,6 +362,12 @@ pnpm test
 - **ふつう／くわしくの切り替え:** 公開ページでは、両方の段階をサーバーで描き、ラジオボタンと CSS（`has-[:checked]`）で見せ分ける。Cookie やクエリでサーバーの出力を変えない（キャッシュしたページでも切り替えられるようにするため）。画面の JavaScript がなくても切り替えられる
 - **Markdown:** 本文は Markdown で書き、サーバーで `mdast-util-from-markdown`（GFM の表だけを足す）で読み、決まった形の木（`shared/utils/explanation-markdown.ts`）にしてから React で描く。HTML はそのまま出さず文字として出す。`dangerouslySetInnerHTML` を使わない。リンクは `shared/utils/safe-href.ts` が許すもの（`https:`・`http:`・`mailto:`・サイトの中のパス・`#`）だけをリンクにする。画像は代わりの文字だけを出す
 - **プレビュー:** `/preview/bills/<トークン>` で、公開していない議案と解説を、公開ページと同じ形で見せる。トークンは推測できない値（32バイトの乱数）で、管理画面から作り直す（前の URL は使えなくなる）・消すことができる。期限はない。ページは `revalidate = 0` で、`middleware/02.preview-headers.ts` が `Cache-Control: private, no-store`・`X-Robots-Tag: noindex, nofollow`・`Referrer-Policy: no-referrer` を付ける。URL を知っている人はログインせずに見られるので、人に渡すときは気をつける
+- **AI の下書き（#34、`app/src/features/ai-drafts/`）:** 解説の管理画面から起動し、Workflow（`workflows/generate-explanation-draft.ts`）で、Claude Sonnet 5.5（`AI_DRAFT_MODEL`）が「ふつう」と「くわしく」の両方の下書きと、出典との対応（`claims`：記述・出典の番号・出典から抜き出した箇所）・出典で確かめられなかったこと（`gaps`）を作る。プロンプトは `shared/data/explanation-draft-prompt.ts`
+  - 出典は、管理者が資料の本文を貼って渡す（URL を渡して取りに行かない。PDF をそのまま渡さない。県の PDF には文字を持たない画像のページが多く、PDF を読むと Worker の CPU の上限を超えるおそれがあるため）。会期・番号・件名・議決などの議案の情報は DB から渡す（出典0）
+  - 貼った本文は `ai_draft_source_texts` に置き、Workflow が読む。Workflow の引数は議案の ID だけ（引数と結果は Cloudflare に残るため）。本文は、作り終えたら（失敗しても）消す。公開しない
+  - 実行の記録（`ai_draft_runs`）には、状態・起動した管理者・モデル・出典の名前と URL・本文の文字数・トークン数・費用の目安・かかった時間を残す。プロンプト・本文・モデルが返した文は残さない。失敗の理由は決まった文とエラーの種類だけ。同じ議案の実行は重ねない（実行中は1つまで。部分的な一意の索引）。30分より長く実行中のものは、次の起動で失敗にする
+  - できた下書きは候補（`ai_explanation_drafts`）として別に持ち、解説の書きかけの版には写さない。管理者が「取り込む」と、確認の画面をはさんで書きかけの版を置き換え（版数を確かめ、見ている間に保存されていたら取り込まない）、`origin` を `ai_draft`、出典を渡した出典にする。公開はしない（公開は、いつもの確かめる項目つきの操作で行う）。下書きは公開ページに出ないので、作っても取り込んでもキャッシュは消さない
+  - 出力は `shared/utils/draft-output.ts` で確かめる（形・空・長さの上限。抜き出した箇所が、示した出典の本文の中に実際にあるか）。見つからない箇所は、管理画面で色を付ける
 - **訂正の記録:** `corrections` のテーブル（`db/schema/corrections.ts`、`app/src/features/corrections/`）に置き、議案の管理画面から足す。足すだけで、消したり書き換えたりしない（公開している訂正の方針で約束しているため）。議案のページの「訂正」と、訂正の履歴のページ（`/corrections`）に出る。手順は `docs/shinshu/corrections-procedure.md`
 
 ## 誤りの報告
