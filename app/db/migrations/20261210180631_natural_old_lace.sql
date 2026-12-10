@@ -1,3 +1,6 @@
+-- void:allow-destructive
+-- fetch_records と assembly_site_import_runs を作り直す（CHECK 制約の値を足すため）。
+-- 行は新しいテーブルに写してから、古いテーブルを消す。データは失わない。
 CREATE TABLE `roster_committee_members` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`committee_id` integer NOT NULL,
