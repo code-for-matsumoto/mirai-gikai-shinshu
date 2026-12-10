@@ -7,6 +7,7 @@ const RUNNING = {
   id: 2,
   status: "running" as const,
   trigger: "cron" as const,
+  target: "bills" as const,
   terms: null,
   finishedAt: null,
   result: null,

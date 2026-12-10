@@ -6,8 +6,8 @@ import {
 } from "../../shared/utils/assess-import-health.ts";
 import { findFetchRecordOutcomesSince } from "../repositories/fetch-record-repository.ts";
 import {
+  findLatestImportRun,
   findLatestSucceededImportRun,
-  findRecentImportRuns,
   findUnfinishedImportRuns,
 } from "../repositories/import-run-repository.ts";
 
@@ -19,16 +19,25 @@ export async function loadImportHealth(
   db: Database,
   now: Date
 ): Promise<ImportHealth> {
-  const [[latestRun], latestSucceededRun, unfinishedRuns, recentFetchRecords] =
-    await Promise.all([
-      findRecentImportRuns(db, 1),
-      findLatestSucceededImportRun(db),
-      findUnfinishedImportRuns(db, 20),
-      findFetchRecordOutcomesSince(db, fetchProblemsSince(now)),
-    ]);
-  return assessImportHealth({
-    latestRun: latestRun ?? null,
+  // 議案の取り込み（1日2回）と名簿の取り込み（1日1回）は、分けて見る。
+  // 名簿の実行が完了していても、議案の取り込みの失敗に気づけるようにするため。
+  const [
+    latestRun,
     latestSucceededRun,
+    latestRosterRun,
+    unfinishedRuns,
+    recentFetchRecords,
+  ] = await Promise.all([
+    findLatestImportRun(db, "bills"),
+    findLatestSucceededImportRun(db, "bills"),
+    findLatestImportRun(db, "roster"),
+    findUnfinishedImportRuns(db, 20),
+    findFetchRecordOutcomesSince(db, fetchProblemsSince(now)),
+  ]);
+  return assessImportHealth({
+    latestRun,
+    latestSucceededRun,
+    latestRosterRun,
     unfinishedRuns,
     recentFetchRecords,
     now,

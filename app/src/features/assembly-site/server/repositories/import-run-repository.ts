@@ -106,15 +106,42 @@ export async function findUnfinishedImportRuns(
     .limit(limit);
 }
 
-/** 最後に完了した（succeeded の）実行。取り込みが長く完了していないかを見るのに使う。 */
+/**
+ * 読んだもの（議案・名簿）ごとの、いちばん新しい実行。
+ * 名簿の実行が、議案の取り込みの失敗を隠さないよう、分けて読む。
+ */
+export async function findLatestImportRun(
+  db: Database,
+  target: ImportRunTarget
+): Promise<ImportRun | null> {
+  const [run] = await db
+    .select()
+    .from(assemblySiteImportRuns)
+    .where(eq(assemblySiteImportRuns.target, target))
+    .orderBy(
+      desc(assemblySiteImportRuns.startedAt),
+      desc(assemblySiteImportRuns.id)
+    )
+    .limit(1);
+  return run ?? null;
+}
+
+/**
+ * 最後に完了した（succeeded の）実行。取り込みが長く完了していないかを見るのに使う。
+ * 読んだもの（議案・名簿）ごとに見る。
+ */
 export async function findLatestSucceededImportRun(
-  db: Database
+  db: Database,
+  target: ImportRunTarget
 ): Promise<ImportRun | null> {
   const [run] = await db
     .select()
     .from(assemblySiteImportRuns)
     .where(
-      eq(assemblySiteImportRuns.status, "succeeded" satisfies ImportRunStatus)
+      and(
+        eq(assemblySiteImportRuns.target, target),
+        eq(assemblySiteImportRuns.status, "succeeded" satisfies ImportRunStatus)
+      )
     )
     .orderBy(
       desc(assemblySiteImportRuns.startedAt),
