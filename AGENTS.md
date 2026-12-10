@@ -169,6 +169,7 @@ pnpm test
 | `.github/workflows/app_check.yml` | 移行先（`app/`）の lint・型チェック・テスト・ビルド |
 | `.github/workflows/code_check.yml`・`integration_test.yml` | 移行元の lint・型チェック・ビルド・テスト。移行元を変えたときだけ走る |
 | `.github/workflows/pinact_check.yml`・`.pinact.yaml` | ワークフローが使う action を、コミットのハッシュで固定してあるかを確かめる（`actions/*` は対象外） |
+| `.github/dependabot.yml` | 依存パッケージの更新を、週に1回 PR にする（`app/` と GitHub Actions） |
 
 次のものは移行元のためのもので、移行元のディレクトリを消すときに一緒に消す。
 
@@ -178,6 +179,16 @@ pnpm test
 - `docs/` の設計書（国会版・Next.js・Supabase が前提。機能の仕様を知る資料として読む）
 
 本家のチーム向けだった設定（`.claude/`・`.agents/` のスキル・コマンド・フック、CodeRabbit・Codecov・Renovate の設定、CLA）は削除した。エージェント向けのルールは、このファイルに書く。
+
+## 依存パッケージの更新
+
+Dependabot が、毎週月曜に更新の PR を作る。対象は `app/` と GitHub Actions で、移行元（ルートのワークスペース）は対象にしない。
+
+- minor・patch は1本にまとまり、major は1つずつ PR になる。Void（`void`・`@void/react`）は別の1本になる
+- マージする前に、CI（App Check）が通っていることと、更新の内容（PR に付くリリースノート）を確かめる。major と Void の更新は、変更点を読み、手元で `pnpm dev` を動かして画面を確かめてからマージする
+- `miniflare`・`oxc-transform-react`・`@biomejs/biome` は、ほかのパッケージと版を合わせる必要があるので、Dependabot の対象から外してある。Void を上げるときに、手で合わせる
+- 公開から4日たっていないバージョンは PR にならない（`cooldown`）。手で上げるときも、`app/pnpm-workspace.yaml` の `minimumReleaseAge`（3日）より新しいものは入らない
+- 脆弱性の通知（Dependabot alerts）は、移行元のパッケージについても出る。移行元は公開していないので、移行先に関係しないものは対応しなくてよい
 
 ## 判断に迷ったとき
 
