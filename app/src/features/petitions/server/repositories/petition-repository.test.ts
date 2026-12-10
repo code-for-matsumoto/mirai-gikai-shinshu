@@ -17,6 +17,7 @@ import {
   findPendingPetitionCandidatesForAdmin,
 } from "./petition-change-candidate-repository.ts";
 import {
+  countPublishedPetitionsBySessionId,
   findPetitionForAdmin,
   findPetitionPathSources,
   findPetitionsForAdmin,
@@ -98,6 +99,12 @@ describe("petition-repository", () => {
     expect(
       await findPublishedPetitionsBySessionId(testDb.db, september.id)
     ).toEqual([]);
+    expect(
+      await countPublishedPetitionsBySessionId(testDb.db, november.id)
+    ).toBe(3);
+    expect(
+      await countPublishedPetitionsBySessionId(testDb.db, september.id)
+    ).toBe(0);
   });
 
   it("公開ページ用の1件の読み出しは、下書き・ないものに null を返す", async () => {

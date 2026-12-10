@@ -1,3 +1,4 @@
+import { Link } from "@void/react";
 import { ExternalLink } from "lucide-react";
 import { Breadcrumbs } from "#src/components/ui/breadcrumbs.tsx";
 import { SessionStatusTag } from "#src/features/assembly-sessions/client/components/session-status-tag.tsx";
@@ -5,6 +6,8 @@ import { formatSessionPeriod } from "#src/features/assembly-sessions/shared/util
 import { BillList } from "#src/features/bills/client/components/bill-list.tsx";
 import { BillListFilterNav } from "#src/features/bills/client/components/bill-list-filter.tsx";
 import { BILL_LIST_ANCHOR } from "#src/features/bills/shared/utils/public-paths.ts";
+import { GlossaryTerm } from "#src/features/glossary/client/components/glossary-term.tsx";
+import { petitionListHref } from "#src/features/petitions/shared/utils/petition-hrefs.ts";
 import type { Props } from "./index.server.ts";
 
 export default function SessionPage({
@@ -13,6 +16,7 @@ export default function SessionPage({
   facets,
   shownCount,
   groups,
+  petitionCount,
 }: Props) {
   const period = formatSessionPeriod(session);
   return (
@@ -77,6 +81,29 @@ export default function SessionPage({
           </>
         )}
       </section>
+
+      {petitionCount > 0 && (
+        <section aria-labelledby="petitions-heading" className="space-y-3">
+          <h2 id="petitions-heading" className="text-xl font-bold">
+            請願・陳情
+          </h2>
+          <p className="leading-relaxed">
+            この会期に
+            <GlossaryTerm term="付託" />
+            された
+            <GlossaryTerm term="請願" />・<GlossaryTerm term="陳情" />は
+            {petitionCount}件です。
+          </p>
+          <p>
+            <Link
+              href={petitionListHref(session.slug)}
+              className="font-bold text-primary underline underline-offset-4"
+            >
+              {session.name}の請願・陳情の一覧を見る
+            </Link>
+          </p>
+        </section>
+      )}
     </div>
   );
 }

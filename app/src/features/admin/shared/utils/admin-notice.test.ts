@@ -26,6 +26,17 @@ describe("describeNotice", () => {
     expect(message?.lines[1]).toContain("2件は");
   });
 
+  it("請願・陳情の知らせは、議案と言わない", () => {
+    expect(
+      describeNotice({ notice: "petitions_published", count: "4" })?.lines
+    ).toEqual(["4件の請願・陳情を公開しました。"]);
+    const applied = describeNotice(
+      toNoticeQuery({ kind: "petition_applied", count: 1, invalid: 1 })
+    );
+    expect(applied?.tone).toBe("caution");
+    expect(applied?.lines.join("")).not.toContain("議案");
+  });
+
   it("知らせがない・知らない種類・読めない件数なら null", () => {
     expect(describeNotice({})).toBeNull();
     expect(describeNotice({ notice: "unknown" })).toBeNull();

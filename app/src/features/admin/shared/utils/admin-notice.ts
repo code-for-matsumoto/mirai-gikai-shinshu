@@ -41,6 +41,12 @@ export const ADMIN_NOTICE_KINDS = [
   "password_changed",
   "two_factor_disabled",
   "two_factor_setup_cancelled",
+  // 請願・陳情の画面（/admin/petitions）
+  "petitions_published",
+  "petition_unpublished",
+  "petition_saved",
+  "petition_applied",
+  "petition_dismissed",
 ] as const;
 export type AdminNoticeKind = (typeof ADMIN_NOTICE_KINDS)[number];
 
@@ -238,6 +244,53 @@ export function describeNotice(
         tone: "success",
         lines: [
           "訂正の記録を足しました。議案のページと、訂正の履歴のページに出ます。",
+        ],
+      };
+    case "petitions_published":
+      return count === 0
+        ? { tone: "caution", lines: ["公開する下書きはありませんでした。"] }
+        : {
+            tone: "success",
+            lines: [`${count}件の請願・陳情を公開しました。`],
+          };
+    case "petition_unpublished":
+      return {
+        tone: "success",
+        lines: [
+          "請願・陳情を非公開（下書き）にしました。公開ページから外れます。",
+        ],
+      };
+    case "petition_saved":
+      return { tone: "success", lines: ["請願・陳情を保存しました。"] };
+    case "petition_applied": {
+      const lines = [
+        count === 0
+          ? "反映した変更はありません。"
+          : `${count}件の変更を反映しました。`,
+      ];
+      if (stale > 0) {
+        lines.push(
+          `${stale}件は、いまの値が候補の「変更前」と違うため反映しませんでした（先に手で直されています）。請願・陳情の画面で確かめてください。`
+        );
+      }
+      if (invalid > 0) {
+        lines.push(
+          `${invalid}件は、反映すると結果のないものに決まった日が入るなど、決まりに反するため反映しませんでした。請願・陳情の画面で直してください。`
+        );
+      }
+      if (skipped > 0) {
+        lines.push(`${skipped}件は、すでに判断済みでした。`);
+      }
+      return {
+        tone: stale > 0 || invalid > 0 || count === 0 ? "caution" : "success",
+        lines,
+      };
+    }
+    case "petition_dismissed":
+      return {
+        tone: "success",
+        lines: [
+          `${count}件の候補を「反映しない」にしました。同じ違いは、次の取り込みから候補に出ません。`,
         ],
       };
     case "import_running":

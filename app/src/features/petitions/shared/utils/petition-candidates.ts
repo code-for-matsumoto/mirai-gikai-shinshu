@@ -2,6 +2,7 @@ import { formatJapaneseDate } from "#src/features/assembly-sessions/shared/utils
 import type {
   PetitionChangeField,
   PetitionFieldChange,
+  PetitionKind,
   PetitionResult,
 } from "../types/petition-values.ts";
 import {
@@ -9,6 +10,7 @@ import {
   PETITION_PENDING_LABEL,
   PETITION_RESULT_LABELS,
 } from "./petition-labels.ts";
+import { formatPetitionNumber } from "./petition-number.ts";
 
 /*
  * 請願・陳情の「変更の候補」を反映するときの決まり（議案の変更の候補と同じ考え方）。
@@ -195,4 +197,44 @@ export function toPetitionChangeViews(
         ? null
         : formatPetitionFieldValue(change.field, current[change.field]),
   }));
+}
+
+/** 状態ごとの、管理画面に出す説明。そのまま反映できる候補には何も出さない。 */
+export const PETITION_CANDIDATE_STATE_NOTES: Partial<
+  Record<PetitionCandidateState, string>
+> = {
+  stale:
+    "いまの値が「変更前」と違います（先に手で直されています）。上書きしないよう、反映できません。いまの値でよければ「反映しない」を選んでください。",
+  invalid:
+    "このまま反映すると、結果のないものに決まった日が入るなど、決まりに反します。請願・陳情の画面で直してください。",
+  already_applied: "すでにこの値です。反映すると、判断済みになります。",
+};
+
+/** 管理画面に出す、判断待ちの候補の1件。 */
+export type PetitionCandidateView = {
+  id: number;
+  petitionId: number;
+  numberLabel: string;
+  title: string;
+  sourceUrl: string;
+  state: PetitionCandidateState;
+  changes: PetitionChangeView[];
+};
+
+/** 判断待ちの候補を、画面に出す形にする。 */
+export function toPetitionCandidateView(candidate: {
+  id: number;
+  changes: PetitionFieldChange[];
+  sourceUrl: string;
+  petition: PetitionCurrentValues & { kind: PetitionKind; number: number };
+}): PetitionCandidateView {
+  return {
+    id: candidate.id,
+    petitionId: candidate.petition.id,
+    numberLabel: formatPetitionNumber(candidate.petition),
+    title: candidate.petition.title,
+    sourceUrl: candidate.sourceUrl,
+    state: assessPetitionCandidate(candidate.changes, candidate.petition),
+    changes: toPetitionChangeViews(candidate.changes, candidate.petition),
+  };
 }

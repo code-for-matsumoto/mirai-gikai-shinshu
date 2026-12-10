@@ -43,6 +43,23 @@ export async function findPublishedPetitionsBySessionId(
     .orderBy(KIND_ORDER, asc(petitions.number));
 }
 
+/** 公開ページ用。会期の、公開した請願・陳情の件数。 */
+export async function countPublishedPetitionsBySessionId(
+  db: Database,
+  sessionId: number
+): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(petitions)
+    .where(
+      and(
+        eq(petitions.sessionId, sessionId),
+        eq(petitions.publishStatus, "published")
+      )
+    );
+  return row?.count ?? 0;
+}
+
 /**
  * 公開ページ用。会期・区分・受理番号で、公開した請願・陳情を返す。
  * 下書きや、ないものなら null を返す。

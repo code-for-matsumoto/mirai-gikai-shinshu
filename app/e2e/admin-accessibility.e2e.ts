@@ -10,6 +10,7 @@ const ADMIN_PAGES = [
   "/admin",
   "/admin/changes",
   "/admin/bills",
+  "/admin/petitions",
   "/admin/sessions",
   "/admin/imports",
   "/admin/roster",
@@ -37,6 +38,22 @@ test("アクセシビリティ: 議案の編集の画面", async ({ page }) => {
     "候補が古い"
   );
   await waitForHydration(page);
+  await checkAccessibility(page);
+});
+
+test("アクセシビリティ: 請願・陳情の編集の画面", async ({ page }) => {
+  await signInAsAdmin(page);
+  await page.goto("/admin/petitions");
+  await page
+    .getByRole("link", { name: "通しのテスト用の陳情（点検）" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "通しのテスト用の陳情（点検）"
+  );
+  await waitForHydration(page);
+  await expect(
+    page.getByRole("checkbox", { name: /私人の名前・住所・連絡先/ })
+  ).toBeVisible();
   await checkAccessibility(page);
 });
 

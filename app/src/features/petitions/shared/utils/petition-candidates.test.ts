@@ -4,6 +4,7 @@ import {
   formatPetitionFieldValue,
   type PetitionCurrentValues,
   planPetitionCandidateApplication,
+  toPetitionCandidateView,
   toPetitionChangeViews,
 } from "./petition-candidates.ts";
 
@@ -108,6 +109,23 @@ describe("formatPetitionFieldValue・toPetitionChangeViews", () => {
       "令和8年12月11日"
     );
     expect(formatPetitionFieldValue("title", null)).toBe("（なし）");
+  });
+
+  it("候補を、番号・件名・状態つきの画面の形にする", () => {
+    expect(
+      toPetitionCandidateView({
+        id: 5,
+        changes: DECIDE,
+        sourceUrl: "https://example.com",
+        petition: { ...current({ id: 9 }), kind: "chinjo", number: 806 },
+      })
+    ).toMatchObject({
+      id: 5,
+      petitionId: 9,
+      numberLabel: "陳第806号",
+      title: "見本の件名",
+      state: "ready",
+    });
   });
 
   it("いまの値が変更前と違うときだけ、いまの値を出す", () => {

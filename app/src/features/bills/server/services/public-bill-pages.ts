@@ -24,6 +24,7 @@ import {
   type ExplanationPanels,
 } from "#src/features/bill-explanations/shared/utils/explanation-panels.ts";
 import { findCorrectionsByBillId } from "#src/features/corrections/server/repositories/correction-repository.ts";
+import { countPublishedPetitionsBySessionId } from "#src/features/petitions/server/repositories/petition-repository.ts";
 import type { Correction } from "#src/features/site-policies/shared/types/policy-document.ts";
 import type { Database } from "#src/lib/database.ts";
 import {
@@ -267,9 +268,13 @@ export type SessionPageData = {
   /** 絞り込んだあとの件数。 */
   shownCount: number;
   groups: BillSeriesGroup[];
+  /** 公開している請願・陳情の件数（0 なら、請願・陳情の一覧へのリンクを出さない）。 */
+  petitionCount: number;
 };
 
-/** 会期のページ。会期がないか、公開した議案がなければ null（404 にする）。 */
+/**
+ * 会期のページ。会期がないか、公開した議案も請願・陳情もなければ null（404 にする）。
+ */
 export async function loadSessionPage(
   db: Database,
   slug: string,
@@ -280,8 +285,11 @@ export async function loadSessionPage(
   if (!session) {
     return null;
   }
-  const bills = await findPublishedBillsBySessionId(db, session.id);
-  if (bills.length === 0) {
+  const [bills, petitionCount] = await Promise.all([
+    findPublishedBillsBySessionId(db, session.id),
+    countPublishedPetitionsBySessionId(db, session.id),
+  ]);
+  if (bills.length === 0 && petitionCount === 0) {
     return null;
   }
   const summary = toSessionSummary(session, today, bills.length);
@@ -295,6 +303,7 @@ export async function loadSessionPage(
     facets: countBillFacets(items, filter),
     shownCount: shown.length,
     groups: groupBySeries(shown),
+    petitionCount,
   };
 }
 

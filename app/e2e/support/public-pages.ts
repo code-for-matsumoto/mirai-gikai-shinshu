@@ -38,6 +38,24 @@ export const PUBLIC_PAGES = [
       "令和７年度長野県一般会計及び特別会計の決算の認定について（令和8年9月定例会 第14号）",
     h1: "令和７年度長野県一般会計及び特別会計の決算の認定について",
   },
+  // 請願・陳情（架空のもの。db/seed/sample-petitions.ts）。審査中（11月 陳第901号）と、
+  // 結果が出たもの（9月 請第900号・採択）。
+  {
+    path: "/sessions/2026-11-regular/petitions",
+    title: "令和8年11月定例会の請願・陳情",
+    h1: "令和8年11月定例会の請願・陳情",
+  },
+  {
+    path: "/sessions/2026-11-regular/petitions/chin-901",
+    title:
+      "見本地域の路線バスの運行の維持について（令和8年11月定例会 陳第901号）",
+    h1: "見本地域の路線バスの運行の維持について",
+  },
+  {
+    path: "/sessions/2026-09-regular/petitions/sei-900",
+    title: "見本の私学への助成の充実について（令和8年9月定例会 請第900号）",
+    h1: "見本の私学への助成の充実について",
+  },
   // 名簿のページ。議員は、架空の名簿（db/seed/sample-roster.ts）の見本 太郎。
   { path: "/factions", title: "会派の一覧", h1: "会派の一覧" },
   { path: "/members", title: "議員の一覧", h1: "議員の一覧" },
