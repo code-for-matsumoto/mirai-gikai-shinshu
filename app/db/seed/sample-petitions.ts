@@ -14,6 +14,8 @@ import { assemblySessions, petitions } from "../schema.ts";
  * 請願・陳情を写していない。請願者・陳情者の名前と住所は、もともと持たない。
  * 会期は、db/seed/sample-bills.ts が入れた令和8年9月・11月定例会を使う。
  * 出典の URL も架空のもの（県議会サイトのページには、この件名はない）。
+ * 受理番号は、実物の番号と重ならないよう 9000 番台にしてある（手元で実物を取り込んでも、
+ * 架空のものが書き換わったり、変更の候補になったりしないようにするため）。
  */
 
 type SamplePetition = {
@@ -35,19 +37,19 @@ const SAMPLES: { year: number; month: number; items: SamplePetition[] }[] = [
     items: [
       {
         kind: "seigan",
-        number: 901,
+        number: 9001,
         title: "見本村の県道の歩道の整備を求めることについて",
         committeeName: "見本建設委員会",
       },
       {
         kind: "chinjo",
-        number: 901,
+        number: 9001,
         title: "見本地域の路線バスの運行の維持について",
         committeeName: "見本総務企画警察委員会",
       },
       {
         kind: "chinjo",
-        number: 902,
+        number: 9002,
         title: "見本高校の通学路の安全対策について",
         committeeName: "見本文教企業委員会",
         result: "withdrawn",
@@ -55,7 +57,7 @@ const SAMPLES: { year: number; month: number; items: SamplePetition[] }[] = [
       },
       {
         kind: "chinjo",
-        number: 903,
+        number: 9003,
         title: "見本町の河川の改修について（下書き）",
         publishStatus: "draft",
       },
@@ -67,21 +69,21 @@ const SAMPLES: { year: number; month: number; items: SamplePetition[] }[] = [
     items: [
       {
         kind: "seigan",
-        number: 900,
+        number: 9101,
         title: "見本の私学への助成の充実について",
         result: "adopted",
         decidedOn: "2026-10-14",
       },
       {
         kind: "chinjo",
-        number: 890,
+        number: 9101,
         title: "見本の農業用水路の改修について",
         result: "rejected",
         decidedOn: "2026-10-14",
       },
       {
         kind: "chinjo",
-        number: 891,
+        number: 9102,
         title: "見本の森林の整備の推進について",
         result: "continued",
         decidedOn: "2026-10-14",
