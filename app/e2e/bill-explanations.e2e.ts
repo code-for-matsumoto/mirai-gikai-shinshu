@@ -109,12 +109,18 @@ test("管理画面で解説を書き、プレビューで確かめ、チェッ�
       "## 何が変わるか\n\n通しのテストの本文です。<script>window.__xss = 1</script> [押す](javascript:alert(1))"
     );
   await page.getByLabel("どう作ったか").selectOption("ai_draft");
-  await page.getByLabel("出典1の資料の名前").fill("通しのテスト用の資料");
-  await page.getByLabel("出典1の出した者").fill("長野県議会事務局");
   await page
-    .getByLabel("出典1の資料の URL（PDF なら PDF）")
+    .getByLabel("出典1の資料の名前", { exact: true })
+    .fill("通しのテスト用の資料");
+  await page
+    .getByLabel("出典1の出した者", { exact: true })
+    .fill("長野県議会事務局");
+  await page
+    .getByLabel("出典1の資料の URL（PDF なら PDF）", { exact: true })
     .fill("https://example.com/e2e/source.pdf");
-  await page.getByLabel("出典1の確かめた日").fill("2020-08-18");
+  await page
+    .getByLabel("出典1の確かめた日", { exact: true })
+    .fill("2020-08-18");
   await page.getByRole("button", { name: "保存する" }).click();
   await expect(page.getByRole("status")).toContainText("解説を保存しました。");
 
