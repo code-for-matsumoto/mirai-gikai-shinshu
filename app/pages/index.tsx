@@ -128,7 +128,7 @@ export default function HomePage({
       {featured ? (
         <FeaturedSession featured={featured} />
       ) : (
-        <p>まだ会期の情報がありません。</p>
+        <p>議案の情報を準備しています。</p>
       )}
 
       {recentDecisions.length > 0 && (

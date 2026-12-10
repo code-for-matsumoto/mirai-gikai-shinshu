@@ -122,52 +122,52 @@ export function DeliberationProgress({
     <div className="space-y-4">
       <ol className="space-y-0">
         {stages.map((stage, index) => {
-        const display = STATE_DISPLAY[stage.state];
-        const Icon = display.icon;
-        const isLast = index === stages.length - 1;
-        const reached = stage.state === "done" || stage.state === "current";
-        return (
-          <li
-            key={stage.step}
-            aria-current={stage.state === "current" ? "step" : undefined}
-            className="relative flex gap-3 pb-6 last:pb-0"
-          >
-            {!isLast && (
+          const display = STATE_DISPLAY[stage.state];
+          const Icon = display.icon;
+          const isLast = index === stages.length - 1;
+          const reached = stage.state === "done" || stage.state === "current";
+          return (
+            <li
+              key={stage.step}
+              aria-current={stage.state === "current" ? "step" : undefined}
+              className="relative flex gap-3 pb-6 last:pb-0"
+            >
+              {!isLast && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-9 bottom-1 left-[17px] w-0.5 ${reached ? "bg-primary" : "bg-line"}`}
+                />
+              )}
               <span
                 aria-hidden="true"
-                className={`absolute top-9 bottom-1 left-[17px] w-0.5 ${reached ? "bg-primary" : "bg-line"}`}
-              />
-            )}
-            <span
-              aria-hidden="true"
-              className={`flex size-9 shrink-0 items-center justify-center rounded-full ${display.marker}`}
-            >
-              <Icon className="size-5" />
-            </span>
-            <div className="min-w-0 flex-1 space-y-1 pt-1">
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="font-bold">{STEP_HEADINGS[stage.step]}</span>
-                <span className={`text-sm font-bold ${display.tag}`}>
-                  {display.label}
-                </span>
-              </p>
-              {stage.records.length > 0 && (
-                <ul className="space-y-0.5">
-                  {stage.records.map((record) => (
-                    <RecordLine
-                      key={`${record.occurredOn}-${record.committeeName ?? ""}-${record.result ?? ""}`}
-                      record={record}
-                    />
-                  ))}
-                </ul>
-              )}
-              <p className="text-sm text-ink-muted">
-                {STEP_DESCRIPTIONS[stage.step]}
-              </p>
-            </div>
-          </li>
-        );
-      })}
+                className={`flex size-9 shrink-0 items-center justify-center rounded-full ${display.marker}`}
+              >
+                <Icon className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1 space-y-1 pt-1">
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-bold">{STEP_HEADINGS[stage.step]}</span>
+                  <span className={`text-sm font-bold ${display.tag}`}>
+                    {display.label}
+                  </span>
+                </p>
+                {stage.records.length > 0 && (
+                  <ul className="space-y-0.5">
+                    {stage.records.map((record) => (
+                      <RecordLine
+                        key={`${record.occurredOn}-${record.committeeName ?? ""}-${record.result ?? ""}`}
+                        record={record}
+                      />
+                    ))}
+                  </ul>
+                )}
+                <p className="text-sm text-ink-muted">
+                  {STEP_DESCRIPTIONS[stage.step]}
+                </p>
+              </div>
+            </li>
+          );
+        })}
       </ol>
       {hasCurrent && (
         <p className="text-sm text-ink-muted">

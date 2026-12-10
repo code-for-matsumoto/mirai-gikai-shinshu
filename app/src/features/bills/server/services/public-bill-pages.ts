@@ -55,6 +55,9 @@ import {
  * 公開した議案だけを読む（findPublished…）。画面に要る値だけを渡し、
  * 管理用の列（公開の状態など）は渡さない。
  * today は日本時間の `YYYY-MM-DD`（会期中かどうかの判断に使う）。
+ *
+ * 会期は、公開した議案が1件でもあるものだけを出す。取り込みは会期の行を
+ * 自動で作るので、管理者が議案を公開するまでは、会期も公開ページに出さない。
  */
 
 export type SessionSummary = {
@@ -171,13 +174,16 @@ export async function loadHomePage(
   db: Database,
   today: string
 ): Promise<HomePageData> {
-  const [sessions, counts, recent] = await Promise.all([
+  const [allSessions, counts, recent] = await Promise.all([
     findAssemblySessions(db),
     countPublishedBillsBySession(db),
     findRecentlyDecidedPublishedBills(db, 5),
   ]);
   const countBySession = new Map(
     counts.map(({ sessionId, count }) => [sessionId, count])
+  );
+  const sessions = allSessions.filter(
+    (session) => (countBySession.get(session.id) ?? 0) > 0
   );
   const featuredSession = pickFeaturedSession(sessions, today);
 
@@ -231,9 +237,11 @@ export async function loadSessionList(
   const countBySession = new Map(
     counts.map(({ sessionId, count }) => [sessionId, count])
   );
-  return sessions.map((session) =>
-    toSessionSummary(session, today, countBySession.get(session.id) ?? 0)
-  );
+  return sessions
+    .filter((session) => (countBySession.get(session.id) ?? 0) > 0)
+    .map((session) =>
+      toSessionSummary(session, today, countBySession.get(session.id) ?? 0)
+    );
 }
 
 async function findSessionBySlug(
@@ -253,7 +261,7 @@ export type SessionPageData = {
   groups: BillSeriesGroup[];
 };
 
-/** 会期のページ。会期がなければ null（404 にする）。 */
+/** 会期のページ。会期がないか、公開した議案がなければ null（404 にする）。 */
 export async function loadSessionPage(
   db: Database,
   slug: string,
@@ -265,6 +273,9 @@ export async function loadSessionPage(
     return null;
   }
   const bills = await findPublishedBillsBySessionId(db, session.id);
+  if (bills.length === 0) {
+    return null;
+  }
   const summary = toSessionSummary(session, today, bills.length);
   const items = bills.map((bill) =>
     toBillListItem(bill, summary.status === "closed")
