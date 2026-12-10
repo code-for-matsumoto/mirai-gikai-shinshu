@@ -25,6 +25,17 @@
   --color-caution: #92400e;
   --color-caution-surface: #fffbeb;
   --color-caution-line: #d97706;
+
+  /*
+   * 文字は Noto Sans JP。どの端末でも同じ見た目にするため、Web フォントを
+   * 自分のサイトから配信する（pages/layout.tsx で読み込む。外のサービスには
+   * 取りに行かない）。フォントは文字の範囲ごとに小さなファイルに分かれていて、
+   * ブラウザはページに出てくる文字の分だけを取りに行く。届くまでは、後ろに
+   * 並べた端末のフォントで表示する（font-display: swap）。
+   */
+  --font-sans:
+    "Noto Sans JP Variable", "Noto Sans JP", system-ui, -apple-system,
+    "Hiragino Sans", sans-serif;
 }
 
 /* 面を塗るときのグラデーション。上に置く文字は text-primary-ink にする。 */
@@ -52,6 +63,5 @@
 body {
   background-color: var(--color-surface);
   color: var(--color-ink);
-  font-family:
-    system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-family: var(--font-sans);
 }

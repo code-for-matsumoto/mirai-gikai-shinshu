@@ -5,6 +5,8 @@ import {
   MAIN_CONTENT_ID,
   SkipLink,
 } from "#src/components/layout/skip-link.tsx";
+// Noto Sans JP（可変フォント）。自分のサイトから配信する。指定は globals.css の --font-sans。
+import "@fontsource-variable/noto-sans-jp/wght.css";
 import "#src/styles/globals.css";
 
 export default function Layout({ children }: { children: ReactNode }) {
