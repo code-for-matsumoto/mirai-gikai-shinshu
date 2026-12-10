@@ -1,5 +1,5 @@
 import { Link } from "@void/react";
-import { CircleAlert, CircleCheck, ShieldAlert } from "lucide-react";
+import { CircleAlert, CircleCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { SignOutButton } from "#src/features/auth/client/components/sign-out-button.tsx";
 import type { AdminShellData } from "../../server/load-admin-shell.ts";
@@ -89,21 +89,6 @@ export function AdminShell({
           </ul>
         </nav>
       </div>
-
-      {!shell.twoFactorEnabled && (
-        // 2要素認証は、いまは各管理者が決める（強制しない）。全員に求めるときは、
-        // ここではなく middleware/01.admin-guard.ts で、有効にするまでアカウントの画面に移す。
-        <div className="flex gap-2 rounded border border-caution-line bg-caution-surface px-3 py-2 text-sm text-caution">
-          <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <p>
-            2要素認証が有効になっていません。パスワードが知られても入られないように、
-            <Link href="/admin/account" className="underline">
-              アカウントの画面
-            </Link>
-            で有効にしてください。
-          </p>
-        </div>
-      )}
 
       {/* biome-ignore lint/a11y/useSemanticElements: <output> には段落を入れられないため */}
       <div role="status" className="empty:hidden">

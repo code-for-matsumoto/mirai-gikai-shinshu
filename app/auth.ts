@@ -45,7 +45,8 @@ export default defineAuth(({ defaults }) => ({
   },
   plugins: [
     admin(),
-    // 2要素認証（認証アプリの TOTP とバックアップコード）。有効にするかは各管理者が決める。
+    // 2要素認証（認証アプリの TOTP とバックアップコード）。管理者の全員に求める。
+    // 有効にするまでは、アカウントの画面のほかは使えない（requireAdmin。account-setup.ts）。
     // 有効にした管理者は、ログインのときにコードを求められる。
     twoFactor({ issuer: SITE_NAME }),
   ],

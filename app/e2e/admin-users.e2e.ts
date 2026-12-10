@@ -5,7 +5,9 @@ import { checkAccessibility, waitForHydration } from "./support/page-checks.ts";
 import { generateTotpCode } from "./support/totp.ts";
 
 // 管理者の追加・停止と、パスワードの変更・2要素認証の流れ。
-// ローカルの管理者（LOCAL_ADMIN）は、ほかのテストも使うので、停止も2要素認証もしない。
+// 管理者には全員に2要素認証を求める。済ませるまで、アカウントの画面のほかは使えない。
+// ローカルの管理者（LOCAL_ADMIN。2要素認証を有効にしてある）は、ほかのテストも使うので、
+// 停止も、2要素認証の設定し直しもしない。
 // テストで足す管理者は、ほかのテストと重ならないメールアドレスにする。
 
 type NewAdmin = { name: string; email: string; password: string };
@@ -70,7 +72,83 @@ async function addAdmin(page: Page, admin: NewAdmin) {
   expect(await page.content()).not.toContain(admin.password);
 }
 
-test("管理者を足し、足した人がログインしてパスワードを変え、2要素認証を有効にしてログインし直す", async ({
+/** アカウントの画面で、自分のパスワードを変える。画面の JavaScript が動き出してから呼ぶ。 */
+async function changePassword(p: Page, current: string, next: string) {
+  const section = p.getByRole("region", { name: "パスワードの変更" });
+  await section.getByLabel("いまのパスワード").fill(current);
+  await section.getByLabel("新しいパスワード", { exact: true }).fill(next);
+  await section.getByLabel("新しいパスワード（もう一度）").fill(next);
+  await section.getByRole("button", { name: "パスワードを変える" }).click();
+  await expect(p).toHaveURL(/notice=password_changed/);
+  await expect(p.getByRole("status")).toContainText("パスワードを変えました");
+}
+
+/**
+ * アカウントの画面で、2要素認証を有効にする（QR の表示 → コードの確認 →
+ * バックアップコードの表示）。画面に出た鍵（このテストだけで使う）を返す。
+ * 画面の JavaScript が動き出してから呼ぶ。
+ */
+async function enableTwoFactor(
+  p: Page,
+  password: string,
+  options: { checkA11y?: boolean } = {}
+): Promise<string> {
+  const twoFactor = p.getByRole("region", { name: "2要素認証" });
+  await twoFactor.getByLabel("いまのパスワード").fill(password);
+  await twoFactor
+    .getByRole("button", { name: "2要素認証の設定を始める" })
+    .click();
+  const secretText = await twoFactor.getByTestId("totp-secret").textContent();
+  const secret = (secretText ?? "").replace(/\s/g, "");
+  expect(secret).toMatch(/^[A-Z2-7]{16,}$/);
+  await expect(twoFactor.getByRole("img", { name: /QR コード/ })).toBeVisible();
+  // 設定の途中も、アカウントの画面のまま（ほかの画面に移されない）。
+  await expect(p).toHaveURL(/\/admin\/account/);
+  if (options.checkA11y) {
+    await checkAccessibility(p);
+  }
+
+  await twoFactor
+    .getByLabel("認証アプリのコード（6桁）")
+    .fill(generateTotpCode(secret));
+  await twoFactor.getByRole("button", { name: "確かめて有効にする" }).click();
+  const backupCodes = twoFactor.getByRole("list", {
+    name: "バックアップコード",
+  });
+  await expect(backupCodes.getByRole("listitem")).toHaveCount(10);
+  if (options.checkA11y) {
+    await checkAccessibility(p);
+  }
+  // 秘密とバックアップコードは、URL に入らない。
+  expect(p.url()).not.toContain(secret);
+  return secret;
+}
+
+/**
+ * アカウントの画面で済ませることが残っている人は、ほかの画面を開くとアカウントの画面に
+ * 移され、管理者用の API は 403 になる。
+ */
+async function expectOnlyAccountPage(
+  p: Page,
+  notice: "must_change_password" | "must_enable_two_factor"
+) {
+  await p.goto("/admin/bills");
+  await expect(p).toHaveURL(new RegExp(`/admin/account\\?notice=${notice}$`));
+  const api = await p.request.get("/api/admin/assembly-site-imports");
+  expect(api.status()).toBe(403);
+  await waitForHydration(p);
+}
+
+/** ほかの画面と、管理者用の API を使える。 */
+async function expectAllAdminPages(p: Page) {
+  await p.goto("/admin/bills");
+  await expect(p).toHaveURL(/\/admin\/bills$/);
+  const api = await p.request.get("/api/admin/assembly-site-imports");
+  expect(api.status()).not.toBe(401);
+  expect(api.status()).not.toBe(403);
+}
+
+test("管理者を足し、足した人はパスワードを変えて2要素認証を有効にするまで、アカウントの画面のほかは使えない", async ({
   page,
   browser,
 }, testInfo) => {
@@ -86,62 +164,41 @@ test("管理者を足し、足した人がログインしてパスワードを�
   // 仮のパスワードでログインすると、アカウントの画面に移り、ほかの画面には入れない。
   await submitPassword(p, admin.email, admin.password);
   await expect(p).toHaveURL(/\/admin\/account\?notice=must_change_password/);
-  await p.goto("/admin/bills");
-  await expect(p).toHaveURL(/\/admin\/account\?notice=must_change_password/);
-  await waitForHydration(p);
-
-  // パスワードを変える。
-  const passwordSection = p.getByRole("region", { name: "パスワードの変更" });
-  await passwordSection.getByLabel("いまのパスワード").fill(admin.password);
-  await passwordSection
-    .getByLabel("新しいパスワード", { exact: true })
-    .fill(newPassword);
-  await passwordSection
-    .getByLabel("新しいパスワード（もう一度）")
-    .fill(newPassword);
-  await passwordSection
-    .getByRole("button", { name: "パスワードを変える" })
-    .click();
-  await expect(p).toHaveURL(/notice=password_changed/);
-  await expect(p.getByRole("status")).toContainText("パスワードを変えました");
-
-  // パスワードを変えたあとは、ほかの画面にも入れる。
-  await p.goto("/admin/bills");
-  await expect(p).toHaveURL(/\/admin\/bills$/);
-
-  // 2要素認証を有効にする。鍵は画面に出たもの（このテストだけで使う）から計算する。
-  await p.goto("/admin/account");
-  await waitForHydration(p);
-  const twoFactor = p.getByRole("region", { name: "2要素認証" });
-  await twoFactor.getByLabel("いまのパスワード").fill(newPassword);
-  await twoFactor
-    .getByRole("button", { name: "2要素認証の設定を始める" })
-    .click();
-  const secretText = await twoFactor.getByTestId("totp-secret").textContent();
-  const secret = (secretText ?? "").replace(/\s/g, "");
-  expect(secret).toMatch(/^[A-Z2-7]{16,}$/);
-  await expect(twoFactor.getByRole("img", { name: /QR コード/ })).toBeVisible();
-  await checkAccessibility(p);
-
-  await twoFactor
-    .getByLabel("認証アプリのコード（6桁）")
-    .fill(generateTotpCode(secret));
-  await twoFactor.getByRole("button", { name: "確かめて有効にする" }).click();
-  const backupCodes = twoFactor.getByRole("list", {
-    name: "バックアップコード",
+  await expectOnlyAccountPage(p, "must_change_password");
+  const guide = p.getByRole("region", {
+    name: "管理画面を使う前に、次のことを済ませてください",
   });
-  await expect(backupCodes.getByRole("listitem")).toHaveCount(10);
-  await checkAccessibility(p);
-  // 秘密とバックアップコードは、URL に入らない。
-  expect(p.url()).not.toContain(secret);
+  await expect(guide.getByRole("listitem")).toHaveCount(2);
+  // 2要素認証は、パスワードを変えるまで始められない。
+  await expect(
+    p.getByRole("button", { name: "2要素認証の設定を始める" })
+  ).toHaveCount(0);
 
-  // 開き直すと、バックアップコードはもう出ない。
-  await p.reload();
+  await changePassword(p, admin.password, newPassword);
+
+  // パスワードを変えても、2要素認証を有効にするまでは、ほかの画面には入れない。
+  await expectOnlyAccountPage(p, "must_enable_two_factor");
+  await expect(p.getByRole("status")).toContainText(
+    "2要素認証が有効になっていません"
+  );
+  await expect(guide.getByRole("listitem")).toHaveCount(1);
+  await checkAccessibility(p);
+
+  const secret = await enableTwoFactor(p, newPassword, { checkA11y: true });
+
+  // 有効にすると、ほかの画面にも入れる。
+  await p.getByRole("link", { name: "管理画面のトップへ" }).click();
+  await expect(p).toHaveURL(/\/admin$/);
+  await expectAllAdminPages(p);
+
+  // 開き直すと、バックアップコードはもう出ない。案内も出ない。
+  await p.goto("/admin/account");
   await waitForHydration(p);
   await expect(p.getByRole("list", { name: "バックアップコード" })).toHaveCount(
     0
   );
   await expect(p.getByText("2要素認証は有効です")).toBeVisible();
+  await expect(guide).toHaveCount(0);
 
   // ログアウトして、パスワードと認証アプリのコードでログインし直す。
   await p.getByRole("button", { name: "ログアウト" }).click();
@@ -169,6 +226,84 @@ test("管理者を足し、足した人がログインしてパスワードを�
     entries.filter({ hasText: "自分の2要素認証を有効化" })
   ).toHaveCount(1);
   expect(await page.content()).not.toContain(newPassword);
+});
+
+test("自分で設定し直した人と、ほかの管理者に2要素認証を外された人は、有効にし直すまでアカウントの画面のほかは使えない", async ({
+  page,
+  browser,
+}, testInfo) => {
+  const admin = uniqueAdmin(testInfo, "reset");
+  const newPassword = "changed-password-e2e";
+
+  await signInAsAdmin(page);
+  await addAdmin(page, admin);
+
+  const other = await openOtherPerson(browser);
+  const p = other.page;
+  await submitPassword(p, admin.email, admin.password);
+  await expect(p).toHaveURL(/\/admin\/account\?notice=must_change_password/);
+  await waitForHydration(p);
+  await changePassword(p, admin.password, newPassword);
+  const firstSecret = await enableTwoFactor(p, newPassword);
+
+  // 端末を替える: いまの登録を消すと、新しい端末で設定し直すまで、ほかの画面は使えない。
+  const reset = p
+    .locator("details")
+    .filter({ hasText: "端末を替える（設定し直す）" });
+  await reset.getByText("端末を替える（設定し直す）").click();
+  await reset.getByLabel("いまのパスワード").fill(newPassword);
+  await reset
+    .getByRole("button", { name: "いまの登録を消して、設定し直す" })
+    .click();
+  const dialog = p.getByRole("dialog");
+  await expect(dialog).toContainText("2要素認証を設定し直しますか");
+  await dialog.getByRole("button", { name: "設定し直す" }).click();
+  await expect(p).toHaveURL(/notice=two_factor_disabled/);
+  await expect(p.getByRole("status")).toContainText(
+    "認証アプリの登録を消しました"
+  );
+  await expectOnlyAccountPage(p, "must_enable_two_factor");
+  const secondSecret = await enableTwoFactor(p, newPassword);
+  expect(secondSecret).not.toBe(firstSecret);
+  await expectAllAdminPages(p);
+
+  // ほかの管理者が「2要素認証を外す」と、その人のログインは切れる。
+  await page.goto("/admin/users");
+  await waitForHydration(page);
+  await page
+    .getByRole("button", {
+      name: new RegExp(`^2要素認証を外す.*${admin.email}`),
+    })
+    .click();
+  const resetDialog = page.getByRole("dialog");
+  await expect(resetDialog).toContainText(
+    `${admin.name}さんの2要素認証を外しますか`
+  );
+  await resetDialog.getByRole("button", { name: "2要素認証を外す" }).click();
+  await expect(page).toHaveURL(/notice=admin_two_factor_reset/);
+
+  await p.goto("/admin/bills");
+  await expect(p).toHaveURL(/\/admin\/login$/);
+
+  // パスワードだけでログインでき、アカウントの画面で設定し直すまで、ほかの画面は使えない。
+  await submitPassword(p, admin.email, newPassword);
+  await expect(p).toHaveURL(/\/admin\/account\?notice=must_enable_two_factor/);
+  await expectOnlyAccountPage(p, "must_enable_two_factor");
+  await enableTwoFactor(p, newPassword);
+  await expectAllAdminPages(p);
+  await other.close();
+
+  await page.goto("/admin/audit-logs?target=admin");
+  const entries = page.getByRole("listitem").filter({ hasText: admin.email });
+  await expect(
+    entries.filter({ hasText: "自分の2要素認証を解除" })
+  ).toHaveCount(1);
+  await expect(
+    entries.filter({ hasText: "ほかの管理者の2要素認証を解除" })
+  ).toHaveCount(1);
+  await expect(
+    entries.filter({ hasText: "自分の2要素認証を有効化" })
+  ).toHaveCount(3);
 });
 
 test.describe(() => {

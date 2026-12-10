@@ -69,7 +69,7 @@ feature の中は、動く場所で分ける。要るものだけ作る。
 - Void の使い方は、`app/node_modules/void/docs/` のドキュメントを読む。入っているバージョンに合っている
 - `pages/`・`routes/`・`workflows/` などの規約ディレクトリに、テストや部品のファイルを置かない。ルートとして扱われる。`src/` に置く
 - 管理者用の画面は `/admin` の下、API は `/api/admin` の下に置く。この2つは `middleware/01.admin-guard.ts` が管理者だけに絞る（ログインしていなければ、画面はログイン画面に移し、API は 401 を返す。管理者でなければ 403）
-- そのうえで、管理画面の `loader` と `action`、管理者用の API のハンドラは、先頭で `requireAdmin(c)` を呼ぶ（`src/features/auth/server/require-admin.ts`）。ミドルウェアの対象から外れても守られるようにするため
+- そのうえで、管理画面の `loader` と `action`、管理者用の API のハンドラは、先頭で `requireAdmin(c)` を呼ぶ（`src/features/auth/server/require-admin.ts`）。ミドルウェアの対象から外れても守られるようにするため。`requireAdmin` は、仮のパスワードのまま・2要素認証を有効にしていない管理者も止める（画面はアカウントの画面へ移し、API は 403。下の「管理者」）。止めずに通すのは、アカウントの画面（`pages/admin/account.server.ts`）の `{ allowPendingAccountSetup: true }` だけ
 - 管理画面は `void.config.ts` の `routing.revalidate` でキャッシュしない設定にしてある
 - `void/db` の `db` は、`pages/`・`routes/`・`workflows/` で import して、repository に引数で渡す
 - 公開ページは `*.server.ts` で `export const revalidate = <秒>` を指定する。値は数値をそのまま書く（`60 * 5` のような式は無視される）。内容を更新する action では、`void/isr` の `revalidate({ paths })` でキャッシュを消す
@@ -133,6 +133,7 @@ cd app
 pnpm install
 pnpm db:seed      # ローカルの DB を作り直し、初期データとローカル用の管理者を入れる（db/seed.ts）
 pnpm dev          # http://localhost:5173 。管理画面は /admin
+pnpm admin:local-totp  # ローカル用の管理者でログインするときの、認証アプリのコードを出す
 pnpm lint         # Biome（format + lint）。pnpm lint:fix で直せるものを直す
 pnpm typecheck
 pnpm test         # ローカルの DB は使わない（テストの中で D1 を作る）
@@ -284,11 +285,11 @@ pnpm test
 | `/admin/imports` | 取り込みの起動（開会中の会期／会期を指定／名簿）、最近の実行、取得の記録（失敗したものだけにも絞れる） |
 | `/admin/roster` | 名簿の下書きの版（公開している版との違い・確かめてほしいこと・中身の全部）の公開／公開しない、版の記録 |
 | `/admin/users` | 管理者の一覧・追加・停止・再開、ほかの管理者の2要素認証を外す・仮のパスワードを設定し直す |
-| `/admin/account` | 自分のパスワードの変更、2要素認証の設定・解除・バックアップコードの作り直し |
+| `/admin/account` | 自分のパスワードの変更、2要素認証の設定・端末を替えるときの設定し直し・バックアップコードの作り直し。済ませることが残っている人（仮のパスワード・2要素認証なし）には、上に案内を出す |
 | `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL） |
 | `/admin/smoke-check` | 疎通確認（仮） |
 
-- **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
+- **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す・自分の2要素認証の設定し直し）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
 - **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
 - **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情の公開と非公開、訂正の記録の追加、プレビューの URL の作成・作り直し・削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正の本文・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
 - **操作のあとの知らせ:** action は `redirectWithNotice` で同じ画面に戻し、知らせ（件数など）を URL のクエリで渡す。文言は `src/features/admin/shared/utils/admin-notice.ts`
@@ -429,9 +430,11 @@ pnpm admin:create --target staging --email <メールアドレス> --name <表�
 
 2人目からは、管理画面の「管理者」（`/admin/users`）で足す。
 
-- **追加:** 足す人が仮のパスワードを決め、メールやチャットに残さず本人に伝える（このサイトはメールを送らない）。仮のパスワードの人（`user.mustChangePassword`）は、パスワードを変えるまでアカウントの画面にしか入れない（`middleware/01.admin-guard.ts`。API は 403）
+- **アカウントの画面で済ませること:** 管理画面を使う前に、本人が (1) 仮のパスワード（`user.mustChangePassword`）を自分のパスワードに変え、(2) 2要素認証を有効にする（`user.twoFactorEnabled`）。済ませるまで、アカウントの画面（`/admin/account`）のほかの画面はアカウントの画面へ移し、管理者用の API は 403 を返す。判断は `auth/shared/utils/account-setup.ts`（純粋関数）で、`requireAdmin` と `middleware/01.admin-guard.ts` の両方が確かめる。パスワードが先（2要素認証の設定を始めるときに、いまのパスワードを確かめるため。仮のパスワードの間は設定を始められない）。ログイン画面と、ログインの2段階め（`/two-factor/verify-totp`・`/two-factor/verify-backup-code`）は対象外
+- **追加:** 足す人が仮のパスワードを決め、メールやチャットに残さず本人に伝える（このサイトはメールを送らない）。足された人は、最初のログインのあと、アカウントの画面でパスワードを変え、2要素認証を有効にする
 - **停止・再開:** 停止すると、その人のセッションを消し、ログインもできなくする（Better Auth の admin プラグインの `banned`）。自分自身と、最後の1人の有効な管理者は停止できない。この確かめは、1つの条件つきの UPDATE でする（2人が同時にお互いを停止しても、どちらかは残る。`admin-users/server/repositories/admin-user-repository.ts`）。管理者は消さず、停止で扱う
-- **2要素認証:** 認証アプリ（TOTP）とバックアップコード。各自がアカウントの画面で有効にする。いまは強制せず、有効にしていない人の管理画面に勧める表示を出す（`admin-shell.tsx`）。全員に求めるときは、`middleware/01.admin-guard.ts` で、`user.twoFactorEnabled` でない人をアカウントの画面に移す。端末をなくした人は、ほかの管理者が「2要素認証を外す」で戻す（だれもログインできないときは `docs/shinshu/recovery-procedure.md` の 5）
+- **2要素認証:** 認証アプリ（TOTP）とバックアップコード。管理者の全員に求める（2026-12-11 に運営者が決めた）。各自がアカウントの画面で有効にする。`pnpm admin:create` と管理画面で作った管理者は、2要素認証なしで作られ、最初のログインで本人が設定する。端末を替えるときは、本人がアカウントの画面の「端末を替える（設定し直す）」で、いまの登録を消してから設定し直す（消したあとは、設定し直すまでアカウントの画面のほかは使えない）。端末をなくした人は、ほかの管理者が「2要素認証を外す」で戻し、本人は次のログインで設定し直す（だれもログインできないときは `docs/shinshu/recovery-procedure.md` の 5）
+- **ローカル用の管理者:** `pnpm db:seed` が入れる `admin@example.com` は、決まった鍵で2要素認証を有効にしてある（`db/seed/local-admin-account.ts`。ローカルでしか使わない固定値）。ログインのときのコードは `pnpm admin:local-totp` で出す。通しのテストの `signInAsAdmin` は、同じ鍵からコードを作って入れる。鍵は、`.env` の `BETTER_AUTH_SECRET` で暗号にして入れる（`pnpm db:seed` が先に値を用意する）。`.env` の `BETTER_AUTH_SECRET` を変えたら、`pnpm db:seed` をやり直す。seed はローカルの DB にしか入らないので、この鍵がデプロイ先で使われることはない
 - **認証の API:** 管理者の操作・パスワードの変更・2要素認証の設定は、管理画面の action からサーバーの `auth.api` で呼ぶ。HTTP の `/api/auth/` からは呼べないようにしてある（`auth/shared/utils/auth-settings.ts` の `DISABLED_AUTH_PATHS`。404）。ログインに使う `/two-factor/verify-totp`・`/two-factor/verify-backup-code` は開けてある
 - **ログインの試行の回数:** `/api/auth/sign-in/email` は1分に5回まで（IP ごと）。回数は D1 の `rateLimit` に数える（Worker の拠点ごとのメモリではなく）。Better Auth はこの表の行を消さないので、取り込みの Workflow の最後に、1日より前に使われた行を消す（`auth/server/repositories/rate-limit-repository.ts`）。Void は、デプロイ先へのリクエストにだけ回数の制限をかける（`pnpm dev`・`pnpm preview` では働かない）。確かめるコマンドは `docs/shinshu/recovery-procedure.md` の終わり
 - **パスワード:** 12〜128文字（`auth-settings.ts`）。変えると、ほかの端末のログインは切れる

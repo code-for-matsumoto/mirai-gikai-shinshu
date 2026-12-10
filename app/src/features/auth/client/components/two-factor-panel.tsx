@@ -1,4 +1,5 @@
-import { ShieldCheck, ShieldOff } from "lucide-react";
+import { Link } from "@void/react";
+import { RefreshCw, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   ActionForm,
@@ -12,6 +13,8 @@ type Status = { enabled: boolean; pendingSetup: boolean };
 
 type Props = {
   status: Status;
+  /** 仮のパスワードのままか。そのときは、パスワードを変えるまで設定を始めさせない。 */
+  mustChangePasswordFirst: boolean;
   /** 設定を始めた応答でだけ届く、認証アプリに読み込ませる URI。 */
   setupUri: string | null;
   /** 有効にした・作り直した応答でだけ届く、バックアップコード。 */
@@ -55,6 +58,14 @@ function BackupCodes({
         紙に書き留めるか、パスワードの管理ツールに保存してください。
         {!justEnabled && "前のバックアップコードは、もう使えません。"}
       </p>
+      {justEnabled && (
+        <p className="text-sm">
+          控えたら、管理画面のほかの画面も使えます。
+          <Link href="/admin" className="text-primary underline">
+            管理画面のトップへ
+          </Link>
+        </p>
+      )}
       <ul
         aria-label="バックアップコード"
         className="grid grid-cols-2 gap-2 font-mono text-sm sm:grid-cols-5"
@@ -134,7 +145,12 @@ function SetupSteps({ setupUri }: { setupUri: string | null }) {
  * QR コードとバックアップコードは、その操作の応答でだけ届く。コードを入れまちがえて
  * 画面が更新されても消えないように、届いた値をこの画面の中で持っておく。
  */
-export function TwoFactorPanel({ status, setupUri, backupCodes }: Props) {
+export function TwoFactorPanel({
+  status,
+  mustChangePasswordFirst,
+  setupUri,
+  backupCodes,
+}: Props) {
   const [heldSetupUri, setHeldSetupUri] = useState(setupUri);
   useEffect(() => {
     if (setupUri) {
@@ -175,27 +191,30 @@ export function TwoFactorPanel({ status, setupUri, backupCodes }: Props) {
         </details>
         <details className="rounded border border-line">
           <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm text-primary">
-            2要素認証を外す
+            端末を替える（設定し直す）
           </summary>
           <ActionForm
             action="/admin/account?disableTwoFactor"
-            label="2要素認証を外す"
+            label="2要素認証の設定し直し"
             fields={["password"]}
             className="space-y-3 border-t border-line p-3"
             confirm={{
-              title: "2要素認証を外しますか",
+              title: "2要素認証を設定し直しますか",
               body: [
-                "外すと、パスワードだけでログインできるようになります。",
-                "端末を替えるときは、外してから、新しい端末で設定し直してください。",
+                "いまの認証アプリの登録とバックアップコードは、使えなくなります。",
+                "続けて、新しい端末で設定してください。設定し直すまで、管理画面のほかの画面は開けません。",
               ],
-              confirmLabel: "外す",
+              confirmLabel: "設定し直す",
               tone: "danger",
             }}
           >
+            <p className="text-sm">
+              スマホを替えるときなどに使います。いまの登録を消してから、新しい端末で設定し直します。端末をなくしてログインできないときは、ほかの管理者に「2要素認証を外す」を頼んでください。
+            </p>
             <PasswordField id="disable-password" />
             <SubmitButton variant="danger">
-              <ShieldOff aria-hidden="true" className="size-4" />
-              2要素認証を外す
+              <RefreshCw aria-hidden="true" className="size-4" />
+              いまの登録を消して、設定し直す
             </SubmitButton>
           </ActionForm>
         </details>
@@ -207,11 +226,28 @@ export function TwoFactorPanel({ status, setupUri, backupCodes }: Props) {
     return <SetupSteps setupUri={heldSetupUri} />;
   }
 
+  const intro = (
+    <p>
+      2要素認証は有効になっていません。管理者の全員に、有効にすることを求めています。有効にすると、ログインのときに、パスワードに加えてスマホの認証アプリ（Google
+      Authenticator・Microsoft Authenticator・1Password
+      など）のコードを求めます。パスワードが知られても、ほかの人は入れません。
+    </p>
+  );
+
+  if (mustChangePasswordFirst) {
+    return (
+      <div className="space-y-3">
+        {intro}
+        <p className="text-sm">
+          先に、上の「パスワードの変更」でパスワードを変えてください。変えると、ここで設定を始められます。
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
-      <p>
-        2要素認証は有効になっていません。有効にすると、ログインのときに、パスワードに加えてスマホの認証アプリのコードを求めます。パスワードが知られても、ほかの人は入れません。
-      </p>
+      {intro}
       <ActionForm
         action="/admin/account?startTwoFactor"
         label="2要素認証の設定"

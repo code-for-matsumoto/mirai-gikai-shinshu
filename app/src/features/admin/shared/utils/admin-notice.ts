@@ -38,6 +38,7 @@ export const ADMIN_NOTICE_KINDS = [
   "already_done",
   // アカウントの画面（/admin/account）
   "must_change_password",
+  "must_enable_two_factor",
   "password_changed",
   "two_factor_disabled",
   "two_factor_setup_cancelled",
@@ -324,7 +325,7 @@ export function describeNotice(
       return {
         tone: "success",
         lines: [
-          "2要素認証を外しました。その人は、パスワードだけでログインできます。ログインしたあとに、2要素認証を設定し直すよう伝えてください。",
+          "2要素認証を外しました。その人は、次にパスワードでログインすると、アカウントの画面で2要素認証を設定し直すまで、ほかの画面を使えません。そのことを本人に伝えてください。",
         ],
       };
     case "admin_password_reset":
@@ -356,6 +357,13 @@ export function describeNotice(
           "仮のパスワードでログインしています。管理画面を使う前に、パスワードを変えてください。",
         ],
       };
+    case "must_enable_two_factor":
+      return {
+        tone: "caution",
+        lines: [
+          "2要素認証が有効になっていません。管理画面を使う前に、下の「2要素認証」で有効にしてください。",
+        ],
+      };
     case "password_changed":
       return {
         tone: "success",
@@ -364,7 +372,9 @@ export function describeNotice(
     case "two_factor_disabled":
       return {
         tone: "success",
-        lines: ["2要素認証を外しました。"],
+        lines: [
+          "認証アプリの登録を消しました。新しい端末で、下の「2要素認証」から設定し直してください。設定し直すまで、管理画面のほかの画面は開けません。",
+        ],
       };
     case "two_factor_setup_cancelled":
       return {

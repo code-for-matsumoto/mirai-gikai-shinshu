@@ -17,6 +17,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: 0,
+  // CI は遅い（2コア）。パスワードの確かめ（ハッシュの計算）のあとに出る、ログインの
+  // 2段階めの欄が、既定の5秒では間に合わないことがあった。
+  expect: { timeout: isCI ? 15_000 : 5_000 },
   workers: isCI ? 2 : undefined,
   reporter: isCI ? [["github"], ["list"]] : [["list"]],
   outputDir: "./test-results",

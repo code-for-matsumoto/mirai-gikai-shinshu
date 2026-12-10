@@ -1,5 +1,9 @@
 import type { Page } from "@playwright/test";
-import { LOCAL_ADMIN, signInAsAdmin } from "./support/admin.ts";
+import {
+  enterLocalAdminTotp,
+  LOCAL_ADMIN,
+  signInAsAdmin,
+} from "./support/admin.ts";
 import { expect, test } from "./support/fixtures.ts";
 
 test.describe("管理画面のログイン", () => {
@@ -119,8 +123,9 @@ test.describe("ログイン画面を、画面の JavaScript が動き出す前�
     expect(page.url()).not.toContain(LOCAL_ADMIN.password);
     expect(urls.join("\n")).not.toContain(LOCAL_ADMIN.password);
 
-    // 動き出す前に入れた値のまま、ログインできる。
+    // 動き出す前に入れた値のまま、ログインできる（続けて認証アプリのコードを入れる）。
     await page.getByRole("button", { name: "ログイン" }).click();
+    await enterLocalAdminTotp(page);
     await expect(page).toHaveURL(/\/admin$/);
     expect(urls.join("\n")).not.toContain(LOCAL_ADMIN.password);
   });
