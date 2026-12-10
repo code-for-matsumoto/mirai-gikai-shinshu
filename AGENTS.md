@@ -107,7 +107,7 @@ PR を作る前に、向き先が `code-for-matsumoto/mirai-gikai-shinshu` の `
 - 本会議中継と知事会見の映像を埋め込まない（県が「報道目的のみ」としている）。リンクは張ってよい
 - インタビューとチャットの本文を、ログ・エラー・外部の監視サービスに出さない
 - secret・API キーをリポジトリに入れない
-- 解説を書く・直す・公開するときは、`docs/shinshu/` の編集の基準（`editorial-standards.md`）と公開の前に確かめる項目（`publish-checklist.md`）に従う。定例会ごとの手順は `session-runbook.md`、誤りを直す手順は `corrections-procedure.md`（いまは運営者の了承前の案。#33）
+- 解説を書く・直す・公開するときは、`docs/shinshu/` の編集の基準（`editorial-standards.md`）と公開の前に確かめる項目（`publish-checklist.md`）に従う。定例会ごとの手順は `session-runbook.md`、誤りを直す手順は `corrections-procedure.md`（2026-12-10 に運営者が了承。#33）
 
 ## ブランチ・コミット・PR
 
