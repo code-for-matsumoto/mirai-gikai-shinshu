@@ -1,9 +1,15 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { auth } from "void/client";
 
 export function AdminLoginForm() {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  // 画面の JavaScript が動き出すまで、送信できないようにする。
+  // その前に送信すると、ブラウザがフォームをそのまま送ってしまう。
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(true);
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,7 +31,9 @@ export function AdminLoginForm() {
   }
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit}>
+    // method は、JavaScript が動かないまま送信されたときの備え。
+    // 既定の GET だと、パスワードが URL に入る。
+    <form className="space-y-4" method="post" onSubmit={handleSubmit}>
       <div className="space-y-1">
         <label className="block text-sm" htmlFor="email">
           メールアドレス
@@ -59,7 +67,7 @@ export function AdminLoginForm() {
       )}
       <button
         type="submit"
-        disabled={pending}
+        disabled={!ready || pending}
         className="w-full rounded bg-brand-gradient px-4 py-2 text-primary-ink disabled:opacity-60"
       >
         ログイン

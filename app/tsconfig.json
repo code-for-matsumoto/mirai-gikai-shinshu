@@ -22,6 +22,7 @@
     "queues",
     "workflows",
     "db",
+    "scripts",
     "*.config.ts"
   ]
 }
