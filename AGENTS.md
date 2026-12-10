@@ -107,6 +107,7 @@ PR を作る前に、向き先が `code-for-matsumoto/mirai-gikai-shinshu` の `
 - 本会議中継と知事会見の映像を埋め込まない（県が「報道目的のみ」としている）。リンクは張ってよい
 - インタビューとチャットの本文を、ログ・エラー・外部の監視サービスに出さない
 - secret・API キーをリポジトリに入れない
+- 解説を書く・直す・公開するときは、`docs/shinshu/` の編集の基準（`editorial-standards.md`）と公開の前に確かめる項目（`publish-checklist.md`）に従う。定例会ごとの手順は `session-runbook.md`、誤りを直す手順は `corrections-procedure.md`（いまは運営者の了承前の案。#33）
 
 ## ブランチ・コミット・PR
 
@@ -234,7 +235,7 @@ pnpm test
 - `code_check.yml`・`integration_test.yml`
 - `.env.example`（移行元の環境変数）、`.dockerignore`（`worker/` のイメージ用）、`scripts/`、`tests/`
 - ルートの `package.json`・`pnpm-lock.yaml`・`pnpm-workspace.yaml`・`biome.json`
-- `docs/` の設計書（国会版・Next.js・Supabase が前提。機能の仕様を知る資料として読む）
+- `docs/` の直下の設計書（国会版・Next.js・Supabase が前提。機能の仕様を知る資料として読む）。`docs/shinshu/` は長野県版の文書なので残す
 
 本家のチーム向けだった設定（`.claude/`・`.agents/` のスキル・コマンド・フック、CodeRabbit・Codecov・Renovate の設定、CLA）は削除した。エージェント向けのルールは、このファイルに書く。
 
