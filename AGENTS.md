@@ -33,7 +33,7 @@
 | 場所 | 中身 |
 |---|---|
 | `pages/` | 画面。`*.tsx` と、`loader`・`action`・`head`・`revalidate` を書く `*.server.ts` の組。`pages/admin/` が管理画面。`_not-found.tsx` は 404 の画面 |
-| `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く。`routes/og/` はページごとの共有用の画像（下の「共有用の画像」） |
+| `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く。`routes/og/` はページごとの共有用の画像（下の「共有用の画像」）。`routes/feed.xml.ts` は更新情報のフィード `/feed.xml`（下の「更新情報のフィード」） |
 | `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る。`02.preview-headers.ts` が解説のプレビュー（`/preview/`）をキャッシュさせず、検索エンジンに載せないようにする |
 | `workflows/` | Cloudflare Workflows |
 | `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
@@ -219,6 +219,21 @@ pnpm test
 4. `shared/utils/share-image-meta.ts` に画像のパスの関数を足し、ページの `*.server.ts` の `head` の `meta` に `...shareImageMeta(パス, カード)` を足す（パスは相対で書く。Void が絶対 URL にする）
 5. `e2e/share-images.e2e.ts` に、そのページの `og:image` が 200 の `image/png` を返すことを足す
 6. ページのキャッシュを消すところ（`bills/shared/utils/public-bill-paths.ts`）に、画像のパスも足す。議案の画像は、議案を公開・保存・非公開にしたときに、会期の画像は、会期を保存したときに消している
+
+### 更新情報のフィード（`/feed.xml`）
+
+新しい解説や議決結果を、サイトを見に来なくても追えるようにするフィード（Atom 1.0）。コードは `src/features/site-updates/`。トップの「最近の更新」（5件）も、同じ読み出し（`loadSiteUpdates`）から出す。
+
+- **載せるもの:** 公開中の議案の、公開中の解説の「公開」と「更新」、議案の公開、議決結果、訂正の記録。下書きの議案・解説、非公開に戻したもの、確かめる前の書きかけの版は載せない（`server/repositories/site-update-repository.ts`。実物の D1 でテストしている）。新しい順に30件まで
+- **まとめ方**（`shared/utils/site-update-entries.ts`）: 解説は、解説ごとに「公開」（いまの公開が始まったとき）と「更新」（そのあと最後の更新）の2件まで。何度直しても、更新の項目は1つのまま `updated` が新しくなる。議案の公開は会期と公開した日（日本時間）ごとに1件（「令和8年11月定例会の議案 43件を公開」）、議決結果は会期と議決日ごとに1件（結果ごとの件数を書く）。定例会の初日と採決の日に、数十件が並ばないようにするため。訂正は1件ずつ
+- **本文:** 解説は、いま公開している版の見出しと要約（`summary`）まで。本文の全文と、県の文書の文は入れない
+- **id:** `tag:code4matsumoto.workers.dev,2026:mirai-gikai-shinshu/...` の `tag:` URI。会期（種別・年・月）・議案（番号の区分・連番）・詳しさのような、県議会の区切りから作る（訂正だけは、書き換えない記録なので DB の id）。ドメインや URL が変わっても変えない（変えると、フィードリーダーに同じ更新がもう一度出る）。`shared/utils/feed-settings.ts` の発行者と日付は、一度公開したら変えない
+- **時刻:** `updated` は実際に起きた時刻（解説の公開の履歴の `occurred_at`、`bills.published_at`、`bills.result_updated_at`、`corrections.created_at`）。描いた時刻にしない（キャッシュした応答と中身が食い違わないようにするため）。`bills.published_at` は公開で入り、非公開に戻すと空になる。`bills.result_updated_at` は、公開中に議決日か議決の結果を書き換えたとき（変更の候補の反映・管理画面での保存）に入る。議決結果の時刻は、公開した時刻とこれの遅い方
+- **XML:** `shared/utils/atom-feed.ts` の純粋関数で組み立てる（依存を足していない）。XML で使えない文字を取り除き、記号を実体参照にする。テストは、組み立てた XML を `src/test-utils/parse-xml.ts` で読み直して確かめる。通しのテスト（`e2e/feed.e2e.ts`）は、ブラウザの `DOMParser` で読む
+- **応答:** `Content-Type: application/atom+xml; charset=utf-8`。`Set-Cookie` を付けない。`void.config.ts` の `routing.revalidate` の `"/feed.xml"`（300秒。公開ページと同じ「古いまま見えてよい最長の時間」）でエッジキャッシュに載せる
+- **キャッシュを消す:** 議案と会期のパス（`bills/shared/utils/public-bill-paths.ts`）にフィードを入れてあるので、議案・解説の公開・更新・非公開、変更の候補の反映、会期の保存で消える。訂正の記録を足したときは `corrections/shared/utils/public-correction-paths.ts`（訂正の履歴・フィード・トップ）で消す。フィードに載せるものを足したら、それを変える action でもフィードとトップを消す
+- **案内:** ページの `<head>` の `<link rel="alternate" type="application/atom+xml">`（`void.config.ts` の `head.link`。全ページ共通）、フッターの「更新情報（RSS）」、トップの「最近の更新」の下のリンク
+- メールや LINE での通知は作らない（連絡先を預かることになるため）
 
 ## 県議会サイトの取得
 

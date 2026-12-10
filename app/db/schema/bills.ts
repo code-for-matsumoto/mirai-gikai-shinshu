@@ -55,6 +55,12 @@ export const bills = sqliteTable(
     publishStatus: text("publish_status", { enum: BILL_PUBLISH_STATUSES })
       .notNull()
       .default("draft"),
+    // 公開した日時（更新情報のフィードの「議案を公開」に使う）。下書きのあいだは空。
+    // 非公開に戻すと空にし、もう一度公開すると、その日時を入れる。
+    publishedAt: text("published_at"),
+    // 議決日・議決の結果を、公開中に書き換えた日時（変更の候補の反映と、管理画面での編集）。
+    // 更新情報のフィードの「議決結果」に使う。公開の前に入った議決は、公開した日時で出す。
+    resultUpdatedAt: text("result_updated_at"),
     createdAt: text("created_at").notNull().default(NOW),
     updatedAt: text("updated_at").notNull().default(NOW),
   },

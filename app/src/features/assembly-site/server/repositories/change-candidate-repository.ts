@@ -288,11 +288,18 @@ export async function applyChangeCandidates(
     updateGroups.set(key, group);
   }
   for (const group of updateGroups.values()) {
+    // 議決日・議決の結果を変える候補は、その日時を残す（更新情報の「議決結果」）。
+    const touchesResult =
+      "decidedOn" in group.values || "result" in group.values;
     for (const billIdChunk of chunk(group.billIds, IDS_PER_STATEMENT)) {
       statements.push(
         db
           .update(bills)
-          .set({ ...group.values, updatedAt: NOW })
+          .set({
+            ...group.values,
+            ...(touchesResult ? { resultUpdatedAt: NOW } : {}),
+            updatedAt: NOW,
+          })
           .where(
             and(inArray(bills.id, billIdChunk), ...columnsAre(group.guards))
           )

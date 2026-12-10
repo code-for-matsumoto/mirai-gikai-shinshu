@@ -76,6 +76,8 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
         bill(909, "通しのテスト用の条例案（確かめて公開）", false),
         // 確かめる項目の印なしで送っても公開されないテストに使う。
         bill(910, "通しのテスト用の条例案（印なしで送る）", false),
+        // 解説を公開すると、更新情報のフィードに出るテストに使う（e2e/feed.e2e.ts）。
+        bill(911, "通しのテスト用の条例案（更新情報）", true),
       ])
       .returning();
     const byNumber = new Map(created.map((row) => [row.number, row.id]));

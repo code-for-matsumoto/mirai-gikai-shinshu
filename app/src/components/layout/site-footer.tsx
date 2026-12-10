@@ -1,5 +1,6 @@
 import { Link } from "@void/react";
 import { POLICY_DOCUMENTS } from "#src/features/site-policies/shared/data/policy-documents.ts";
+import { FEED_PATH } from "#src/features/site-updates/shared/utils/feed-settings.ts";
 import {
   OPERATOR_NAME,
   REPOSITORY_URL,
@@ -32,6 +33,12 @@ export function SiteFooter() {
                 </Link>
               </li>
             ))}
+            <li>
+              {/* フィードはページではないので、Link ではなく a で開く。 */}
+              <a className={linkClass} href={FEED_PATH}>
+                更新情報（RSS）
+              </a>
+            </li>
           </ul>
         </nav>
         <div className="space-y-2 border-t border-line pt-4">

@@ -17,7 +17,12 @@ export type Bill = typeof bills.$inferSelect;
 /** 議案を作るときの入力。公開の状態は渡さない（作った議案は必ず下書き）。 */
 export type NewBill = Omit<
   typeof bills.$inferInsert,
-  "id" | "publishStatus" | "createdAt" | "updatedAt"
+  | "id"
+  | "publishStatus"
+  | "publishedAt"
+  | "resultUpdatedAt"
+  | "createdAt"
+  | "updatedAt"
 >;
 export type BillDeliberationStepRecord =
   typeof billDeliberationSteps.$inferSelect;
@@ -35,6 +40,11 @@ export type BillDetail = {
 
 const isPublished = eq(bills.publishStatus, "published");
 const NOW = sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`;
+/**
+ * 公開するときの公開した日時。すでに公開している議案は、前の日時のまま
+ * （同じ議案をもう一度「公開」しても、更新情報に新しく出さないため）。
+ */
+const PUBLISHED_AT_ON_PUBLISH = sql`coalesce(${bills.publishedAt}, ${NOW})`;
 /** D1 の1つのクエリに渡せる値は100個まで。ID の一覧は80個ずつに分ける。 */
 const IDS_PER_STATEMENT = 80;
 
@@ -220,7 +230,10 @@ export async function updateBillPublishStatus(
     .update(bills)
     .set({
       publishStatus,
-      updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`,
+      // 非公開に戻したら空にする（もう一度公開したときに、その日時で更新情報に出す）。
+      publishedAt:
+        publishStatus === "published" ? PUBLISHED_AT_ON_PUBLISH : null,
+      updatedAt: NOW,
     })
     .where(eq(bills.id, billId));
 }
@@ -335,7 +348,12 @@ export async function updateBillForAdmin(
 ): Promise<void> {
   await db
     .update(bills)
-    .set({ ...values, updatedAt: NOW })
+    .set({
+      ...values,
+      // 議決日か議決の結果が変わったときだけ、その日時を残す（更新情報の「議決結果」）。
+      resultUpdatedAt: sql`case when ${bills.decidedOn} is not ${values.decidedOn} or ${bills.result} is not ${values.result} then ${NOW} else ${bills.resultUpdatedAt} end`,
+      updatedAt: NOW,
+    })
     .where(eq(bills.id, billId));
 }
 
@@ -367,7 +385,11 @@ export async function publishBills(
     changed.push(
       ...(await db
         .update(bills)
-        .set({ publishStatus: "published", updatedAt: NOW })
+        .set({
+          publishStatus: "published",
+          publishedAt: NOW,
+          updatedAt: NOW,
+        })
         .where(
           and(inArray(bills.id, idChunk), eq(bills.publishStatus, "draft"))
         )
@@ -384,7 +406,7 @@ export async function publishDraftBillsInSession(
 ): Promise<ChangedBill[]> {
   return db
     .update(bills)
-    .set({ publishStatus: "published", updatedAt: NOW })
+    .set({ publishStatus: "published", publishedAt: NOW, updatedAt: NOW })
     .where(
       and(eq(bills.sessionId, sessionId), eq(bills.publishStatus, "draft"))
     )

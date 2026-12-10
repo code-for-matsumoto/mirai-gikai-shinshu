@@ -392,6 +392,7 @@ export async function seedSampleBills<TSchema extends Record<string, unknown>>(
       if (!parsed) {
         throw new Error(`番号を読めない: ${sampleBill.number}`);
       }
+      const publishStatus = sampleBill.publishStatus ?? "published";
       const [bill] = await db
         .insert(bills)
         .values({
@@ -406,7 +407,17 @@ export async function seedSampleBills<TSchema extends Record<string, unknown>>(
           decidedOn: sampleBill.decidedOn ?? null,
           result: sampleBill.result ?? null,
           sourceUrl: sampleBill.sourceUrl,
-          publishStatus: sampleBill.publishStatus ?? "published",
+          publishStatus,
+          // 更新情報（/feed.xml・トップの「最近の更新」）の見本になるよう、公開は開会日の
+          // 15時（日本時間）、議決結果は議決日の17時（日本時間）に入れた扱いにする。
+          publishedAt:
+            publishStatus === "published"
+              ? `${sample.openedOn}T06:00:00Z`
+              : null,
+          resultUpdatedAt:
+            publishStatus === "published" && sampleBill.decidedOn
+              ? `${sampleBill.decidedOn}T08:00:00Z`
+              : null,
         })
         .returning();
 

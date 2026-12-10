@@ -22,9 +22,10 @@ function source(id: number): BillPathSource {
 }
 
 describe("getPublicPathsForBill", () => {
-  it("トップ・会期の一覧・会期のページ・議案の詳細と、その共有用の画像を返す", () => {
+  it("トップ・更新情報のフィード・会期の一覧・会期のページ・議案の詳細と、その共有用の画像を返す", () => {
     expect(getPublicPathsForBill(source(1))).toEqual([
       "/",
+      "/feed.xml",
       "/sessions",
       "/sessions/2026-11-regular",
       "/sessions/2026-11-regular/bills/governor-1",
@@ -55,9 +56,10 @@ describe("getPublicPathsForBills", () => {
 });
 
 describe("getPublicPathsForSession", () => {
-  it("トップ・会期の一覧・会期のページと、会期の共有用の画像を返す", () => {
+  it("トップ・更新情報のフィード・会期の一覧・会期のページと、会期の共有用の画像を返す", () => {
     expect(getPublicPathsForSession(SESSION)).toEqual([
       "/",
+      "/feed.xml",
       "/sessions",
       "/sessions/2026-11-regular",
       "/og/sessions/2026-11-regular",
