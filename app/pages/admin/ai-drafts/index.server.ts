@@ -29,6 +29,12 @@ import {
   CHAT_SITE_DAILY_REQUEST_LIMIT,
 } from "#src/features/bill-chat/shared/utils/chat-settings.ts";
 import { japanDayWindow } from "#src/features/bill-chat/shared/utils/decide-chat-intake.ts";
+import {
+  findRecentInterviewReportRuns,
+  summarizeInterviewReportUsage,
+} from "#src/features/bill-interviews/server/repositories/interview-report-run-repository.ts";
+import { reconcileInterviewReportRuns } from "#src/features/bill-interviews/server/services/interview-report-runs.ts";
+import { INTERVIEW_REPORT_MODEL } from "#src/features/bill-interviews/shared/types/interview-report-values.ts";
 import { formatBillAuditLabel } from "#src/features/bills/shared/utils/bill-audit-entries.ts";
 import {
   findRecentQuestionSummaryRuns,
@@ -39,6 +45,7 @@ import { QUESTION_SUMMARY_MODEL } from "#src/features/question-summaries/shared/
 import { formatQuestionSummaryAuditLabel } from "#src/features/question-summaries/shared/utils/question-summary-audit-entries.ts";
 import GenerateExplanationDraft from "../../../workflows/generate-explanation-draft.ts";
 import GenerateExplanationDraftsBatch from "../../../workflows/generate-explanation-drafts-batch.ts";
+import GenerateInterviewReport from "../../../workflows/generate-interview-report.ts";
 import GenerateQuestionSummary from "../../../workflows/generate-question-summary.ts";
 
 export type Props = InferProps<typeof loader>;
@@ -72,6 +79,14 @@ export const loader = defineHandler(async (c) => {
     },
     now
   );
+  await reconcileInterviewReportRuns(
+    db,
+    async (id) => {
+      const instance = await GenerateInterviewReport.get(id);
+      return instance.status();
+    },
+    now
+  );
   const month = startOfJapanMonthUtc(now);
   const today = japanDayWindow(now);
   const [
@@ -80,6 +95,8 @@ export const loader = defineHandler(async (c) => {
     usage,
     summaryRuns,
     summaryUsage,
+    reportRuns,
+    reportUsage,
     batches,
     chatMonth,
     chatToday,
@@ -89,6 +106,8 @@ export const loader = defineHandler(async (c) => {
     summarizeAiDraftUsage(db, month.startedFrom),
     findRecentQuestionSummaryRuns(db, 50),
     summarizeQuestionSummaryUsage(db, month.startedFrom),
+    findRecentInterviewReportRuns(db, 50),
+    summarizeInterviewReportUsage(db, month.startedFrom),
     findRecentAiDraftBatches(db, { limit: 10 }),
     summarizeChatUsage(db, month.startedFrom),
     summarizeChatUsage(db, today.startedFrom),
@@ -104,7 +123,7 @@ export const loader = defineHandler(async (c) => {
     cost: formatMicroUsd(summary.estimatedCostMicroUsd),
   });
   const availability = checkAiAvailability(env, AI_DRAFT_MODEL);
-  // 議案の解説と、質問の要約の実行を、新しい順に1つの一覧にする。
+  // 議案の解説・質問の要約・インタビューのレポートの実行を、新しい順に1つの一覧にする。
   const allRuns = [
     ...runs.map((run) => ({
       ...toAiDraftRunView(run),
@@ -124,6 +143,18 @@ export const loader = defineHandler(async (c) => {
         })}`,
       },
     })),
+    ...reportRuns.map((run) => ({
+      ...toAiDraftRunView({
+        ...run,
+        sources: run.responseIds,
+        sourceTextLength: run.materialLength,
+      }),
+      sourceLabel: "材料の回答",
+      target: {
+        href: `/admin/interviews/${run.interviewId}/report` as RouteUrl,
+        label: `レポート: ${formatBillAuditLabel(run.bill)}`,
+      },
+    })),
   ]
     .sort((a, b) =>
       a.startedAt === b.startedAt ? 0 : a.startedAt < b.startedAt ? 1 : -1
@@ -131,19 +162,31 @@ export const loader = defineHandler(async (c) => {
     .slice(0, 50);
   return {
     shell,
-    modelIds: [...new Set([AI_DRAFT_MODEL, QUESTION_SUMMARY_MODEL])],
+    modelIds: [
+      ...new Set([
+        AI_DRAFT_MODEL,
+        QUESTION_SUMMARY_MODEL,
+        INTERVIEW_REPORT_MODEL,
+      ]),
+    ],
     missing: availability.available ? [] : availability.missing,
     month: {
       label: month.label,
-      runs: usage.runs + summaryUsage.runs,
+      runs: usage.runs + summaryUsage.runs + reportUsage.runs,
       inputTokens: (
-        usage.inputTokens + summaryUsage.inputTokens
+        usage.inputTokens +
+        summaryUsage.inputTokens +
+        reportUsage.inputTokens
       ).toLocaleString("ja-JP"),
       outputTokens: (
-        usage.outputTokens + summaryUsage.outputTokens
+        usage.outputTokens +
+        summaryUsage.outputTokens +
+        reportUsage.outputTokens
       ).toLocaleString("ja-JP"),
       cost: formatMicroUsd(
-        usage.estimatedCostMicroUsd + summaryUsage.estimatedCostMicroUsd
+        usage.estimatedCostMicroUsd +
+          summaryUsage.estimatedCostMicroUsd +
+          reportUsage.estimatedCostMicroUsd
       ),
     },
     chat: {

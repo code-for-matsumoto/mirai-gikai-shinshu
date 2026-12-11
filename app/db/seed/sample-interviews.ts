@@ -1,10 +1,13 @@
 import { and, eq } from "void/db";
 import type { SqliteSeedContext } from "void/seed";
+import type { InterviewReportContent } from "#src/features/bill-interviews/shared/types/interview-report-values.ts";
+import { computeInterviewReportStats } from "#src/features/bill-interviews/shared/utils/interview-report-material.ts";
 import {
   assemblySessions,
   billInterviews,
   bills,
   type InterviewTurn,
+  interviewReports,
   interviewResponses,
 } from "../schema.ts";
 
@@ -12,10 +15,40 @@ import {
  * ローカルで AI インタビューを確かめるための見本（#88）。
  * - 令和8年11月定例会の第1号（db/seed/sample-bills.ts。解説の見本がある）に、開いた
  *   インタビュー（聞きたいことと質問の柱）
- * - 回答の見本が3件（確認待ちで AI の印つき・レポートに含める・AI の確認に失敗）。
+ * - 回答の見本が5件（確認待ちで AI の印つき・レポートに含めるもの3件・AI の確認に失敗）。
  *   対話と要約は画面を確かめるために書いた架空のもので、実際の回答ではない（個人の情報も
  *   入れていない。1件は、HTML らしい文字と URL らしい文字が文字のまま出ることを確かめる）
+ * - 集計レポートの見本（#89）。「含める」とした3件をもとに、公開した版。文は、回答を写さずに
+ *   ここで書いた架空のもの（AI が作ったものではない）。件数は回答から数える
  */
+
+const SAMPLE_REPORT: InterviewReportContent = {
+  overview:
+    "【見本】寄せられた声は、道路や橋の修繕を急いでほしいという声と、工事の進め方や情報の出し方への注文に分かれた。仕事で修繕に関わる人からは、発注の時期が偏ると人手が足りなくなるという指摘があった。",
+  themes: [
+    {
+      title: "【見本】傷んだ道路や橋を、計画を立てて直してほしい",
+      prevalence: "many",
+      body: "【見本】古い橋や、雨や雪で傷みやすい道を気にする声が多かった。急ぐ箇所から順に、長く使えるように直してほしいという考えが目立った。",
+    },
+    {
+      title: "【見本】使ったお金と結果を分かるようにしてほしい",
+      prevalence: "some",
+      body: "【見本】予算の使い道や工事の結果を、あとから県民が確かめられる形で示してほしいという声があった。",
+    },
+    {
+      title: "【見本】工事の時期と人手のつり合い",
+      prevalence: "few",
+      body: "【見本】年度の途中に発注がまとまると、現場の人手が足りなくなるおそれがあるという声が1つの立場からあった。",
+    },
+  ],
+  divergences: [
+    "【見本】修繕を早く進めることを重く見る声と、工事の時期をならすことを重く見る声があった。",
+  ],
+  notes: [
+    "【見本】回答は道路を日常的に使う人からのものが中心で、ほかの事業についての声はほとんどなかった。",
+  ],
+};
 
 const QUESTIONS = [
   "【見本】この補正予算の事業で、あなたの暮らしや仕事に関わりそうなものはありますか。",
@@ -131,4 +164,88 @@ export async function seedSampleInterviews<
       aiCheckedAt: "2026-12-11T02:10:01Z",
     },
   ]);
+  const included = await db
+    .insert(interviewResponses)
+    .values([
+      {
+        interviewId: interview.id,
+        transcript: transcript([
+          "【見本】家の近くの県道を毎日使います。",
+          "【見本】子どもの送り迎えで通る道に、段差が増えてきました。",
+          "【見本】雪どけのあと、道のへこみが目立ちます。",
+          "【見本】どこをいつ直すのか、前もって知らせてほしいです。",
+          "【見本】使ったお金の結果も見られるとうれしいです。",
+        ]),
+        summary:
+          "参加者は、家の近くの県道を毎日使い、送り迎えの道の段差が増えたと感じている。どこをいつ直すかを前もって知らせ、結果も見られるようにしてほしいと考えている。",
+        stance: "resident",
+        consentVersion: "2026-12-11",
+        answerCount: 5,
+        submittedAt: "2026-12-10T08:30:00Z",
+        aiCheckStatus: "done",
+        aiFlags: [],
+        aiCheckedAt: "2026-12-10T08:30:04Z",
+        reviewStatus: "included",
+        reviewedAt: "2026-12-10T09:05:00Z",
+        reviewedByUserId: actor.id,
+        reviewedByName: actor.name,
+      },
+      {
+        interviewId: interview.id,
+        transcript: transcript([
+          "【見本】仕事の配達で、山あいの道を走ります。",
+          "【見本】橋が通れなくなると、配達の道順が大きく変わります。",
+          "【見本】傷んだ橋の近くを通るとき、不安になります。",
+          "【見本】危ないところから先に、順番を決めて直してほしいです。",
+          "【見本】ありません。",
+        ]),
+        summary:
+          "参加者は、配達の仕事で山あいの道を使い、橋が通れなくなると道順が大きく変わると考えている。危ないところから順番を決めて直してほしいと考えている。",
+        stance: "directly_affected",
+        consentVersion: "2026-12-11",
+        answerCount: 5,
+        submittedAt: "2026-12-11T00:40:00Z",
+        aiCheckStatus: "done",
+        aiFlags: [],
+        aiCheckedAt: "2026-12-11T00:40:03Z",
+        reviewStatus: "included",
+        reviewedAt: "2026-12-11T01:00:00Z",
+        reviewedByUserId: actor.id,
+        reviewedByName: actor.name,
+      },
+    ])
+    .returning({ id: interviewResponses.id });
+  // レポートの材料は「含める」とした回答（上の2件と、はじめの見本の2件目）。
+  const material = await db
+    .select({
+      id: interviewResponses.id,
+      stance: interviewResponses.stance,
+      submittedAt: interviewResponses.submittedAt,
+    })
+    .from(interviewResponses)
+    .where(
+      and(
+        eq(interviewResponses.interviewId, interview.id),
+        eq(interviewResponses.reviewStatus, "included")
+      )
+    );
+  const stats = computeInterviewReportStats(material);
+  if (!stats || included.length !== 2) {
+    throw new Error("見本のレポートの材料がない");
+  }
+  await db.insert(interviewReports).values({
+    interviewId: interview.id,
+    content: SAMPLE_REPORT,
+    stats,
+    materialResponseIds: material.map((row) => row.id),
+    generatedAt: "2026-12-11T03:00:00Z",
+    modelId: "claude-sonnet-5-5",
+    publishStatus: "published",
+    publishedContent: SAMPLE_REPORT,
+    publishedStats: stats,
+    publishedAt: "2026-12-11T04:00:00Z",
+    firstPublishedAt: "2026-12-11T04:00:00Z",
+    revision: 2,
+    editedByName: actor.name,
+  });
 }

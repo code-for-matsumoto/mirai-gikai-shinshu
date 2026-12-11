@@ -11,14 +11,26 @@ export function interviewHref(sessionSlug: string, billSlug: string) {
   });
 }
 
+/** インタビューの集計レポートのページ（`/sessions/2026-11-regular/bills/governor-1/interview/report`）。 */
+export function interviewReportHref(sessionSlug: string, billSlug: string) {
+  return routeUrl("/sessions/[sessionSlug]/bills/[billSlug]/interview/report", {
+    params: { sessionSlug, billSlug },
+  });
+}
+
 /**
- * インタビューを開く・閉じる・設定を直す・サイト全体の受け付けを止める／再開するときに、
- * キャッシュを消す公開ページのパス。議案のページ（入口）と、インタビューのページ。
- * 回答を受け付けても、公開ページは変わらないので消さない。
+ * インタビューを開く・閉じる・設定を直す・サイト全体の受け付けを止める／再開する・
+ * レポートを公開する／更新する／非公開にするときに、キャッシュを消す公開ページのパス。
+ * 議案のページ（入口とレポートへのリンク）、インタビューのページ、レポートのページ
+ * （受け付けているかを出す）。回答を受け付けても、公開ページは変わらないので消さない。
  */
 export function getPublicPathsForInterview(source: BillPathSource): RouteUrl[] {
   const billPath = getPublicBillPath(source);
-  return [billPath, `${billPath}/interview` as RouteUrl];
+  return [
+    billPath,
+    `${billPath}/interview` as RouteUrl,
+    `${billPath}/interview/report` as RouteUrl,
+  ];
 }
 
 /** 複数のインタビューのパスを、重ならないようにまとめる。 */

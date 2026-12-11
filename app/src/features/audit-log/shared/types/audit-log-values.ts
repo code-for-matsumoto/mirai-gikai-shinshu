@@ -31,6 +31,8 @@
  *   （残すのは回答の番号と受け付けた日時だけで、対話と要約の本文は残さない）
  * - interview_intake_stopped・interview_intake_resumed: AI インタビューの受け付けを、
  *   サイト全体で止めた・再開した
+ * - interview_report_*: AI インタビューの集計レポートを AI に作らせた（起動）・公開・公開しているものの
+ *   更新・非公開（対象はインタビュー。レポートと回答の本文は残さない）
  */
 export const AUDIT_LOG_ACTIONS = [
   "admin_created",
@@ -85,6 +87,10 @@ export const AUDIT_LOG_ACTIONS = [
   "interview_response_deleted",
   "interview_intake_stopped",
   "interview_intake_resumed",
+  "interview_report_started",
+  "interview_report_published",
+  "interview_report_updated",
+  "interview_report_unpublished",
 ] as const;
 export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
 

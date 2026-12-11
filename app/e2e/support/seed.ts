@@ -12,9 +12,13 @@ import type {
   billExplanations,
   billInterviews,
   bills,
+  interviewReports,
+  interviewResponses,
   petitionChangeCandidates,
   petitions,
 } from "../../db/schema.ts";
+import { computeInterviewReportStats } from "#src/features/bill-interviews/shared/utils/interview-report-material.ts";
+import { E2E_REPORT_COPIED_ANSWER } from "./interview-report-sample.ts";
 
 /**
  * 通しのテスト（`pnpm test:e2e`）の DB。ローカル用の初期データ（db/seed.ts）に、
@@ -34,6 +38,8 @@ type Schema = {
   billChangeCandidates: typeof billChangeCandidates;
   billExplanations: typeof billExplanations;
   billInterviews: typeof billInterviews;
+  interviewResponses: typeof interviewResponses;
+  interviewReports: typeof interviewReports;
   petitions: typeof petitions;
   petitionChangeCandidates: typeof petitionChangeCandidates;
   aiDraftRuns: typeof aiDraftRuns;
@@ -102,6 +108,8 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
         bill(914, "通しのテスト用の条例案（AI の下書き）", false),
         // AI インタビューを開くと、議案のページに入口が出るテストに使う（e2e/interviews.e2e.ts）。
         bill(915, "通しのテスト用の条例案（AI インタビュー）", true),
+        // AI インタビューのレポートを直して公開するテストに使う（e2e/interview-reports.e2e.ts）。
+        bill(916, "通しのテスト用の条例案（インタビューのレポート）", true),
       ])
       .returning();
     const byNumber = new Map(created.map((row) => [row.number, row.id]));
@@ -251,6 +259,8 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
         "通しのテスト用の柱3",
       ],
     });
+
+    await seedInterviewReport(db, schema, byNumber.get(916) as number);
 
     // 会期の議案の下書きを、AI にまとめて作らせる画面のテストに使う会期（e2e/ai-draft-batches.e2e.ts）。
     // ほかのテストの議案を巻き込まないよう、別の会期にする。
@@ -410,5 +420,96 @@ async function seedAiDraft(
     body: "人が書いた本文です。",
     origin: "human",
     sources: [],
+  });
+}
+
+/**
+ * AI インタビューのレポートのテストに使う（e2e/interview-reports.e2e.ts）。閉じたインタビューに、
+ * 「含める」とした架空の回答2件と、AI が作った体の書きかけのレポート（公開していない）を入れる。
+ * レポートの全体のまとめは、回答の文を長く写してある（写しの疑いの印が付き、直すまで公開できない）。
+ */
+async function seedInterviewReport(
+  db: SqliteSeedContext<Schema>["db"],
+  schema: Schema,
+  billId: number
+): Promise<void> {
+  const [interview] = await db
+    .insert(schema.billInterviews)
+    .values({
+      billId,
+      goal: "通しのテスト用の、聞きたいこと（レポート）。",
+      pillars: ["通しのテスト用の柱1", "通しのテスト用の柱2"],
+    })
+    .returning({ id: schema.billInterviews.id });
+  // 答えは5つ（CHECK 制約）。1つめに目印の文を置き、ほかは短い決まった文にする。
+  const turns = (answer: string) =>
+    [
+      answer,
+      "はい。",
+      "特にありません。",
+      "わかりません。",
+      "以上です。",
+    ].flatMap((text, index) => [
+      {
+        role: "interviewer" as const,
+        content: `通しのテストの質問${index + 1}です。`,
+      },
+      { role: "participant" as const, content: text },
+    ]);
+  const responses = await db
+    .insert(schema.interviewResponses)
+    .values([
+      {
+        interviewId: interview.id,
+        transcript: turns(E2E_REPORT_COPIED_ANSWER),
+        summary: "参加者は、窓口の受付時間を延ばしてほしいと考えている。",
+        stance: "resident",
+        consentVersion: "2026-12-11",
+        answerCount: 5,
+        submittedAt: "2020-08-18T01:00:00Z",
+        reviewStatus: "included",
+        reviewedAt: "2020-08-18T02:00:00Z",
+        reviewedByName: "通しのテスト",
+      },
+      {
+        interviewId: interview.id,
+        transcript: turns("通しのテストの回答で、手続きを短くしてほしいです。"),
+        summary: "参加者は、手続きを短くしてほしいと考えている。",
+        stance: null,
+        consentVersion: "2026-12-11",
+        answerCount: 5,
+        submittedAt: "2020-08-19T01:00:00Z",
+        reviewStatus: "included",
+        reviewedAt: "2020-08-19T02:00:00Z",
+        reviewedByName: "通しのテスト",
+      },
+    ])
+    .returning({
+      id: schema.interviewResponses.id,
+      stance: schema.interviewResponses.stance,
+      submittedAt: schema.interviewResponses.submittedAt,
+    });
+  const stats = computeInterviewReportStats(responses);
+  if (!stats) {
+    throw new Error("通しのテストのレポートの材料がない");
+  }
+  await db.insert(schema.interviewReports).values({
+    interviewId: interview.id,
+    content: {
+      overview: `窓口についての声があった。${E2E_REPORT_COPIED_ANSWER}。`,
+      themes: [
+        {
+          title: "通しのテスト用の主な声",
+          prevalence: "some",
+          body: "窓口や手続きを使いやすくしてほしいという声があった。",
+        },
+      ],
+      divergences: [],
+      notes: ["通しのテスト用の、読むときの注意。"],
+    },
+    stats,
+    materialResponseIds: responses.map((row) => row.id),
+    generatedAt: "2020-08-20T00:00:00Z",
+    modelId: "claude-sonnet-5-5",
   });
 }

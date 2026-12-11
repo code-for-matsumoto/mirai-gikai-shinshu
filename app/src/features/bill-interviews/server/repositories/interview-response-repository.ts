@@ -1,5 +1,5 @@
 import { interviewResponses, type InterviewTurn } from "@schema";
-import { and, asc, count, desc, eq, sql } from "void/db";
+import { and, asc, count, desc, eq, inArray, sql } from "void/db";
 import { toDbTimestamp } from "#src/features/assembly-site/shared/utils/import-run-state.ts";
 import type { Database } from "#src/lib/database.ts";
 import type {
@@ -238,4 +238,106 @@ export async function findIncludedInterviewResponses(
       )
     )
     .orderBy(asc(interviewResponses.submittedAt), asc(interviewResponses.id));
+}
+
+/**
+ * レポート（#89）の材料の見積もり。「含める」とした回答の番号（受け付けた順）と、要約と
+ * 対話の文字数の合計（SQL で数える）。本文は読まない。
+ */
+export async function summarizeIncludedInterviewResponses(
+  db: Database,
+  interviewId: number
+): Promise<{ responseIds: number[]; materialLength: number }> {
+  const rows = await db
+    .select({
+      id: interviewResponses.id,
+      length: sql<number>`length(${interviewResponses.summary}) + coalesce((select sum(length(json_extract(turn.value, '$.content'))) from json_each(${interviewResponses.transcript}) as turn), 0)`,
+    })
+    .from(interviewResponses)
+    .where(
+      and(
+        eq(interviewResponses.interviewId, interviewId),
+        eq(interviewResponses.reviewStatus, "included")
+      )
+    )
+    .orderBy(asc(interviewResponses.submittedAt), asc(interviewResponses.id));
+  return {
+    responseIds: rows.map((row) => row.id),
+    materialLength: rows.reduce((sum, row) => sum + Number(row.length), 0),
+  };
+}
+
+/**
+ * レポート（#89）の材料のうち、指定した番号の回答で、いまも「含める」のものだけを、
+ * 受け付けた順に返す（起動したあとで「含めない」に変わった・消された回答は材料にしない）。
+ * 公開ページからは呼ばない（本文を含むため）。
+ */
+export async function findIncludedInterviewResponsesByIds(
+  db: Database,
+  interviewId: number,
+  responseIds: readonly number[]
+): Promise<IncludedInterviewResponse[]> {
+  if (responseIds.length === 0) {
+    return [];
+  }
+  const rows: IncludedInterviewResponse[] = [];
+  // D1 の1回の問い合わせに渡せる値の数に収まるよう、100件ずつ読む。
+  for (let index = 0; index < responseIds.length; index += 100) {
+    const chunk = responseIds.slice(index, index + 100);
+    rows.push(
+      ...(await db
+        .select({
+          id: interviewResponses.id,
+          transcript: interviewResponses.transcript,
+          summary: interviewResponses.summary,
+          stance: interviewResponses.stance,
+          submittedAt: interviewResponses.submittedAt,
+        })
+        .from(interviewResponses)
+        .where(
+          and(
+            eq(interviewResponses.interviewId, interviewId),
+            eq(interviewResponses.reviewStatus, "included"),
+            inArray(interviewResponses.id, chunk)
+          )
+        ))
+    );
+  }
+  return rows.sort((a, b) =>
+    a.submittedAt === b.submittedAt
+      ? a.id - b.id
+      : a.submittedAt < b.submittedAt
+        ? -1
+        : 1
+  );
+}
+
+/**
+ * 回答の文（参加者の答えと要約）だけを読む。管理画面で、レポートの写しの疑いを確かめるため
+ * （材料にした回答の番号で。消された回答は入らない）。公開ページからは呼ばない。
+ */
+export async function findInterviewResponseTextsByIds(
+  db: Database,
+  interviewId: number,
+  responseIds: readonly number[]
+): Promise<Pick<IncludedInterviewResponse, "transcript" | "summary">[]> {
+  const rows: Pick<IncludedInterviewResponse, "transcript" | "summary">[] = [];
+  for (let index = 0; index < responseIds.length; index += 100) {
+    const chunk = responseIds.slice(index, index + 100);
+    rows.push(
+      ...(await db
+        .select({
+          transcript: interviewResponses.transcript,
+          summary: interviewResponses.summary,
+        })
+        .from(interviewResponses)
+        .where(
+          and(
+            eq(interviewResponses.interviewId, interviewId),
+            inArray(interviewResponses.id, chunk)
+          )
+        ))
+    );
+  }
+  return rows;
 }

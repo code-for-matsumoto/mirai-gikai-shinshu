@@ -4,6 +4,7 @@ import type { Props } from "./[billSlug].server.ts";
 export default function BillPage({
   chatAvailable,
   interviewOpen,
+  interviewReportPublished,
   ...props
 }: Props) {
   return (
@@ -12,6 +13,7 @@ export default function BillPage({
       showErrorReport
       showChat={chatAvailable}
       showInterview={interviewOpen}
+      showInterviewReport={interviewReportPublished}
     />
   );
 }

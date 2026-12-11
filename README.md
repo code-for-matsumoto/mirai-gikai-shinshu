@@ -51,13 +51,13 @@ AGPL-3.0 第5条 (a) に基づき、改変の内容と日付をここに記録�
 | 2026-12-11 | README を書き直す。本家の手順（Supabase での起動など）を外し、長野県版のアプリ（`app/`）の動かし方と、まだ移していない機能を書く |
 | 2026-12-11 | 移行先のアプリに、議案について質問できる AI チャットを追加（本家のチャットを、Cloudflare AI Gateway 経由の Claude Haiku 5.5 で作り直したもの）。答えの材料は、その議案の情報と公開している解説・用語集だけ。答えに出典の番号を付け、賛否や評価はしない。回数と費用の上限（人ごと・サイト全体・1日の費用）、Cookie は `/api/chat` だけが付ける。質問と答えは90日保存し、管理画面（`/admin/chats`）で読める・消せる（公開しない）。プライバシーポリシーと利用規約を書き換え、AI の評価にチャットの答えの評価（`pnpm ai:eval --suite chat-answer`）を足す |
 | 2026-12-12 | 移行先のアプリに、議案についての AI インタビューを追加（本家のインタビューを、Cloudflare AI Gateway 経由の Claude で作り直したもの。本家の3つのモード・リアクション・1人ずつの声の公開は作らない）。管理者が、公開している議案に、聞きたいことと質問の柱を決めて開く。読んだ人は、同意の文を読んでから、AI の5〜8問の質問に答え、要約を確かめて送る（送るまで保存しない）。名前・連絡先・IP アドレスは保存しない。回答は管理画面（`/admin/interviews`）で確かめ、レポートに含めるかを決める（レポートの作成と公開は #89）。回数と費用の上限、サイト全体の受け付けの停止。プライバシーポリシー・利用規約・免責事項を書き換える |
+| 2026-12-12 | 移行先のアプリに、AI インタビューの集計レポートを追加。管理者がボタンを押したときだけ、「含める」とした回答をもとに、AI（Cloudflare AI Gateway 経由の Claude Sonnet 5.5）が論点ごとのまとめの下書きを Cloudflare Workflows で作る。件数・期間・立場ごとの件数は AI ではなく回答から数える。回答の文の写しを機械で確かめ、印が残る間は公開できない。管理者が回答と見比べて直し、確かめる項目にチェックして公開する（自動では公開しない）。公開ページ（`/sessions/<会期>/bills/<議案>/interview/report`）には、統計的な調査ではないこと・作り方・1人ずつの回答は公開しないことを添える。プライバシーポリシーと公開の前に確かめる項目を書き換える |
 
 ### まだ移していないもの
 
 本家の次の機能は、まだ長野県版のアプリに移していません。本家のコード（`web/`・`admin/`・`supabase/`・`worker/`・`infra/`・`packages/`）は、移し終えるまで参照用に残しています。新しい機能はここに足しません。
 
-- 議案について質問できる AI チャット（[#36](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/36)）
-- AI インタビューと、集めた声のトピック分析（[#43](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/43)・[#44](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/44)）
+- AI インタビューで集めた声のトピック分析（[#44](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/44)）
 - データの API での公開（[#45](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/45)）
 
 本番への公開は [#46](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/46)、移行元のコードの削除は [#47](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/47) で進めます。全体の見取り図は [#48](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/48) にあります。

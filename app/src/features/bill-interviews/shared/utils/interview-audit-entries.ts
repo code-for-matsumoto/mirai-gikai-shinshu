@@ -73,3 +73,27 @@ export function interviewIntakeAuditEntry(
     },
   };
 }
+
+/**
+ * 集計レポートを AI に作らせた（起動）・公開した・公開しているものを更新した・非公開にした。
+ * 対象はインタビュー、名前は議案だけ（レポートと回答の本文は残さない）。
+ */
+export function interviewReportAuditEntry(
+  actor: AuditLogActor,
+  interview: { id: number; billLabel: string },
+  action:
+    | "interview_report_started"
+    | "interview_report_published"
+    | "interview_report_updated"
+    | "interview_report_unpublished"
+): AuditLogEntry {
+  return {
+    actor,
+    action,
+    target: {
+      type: "interview",
+      id: interview.id,
+      label: `${interview.billLabel} の AI インタビューのレポート`,
+    },
+  };
+}

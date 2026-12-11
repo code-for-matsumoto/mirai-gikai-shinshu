@@ -61,6 +61,17 @@ export const ADMIN_NOTICE_KINDS = [
   "interview_response_deleted",
   "interview_ai_check_done",
   "interview_ai_check_failed",
+  // AI インタビューのレポートの画面（/admin/interviews/[id]/report）
+  "interview_report_started",
+  "interview_report_running",
+  "interview_report_no_material",
+  "interview_report_too_large",
+  "interview_report_saved",
+  "interview_report_stale",
+  "interview_report_copied",
+  "interview_report_published",
+  "interview_report_updated",
+  "interview_report_unpublished",
   // テーマと注目の議案
   "theme_created",
   "theme_saved",
@@ -664,6 +675,75 @@ export function describeNotice(
         tone: "caution",
         lines: [
           "AI の確認ができませんでした。LLM のキーと「AI の下書き」の画面の記録を確かめ、少し待ってからやり直してください。",
+        ],
+      };
+    case "interview_report_started":
+      return {
+        tone: "success",
+        lines: [
+          `AI に、「含める」とした回答${count}件からレポートを作らせ始めました。数分かかります。しばらくしてから、この画面を読み込み直してください。`,
+          "できたレポートは、この画面の書きかけの版に入ります。公開ページは、確かめて公開するまで変わりません。",
+        ],
+      };
+    case "interview_report_running":
+      return {
+        tone: "caution",
+        lines: [
+          "このインタビューのレポートを作っているところのため、起動しませんでした。終わってから、もう一度押してください。",
+        ],
+      };
+    case "interview_report_no_material":
+      return {
+        tone: "caution",
+        lines: [
+          "「含める」とした回答がないため、レポートを作りませんでした。回答を読んで、レポートに含めるかを決めてください。",
+        ],
+      };
+    case "interview_report_too_large":
+      return {
+        tone: "caution",
+        lines: [
+          "「含める」とした回答が多すぎるため、レポートを作りませんでした（回答の数か文字数が上限を超えています）。",
+        ],
+      };
+    case "interview_report_saved":
+      return {
+        tone: "success",
+        lines: [
+          "レポートを保存しました。公開ページに出すには、確かめる項目を見てから「公開」の操作をしてください。",
+        ],
+      };
+    case "interview_report_stale":
+      return {
+        tone: "caution",
+        lines: [
+          "保存（公開）しませんでした。見ているあいだに、レポートが作り直されたか、ほかの人が保存しています。新しい内容を確かめてから、もう一度操作してください。",
+        ],
+      };
+    case "interview_report_copied":
+      return {
+        tone: "caution",
+        lines: [
+          "公開しませんでした。回答の文を長く写している疑いのある欄があります。印の付いた欄を言い換えて保存してから、公開してください。",
+        ],
+      };
+    case "interview_report_published":
+      return {
+        tone: "success",
+        lines: [
+          "レポートを公開しました。レポートのページと、議案のページからのリンクが出ます（数分かかることがあります）。",
+        ],
+      };
+    case "interview_report_updated":
+      return {
+        tone: "success",
+        lines: ["公開中のレポートを、保存した内容に更新しました。"],
+      };
+    case "interview_report_unpublished":
+      return {
+        tone: "success",
+        lines: [
+          "レポートを非公開（下書き）にしました。公開ページから外れます。",
         ],
       };
     case "chat_conversation_deleted":
