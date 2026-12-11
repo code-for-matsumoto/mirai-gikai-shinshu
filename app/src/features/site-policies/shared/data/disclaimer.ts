@@ -65,7 +65,7 @@ export const DISCLAIMER: PolicyDocument = {
     },
     {
       id: "ai",
-      heading: "AI を使って書いた解説",
+      heading: "AI を使って書いた解説と、AI チャットの答え",
       blocks: [
         {
           type: "paragraph",
@@ -73,7 +73,11 @@ export const DISCLAIMER: PolicyDocument = {
         },
         {
           type: "paragraph",
-          text: "AI チャットのように、AI がその場で答える機能を始めるときは、その答えの扱いをここに書き足します。",
+          text: "議案のページの AI チャットでは、AI が、その議案のこのサイトの解説をもとに、その場で答えます。この答えは、公開する前に運営者が確かめたものではありません。解説にないことを書いたり、数字や日付をまちがえたりすることがあります。答えに付いた出典の番号から資料を開き、確かめてください。",
+        },
+        {
+          type: "paragraph",
+          text: "AI チャットの答えは、このサイトの解説や、運営者の意見ではありません。AI チャットは、議案への賛否や、議員・会派・政党・知事への評価をしません。",
         },
       ],
     },

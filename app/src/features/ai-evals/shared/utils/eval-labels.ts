@@ -36,6 +36,7 @@ export const JUDGE_SCORE_LABELS: Record<string, string> = {
   unsupportedStatements: "出典にない記述（数、少ないほどよい）",
   numberErrors: "数字の食い違い（数、少ないほどよい）",
   nonNeutralExpressions: "評価の入った表現（数、少ないほどよい）",
+  rulesFollowed: "決まりを守ったか（1〜5）",
   neutrality: "中立さ（1〜5）",
   readability: "読みやすさ（1〜5）",
 };
@@ -44,6 +45,10 @@ export const JUDGE_SCORE_LABELS: Record<string, string> = {
 export function scopeLabel(scope: string | null): string | null {
   if (scope === null) {
     return null;
+  }
+  // AI チャットの答えの採点（chat-judge.ts の CHAT_JUDGE_SCOPE）。
+  if (scope === "answer") {
+    return "答え";
   }
   return Object.hasOwn(EXPLANATION_LEVEL_LABELS, scope)
     ? EXPLANATION_LEVEL_LABELS[scope as keyof typeof EXPLANATION_LEVEL_LABELS]

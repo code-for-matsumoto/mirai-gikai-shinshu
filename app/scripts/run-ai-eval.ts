@@ -2,6 +2,7 @@
  * AI の出力の評価（#35）を手元で流す。CI では走らせない（実際の API を呼び、料金がかかるため）。
  *
  *   pnpm ai:eval                          （すべてのケース。app/.env を読む）
+ *   pnpm ai:eval --suite chat-answer      （AI チャットの答え（#36）。既定は explanation-draft）
  *   pnpm ai:eval --cases budget-supplementary,personnel-consent
  *   pnpm ai:eval --no-judge               （LLM の採点をしない。機械で確かめる分だけ）
  *   pnpm ai:eval --judge-model claude-opus-5-5
@@ -14,6 +15,8 @@
  * - 結果と表示には、プロンプトとモデルが返した本文を入れない（点数・件数・落とした確認・
  *   トークン数・費用の目安だけ）。キーとトークンも表示しない
  * - 費用の目安は、1件あたり下書き（Claude Sonnet 5.5）が $0.03〜0.07、採点が $0.01 ほど。10件で $0.56（2026-12-11）
+ * - AI チャットの答え（chat-answer）は、まだ流していない。単価からの見込みで、1件あたり
+ *   答え（Claude Haiku 5.5）が $0.001 ほど、採点が $0.01〜0.02 ほど（9件で $0.2 に届かない）
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
@@ -38,7 +41,14 @@ import {
   EXPLANATION_EVAL_SUITE,
   runExplanationEval,
 } from "#src/features/ai-evals/server/services/run-explanation-eval.ts";
+import { createChatAnswerJudge } from "#src/features/ai-evals/server/chat-answer-judge.ts";
+import {
+  CHAT_EVAL_SUITE,
+  runChatEval,
+} from "#src/features/ai-evals/server/services/run-chat-eval.ts";
+import { CHAT_EVAL_CASES } from "#src/features/ai-evals/shared/data/chat-eval-cases.ts";
 import { EXPLANATION_EVAL_CASES } from "#src/features/ai-evals/shared/data/explanation-eval-cases.ts";
+import { createChatAnswerer } from "#src/features/bill-chat/server/chat-answerer.ts";
 import {
   type EvalCaseReport,
   type EvalReport,
@@ -64,8 +74,7 @@ type SuiteOptions = {
 };
 
 /**
- * 評価の種類。AI チャット（#36）の評価を足すときは、ここに1つ足す
- * （ケース・生成・採点を作り、同じ EvalReport の形で返す）。
+ * 評価の種類。足すときは、ここに1つ足す（ケース・生成・採点を作り、同じ EvalReport の形で返す）。
  */
 type Suite = {
   caseIds: string[];
@@ -88,6 +97,26 @@ const SUITES: Record<string, Suite> = {
             options.judgeModel === null
               ? null
               : createExplanationDraftJudge(config, options.judgeModel),
+          maxCostMicroUsd: options.maxCostMicroUsd,
+          onCaseDone: options.onCaseDone,
+        }
+      ),
+  },
+  [CHAT_EVAL_SUITE]: {
+    caseIds: CHAT_EVAL_CASES.map((evalCase) => evalCase.id),
+    run: (config, options) =>
+      runChatEval(
+        options.caseIds === null
+          ? CHAT_EVAL_CASES
+          : CHAT_EVAL_CASES.filter((evalCase) =>
+              options.caseIds?.includes(evalCase.id)
+            ),
+        {
+          answerer: createChatAnswerer(config),
+          judge:
+            options.judgeModel === null
+              ? null
+              : createChatAnswerJudge(config, options.judgeModel),
           maxCostMicroUsd: options.maxCostMicroUsd,
           onCaseDone: options.onCaseDone,
         }

@@ -46,6 +46,8 @@ export const ADMIN_NOTICE_KINDS = [
   "error_report_resolved",
   "error_report_reopened",
   "error_report_note_saved",
+  // AI チャットの会話の画面（/admin/chats）
+  "chat_conversation_deleted",
   // テーマと注目の議案
   "theme_created",
   "theme_saved",
@@ -585,6 +587,13 @@ export function describeNotice(
       };
     case "error_report_note_saved":
       return { tone: "success", lines: ["メモを保存しました。"] };
+    case "chat_conversation_deleted":
+      return {
+        tone: "success",
+        lines: [
+          "AI チャットの会話を消しました。操作の記録には、議案と会話の始まった日時だけを残しました。",
+        ],
+      };
     case "theme_created":
       return {
         tone: "success",

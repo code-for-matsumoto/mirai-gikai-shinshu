@@ -24,6 +24,8 @@
  * - budget_*: 当初予算の公開・公開しているものの更新・非公開（下書きの保存は残さない）
  * - question_summary_*: 一般質問・代表質問の要約の公開・更新・非公開、AI に下書きを作らせた（起動）、
  *   AI の下書きを要約に取り込んだ（要約と会議録の本文は残さない）
+ * - chat_conversation_deleted: AI チャットの会話を管理者が消した（対象はその議案。
+ *   残すのは議案と会話の始まった日時だけで、質問と答えの本文は残さない）
  */
 export const AUDIT_LOG_ACTIONS = [
   "admin_created",
@@ -70,6 +72,7 @@ export const AUDIT_LOG_ACTIONS = [
   "question_summary_unpublished",
   "question_summary_ai_started",
   "question_summary_ai_imported",
+  "chat_conversation_deleted",
 ] as const;
 export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
 
