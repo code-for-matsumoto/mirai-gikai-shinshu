@@ -58,6 +58,14 @@ export default function AdminSessionPage({
                 判断待ちの変更の候補 {overview.pendingCandidates}件
               </Link>
             )}
+            {overview.bills > 0 && (
+              <Link
+                href={`/admin/ai-drafts/batch?session=${session.id}`}
+                className="text-primary underline underline-offset-4"
+              >
+                解説の下書きを AI にまとめて作らせる
+              </Link>
+            )}
           </p>
           {overview.drafts > 0 && (
             <ActionForm

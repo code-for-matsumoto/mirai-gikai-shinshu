@@ -18,6 +18,7 @@ const ADMIN_PAGES = [
   "/admin/error-reports",
   "/admin/error-reports?status=all",
   "/admin/ai-drafts",
+  "/admin/ai-drafts/batch",
   "/admin/roster",
   "/admin/users",
   "/admin/account",

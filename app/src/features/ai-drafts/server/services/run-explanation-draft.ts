@@ -2,6 +2,7 @@ import { estimateAiCostMicroUsd } from "#src/features/ai/shared/utils/estimate-a
 import { findBillDetailForAdmin } from "#src/features/bills/server/repositories/bill-repository.ts";
 import type { Database } from "#src/lib/database.ts";
 import {
+  buildBatchExplanationDraftPrompt,
   buildExplanationDraftPrompt,
   type DraftBillInput,
   formatDraftBillFacts,
@@ -27,7 +28,8 @@ export type ExplanationDraftRunSummary = {
  * 1回の実行で、下書きを作って保存する。Workflow の1つのステップから呼ぶ。
  *
  * 1. 実行の記録と出典の本文を読む（実行中でなければ何もしない。やり直しで二重に作らないため）
- * 2. 議案の情報と出典から、プロンプトを組み立てる
+ * 2. 議案の情報と出典から、プロンプトを組み立てる（まとめての実行の1件なら、会期の資料を
+ *    前に置き、会期の資料を渡すときの決まりを足した組み立て方にする）
  * 3. 下書きを作らせる（generator。テストでは差し替える）
  * 4. 返ってきたものを確かめ、下書き（候補）として保存する。失敗なら、失敗を記録する
  * どちらの場合も、出典の本文を消す。使った量・費用・時間を記録する。
@@ -76,7 +78,10 @@ export async function runExplanationDraft(
     source,
     text: texts[index],
   }));
-  const prompt = buildExplanationDraftPrompt(billInput, sources);
+  const prompt =
+    run.batchId === null
+      ? buildExplanationDraftPrompt(billInput, sources)
+      : buildBatchExplanationDraftPrompt(billInput, sources);
 
   const startedAt = clock();
   const generation = await generator.generate(prompt);

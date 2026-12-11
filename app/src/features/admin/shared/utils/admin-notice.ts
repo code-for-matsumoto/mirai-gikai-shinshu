@@ -32,6 +32,13 @@ export const ADMIN_NOTICE_KINDS = [
   "ai_draft_start_failed",
   "ai_draft_imported",
   "ai_draft_stale",
+  // AI の下書きのまとめての作成（/admin/ai-drafts/batch・/admin/ai-drafts/batches/[id]）
+  "ai_draft_batch_started",
+  "ai_draft_batch_running",
+  "ai_draft_batch_invalid",
+  "ai_draft_batch_start_failed",
+  "ai_draft_batch_stop_requested",
+  "ai_draft_batch_not_running",
   "preview_created",
   "preview_deleted",
   "correction_added",
@@ -466,6 +473,47 @@ export function describeNotice(
         lines: [
           "AI の下書きを要約に取り込みました。会議録と照らし合わせて直してから、公開の操作をしてください。公開ページはまだ変わりません。",
         ],
+      };
+    case "ai_draft_batch_started":
+      return {
+        tone: "success",
+        lines: [
+          `${count}件の議案の下書きを、AI に作らせ始めました。1件ずつ順に作るので、1件あたり数分かかります。この画面を読み込み直すと、進みぐあいが分かります。`,
+          "できた下書きは、議案ごとの解説の画面の「AI の下書き」に出ます。解説には、取り込むまで入りません。",
+        ],
+      };
+    case "ai_draft_batch_running":
+      return {
+        tone: "caution",
+        lines: [
+          "この会期の下書きをまとめて作っているところのため、起動しませんでした。終わってから、もう一度押してください。",
+        ],
+      };
+    case "ai_draft_batch_invalid":
+      return {
+        tone: "caution",
+        lines: [
+          "起動しませんでした。選んだ議案に、この会期にないものがあります。画面を読み込み直して、選び直してください。",
+        ],
+      };
+    case "ai_draft_batch_start_failed":
+      return {
+        tone: "caution",
+        lines: [
+          "まとめて作る処理を起動できませんでした。しばらくしてから、もう一度押してください。",
+        ],
+      };
+    case "ai_draft_batch_stop_requested":
+      return {
+        tone: "success",
+        lines: [
+          "止めるようにしました。いま作っている議案が終わったところで止まり、残りの議案は作りません。",
+        ],
+      };
+    case "ai_draft_batch_not_running":
+      return {
+        tone: "caution",
+        lines: ["このまとめての作成は、もう終わっています。"],
       };
     case "question_summary_ai_stale":
       return {

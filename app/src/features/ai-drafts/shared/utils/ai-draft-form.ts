@@ -30,51 +30,61 @@ const httpsUrl = (label: string) =>
     })
     .max(2000, { error: `${label}は2000文字までにしてください` });
 
-const sourceRowSchema = z.object({
-  title: z.preprocess(
-    blankToNull,
-    z
-      .string()
-      .trim()
-      .max(200, { error: "資料の名前は200文字までにしてください" })
-      .nullable()
-  ),
-  publisher: z.preprocess(
-    blankToNull,
-    z
-      .string()
-      .trim()
-      .max(100, { error: "出した者は100文字までにしてください" })
-      .nullable()
-  ),
-  url: z.preprocess(blankToNull, httpsUrl("資料の URL").nullable()),
-  pageUrl: z.preprocess(
-    blankToNull,
-    httpsUrl("載っているページの URL").nullable()
-  ),
-  checkedOn: z.preprocess(
-    blankToNull,
-    z
-      .string()
-      .refine(isIsoDate, { error: "日付は 2026-12-11 の形で入れてください" })
-      .nullable()
-  ),
-  text: z.preprocess(
-    (value) =>
-      typeof value === "string"
-        ? blankToNull(value.replace(/\r\n?/g, "\n"))
-        : blankToNull(value),
-    z
-      .string()
-      .trim()
-      .max(MAX_AI_DRAFT_SOURCE_TEXT_LENGTH, {
-        error: `本文は1件${MAX_AI_DRAFT_SOURCE_TEXT_LENGTH.toLocaleString("ja-JP")}文字までにしてください`,
-      })
-      .nullable()
-  ),
-});
+type SourceLimits = {
+  maxSources: number;
+  maxTextLength: number;
+  maxTotalLength: number;
+  /** 合計の長さを超えたときの、知らせの後ろに付ける文（「議案に関わる部分だけを貼ってください」など）。 */
+  totalHint: string;
+};
 
-type SourceRow = z.output<typeof sourceRowSchema>;
+function sourceRowSchema(maxTextLength: number) {
+  return z.object({
+    title: z.preprocess(
+      blankToNull,
+      z
+        .string()
+        .trim()
+        .max(200, { error: "資料の名前は200文字までにしてください" })
+        .nullable()
+    ),
+    publisher: z.preprocess(
+      blankToNull,
+      z
+        .string()
+        .trim()
+        .max(100, { error: "出した者は100文字までにしてください" })
+        .nullable()
+    ),
+    url: z.preprocess(blankToNull, httpsUrl("資料の URL").nullable()),
+    pageUrl: z.preprocess(
+      blankToNull,
+      httpsUrl("載っているページの URL").nullable()
+    ),
+    checkedOn: z.preprocess(
+      blankToNull,
+      z
+        .string()
+        .refine(isIsoDate, { error: "日付は 2026-12-11 の形で入れてください" })
+        .nullable()
+    ),
+    text: z.preprocess(
+      (value) =>
+        typeof value === "string"
+          ? blankToNull(value.replace(/\r\n?/g, "\n"))
+          : blankToNull(value),
+      z
+        .string()
+        .trim()
+        .max(maxTextLength, {
+          error: `本文は1件${maxTextLength.toLocaleString("ja-JP")}文字までにしてください`,
+        })
+        .nullable()
+    ),
+  });
+}
+
+type SourceRow = z.output<ReturnType<typeof sourceRowSchema>>;
 
 function isBlankRow(row: SourceRow): boolean {
   return Object.values(row).every((value) => value === null);
@@ -82,70 +92,85 @@ function isBlankRow(row: SourceRow): boolean {
 
 export type AiDraftSourceInput = { source: AiDraftSource; text: string };
 
-/** 「AI に下書きを作らせる」フォーム。すべて空の行は無視する。 */
-export const aiDraftStartFormSchema = z
-  .object({
-    sources: z
-      .array(sourceRowSchema)
-      .max(MAX_AI_DRAFT_SOURCES, {
-        error: `出典は${MAX_AI_DRAFT_SOURCES}件までにしてください`,
-      })
-      .default([]),
-  })
-  .superRefine(({ sources }, ctx) => {
-    const filled = sources.filter((row) => !isBlankRow(row));
-    if (filled.length === 0) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["sources"],
-        message: "出典を1件以上入れてください",
-      });
-      return;
-    }
-    sources.forEach((row, index) => {
-      if (isBlankRow(row)) {
+/**
+ * 出典（資料）の行の一覧の検証。すべて空の行は無視する。1件以上入れ、入れた行は
+ * 名前・出した者・URL・確かめた日・本文がそろっていること。本文の長さを、1件と合計で縛る。
+ */
+export function aiDraftSourcesSchema(limits: SourceLimits) {
+  return z
+    .array(sourceRowSchema(limits.maxTextLength))
+    .max(limits.maxSources, {
+      error: `出典は${limits.maxSources}件までにしてください`,
+    })
+    .default([])
+    .superRefine((sources, ctx) => {
+      const filled = sources.filter((row) => !isBlankRow(row));
+      if (filled.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: [],
+          message: "出典を1件以上入れてください",
+        });
         return;
       }
-      const missing: [keyof SourceRow, string][] = [
-        ["title", "資料の名前を入れてください"],
-        ["publisher", "出した者を入れてください"],
-        ["url", "資料の URL を入れてください"],
-        ["checkedOn", "確かめた日を入れてください"],
-        ["text", "資料の本文を貼ってください"],
-      ];
-      for (const [field, message] of missing) {
-        if (row[field] === null) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["sources", index, field],
-            message,
-          });
+      sources.forEach((row, index) => {
+        if (isBlankRow(row)) {
+          return;
         }
-      }
-    });
-    const total = filled.reduce((sum, row) => sum + (row.text?.length ?? 0), 0);
-    if (total > MAX_AI_DRAFT_TOTAL_SOURCE_TEXT_LENGTH) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["sources"],
-        message: `本文は合わせて${MAX_AI_DRAFT_TOTAL_SOURCE_TEXT_LENGTH.toLocaleString("ja-JP")}文字までにしてください（議案に関わる部分だけを貼ってください）`,
+        const missing: [keyof SourceRow, string][] = [
+          ["title", "資料の名前を入れてください"],
+          ["publisher", "出した者を入れてください"],
+          ["url", "資料の URL を入れてください"],
+          ["checkedOn", "確かめた日を入れてください"],
+          ["text", "資料の本文を貼ってください"],
+        ];
+        for (const [field, message] of missing) {
+          if (row[field] === null) {
+            ctx.addIssue({
+              code: "custom",
+              path: [index, field],
+              message,
+            });
+          }
+        }
       });
-    }
-  })
-  .transform(({ sources }): { sources: AiDraftSourceInput[] } => ({
-    sources: sources
-      .filter((row) => !isBlankRow(row))
-      .map((row) => ({
-        source: {
-          title: row.title as string,
-          publisher: row.publisher as string,
-          url: row.url as string,
-          pageUrl: row.pageUrl,
-          checkedOn: row.checkedOn as string,
-        },
-        text: row.text as string,
-      })),
-  }));
+      const total = filled.reduce(
+        (sum, row) => sum + (row.text?.length ?? 0),
+        0
+      );
+      if (total > limits.maxTotalLength) {
+        ctx.addIssue({
+          code: "custom",
+          path: [],
+          message: `本文は合わせて${limits.maxTotalLength.toLocaleString("ja-JP")}文字までにしてください（${limits.totalHint}）`,
+        });
+      }
+    })
+    .transform((sources): AiDraftSourceInput[] =>
+      sources
+        .filter((row) => !isBlankRow(row))
+        .map((row) => ({
+          source: {
+            title: row.title as string,
+            publisher: row.publisher as string,
+            url: row.url as string,
+            pageUrl: row.pageUrl,
+            checkedOn: row.checkedOn as string,
+          },
+          text: row.text as string,
+        }))
+    );
+}
+
+/** 「AI に下書きを作らせる」フォーム（1議案ずつ）。すべて空の行は無視する。 */
+export const aiDraftStartFormSchema = z.object({
+  sources: aiDraftSourcesSchema({
+    maxSources: MAX_AI_DRAFT_SOURCES,
+    maxTextLength: MAX_AI_DRAFT_SOURCE_TEXT_LENGTH,
+    maxTotalLength: MAX_AI_DRAFT_TOTAL_SOURCE_TEXT_LENGTH,
+    totalHint: "議案に関わる部分だけを貼ってください",
+  }),
+});
 
 export type AiDraftStartInput = z.output<typeof aiDraftStartFormSchema>;
 

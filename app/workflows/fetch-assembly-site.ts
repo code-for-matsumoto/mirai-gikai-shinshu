@@ -18,6 +18,7 @@ import {
 import { runRosterImport } from "#src/features/assembly-site/server/services/run-roster-import.ts";
 import { createSiteFetcher } from "#src/features/assembly-site/server/services/site-fetcher.ts";
 import { deleteOldRateLimits } from "#src/features/auth/server/repositories/rate-limit-repository.ts";
+import { pruneAiDraftSourceTexts } from "#src/features/ai-drafts/server/services/prune-ai-draft-source-texts.ts";
 import { pruneErrorReports } from "#src/features/error-reports/server/services/prune-error-reports.ts";
 import { pruneQuestionSummaryDrafts } from "#src/features/question-summaries/server/services/prune-question-summary-drafts.ts";
 
@@ -32,7 +33,8 @@ const MAX_ERROR_MESSAGE_LENGTH = 500;
  * terms を渡すと、その会期だけを読む（過去の会期を1回だけ取り込むとき）。
  * 始まりと終わりを assembly_site_import_runs に記録する（管理画面で状態を見せるため）。
  * 最後に、古い取得記録と実行の記録を消す（残す日数は assembly-site-settings.ts）。
- * ログインの回数の古い記録と、対応済みにしてから日数がたった誤りの報告も、ここで消す。
+ * ログインの回数の古い記録と、対応済みにしてから日数がたった誤りの報告、終わった AI の下書きの
+ * 実行に残った資料の本文も、ここで消す。
  */
 export default defineWorkflow({
   params: z.object({
@@ -140,6 +142,18 @@ export default defineWorkflow({
           // 文言には会議録の抜き出しが入りうるので、種類だけを出す。
           console.error(
             "古い AI の要約の下書きを消せなかった",
+            error instanceof Error ? error.name : typeof error
+          );
+          return null;
+        }
+      });
+      await step.do("AI の下書きの実行に残った資料の本文を消す", async () => {
+        try {
+          return await pruneAiDraftSourceTexts(db);
+        } catch (error) {
+          // 消せなくても取り込みには関係しないので、実行は失敗にしない（次の実行で消す）。
+          console.error(
+            "AI の下書きの実行に残った資料の本文を消せなかった",
             error instanceof Error ? error.name : typeof error
           );
           return null;

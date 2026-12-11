@@ -37,6 +37,14 @@ describe("describeNotice", () => {
     expect(applied?.lines.join("")).not.toContain("議案");
   });
 
+  it("まとめて作らせ始めた知らせに、件数を入れる", () => {
+    const message = describeNotice(
+      toNoticeQuery({ kind: "ai_draft_batch_started", count: 12 })
+    );
+    expect(message?.tone).toBe("success");
+    expect(message?.lines[0]).toContain("12件の議案の下書きを");
+  });
+
   it("知らせがない・知らない種類・読めない件数なら null", () => {
     expect(describeNotice({})).toBeNull();
     expect(describeNotice({ notice: "unknown" })).toBeNull();

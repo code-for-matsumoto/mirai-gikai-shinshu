@@ -21,6 +21,8 @@ export const AUDIT_LOG_ACTION_LABELS: Record<AuditLogAction, string> = {
   explanation_unpublished: "解説を非公開に",
   ai_draft_started: "AI に解説の下書きを作らせた",
   ai_draft_imported: "AI の下書きを解説に取り込んだ",
+  ai_draft_batch_started: "AI に会期の議案の解説の下書きをまとめて作らせた",
+  ai_draft_batch_stopped: "AI の下書きのまとめての作成を止めた",
   correction_added: "訂正の記録を追加",
   preview_created: "プレビューの URL を作成",
   preview_recreated: "プレビューの URL を作り直し",
@@ -61,4 +63,5 @@ export const AUDIT_LOG_TARGET_TYPE_LABELS: Record<AuditLogTargetType, string> =
     question_notices: "発言通告",
     budget: "当初予算",
     question_summary: "質問の要約",
+    ai_draft_batch: "AI の下書きのまとめての作成",
   };

@@ -1,10 +1,22 @@
 import {
+  aiDraftBatchSourceTexts,
   aiDraftRuns,
   aiDraftSourceTexts,
   aiExplanationDrafts,
   bills,
 } from "@schema";
-import { and, desc, eq, gte, inArray, lt, ne, sql } from "void/db";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  sql,
+} from "void/db";
 import type { AiUsage } from "#src/features/ai/shared/types/ai-usage.ts";
 import type { ExplanationLevel } from "#src/features/bill-explanations/shared/types/bill-explanation-values.ts";
 import type { Database } from "#src/lib/database.ts";
@@ -29,7 +41,7 @@ export type AiDraftRunMetrics = {
   estimatedCostMicroUsd: number | null;
 };
 
-function metricsColumns(metrics: AiDraftRunMetrics) {
+export function metricsColumns(metrics: AiDraftRunMetrics) {
   return {
     durationMs: metrics.durationMs,
     inputTokens: metrics.usage?.inputTokens ?? null,
@@ -42,7 +54,7 @@ function metricsColumns(metrics: AiDraftRunMetrics) {
 }
 
 /** D1 の一意の制約に反したときのエラーか（エラーの原因をたどって見る）。 */
-function isUniqueViolation(error: unknown): boolean {
+export function isUniqueViolation(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
     if (current.message.includes("UNIQUE constraint failed")) {
@@ -148,17 +160,55 @@ export async function failStalledAiDraftRuns(
   return ids.length;
 }
 
-/** Workflow が読む、実行の記録と出典の本文。本文がもうなければ texts は null。 */
+/**
+ * Workflow が読む、実行の記録と出典の本文。本文がもうなければ texts は null。
+ * まとめての実行の1件（batch_id がある）は、まとめての実行に置いた資料の本文を読む。
+ */
 export async function loadAiDraftWork(
   db: Database,
   workflowInstanceId: string
 ): Promise<{ run: AiDraftRun; texts: string[] | null } | null> {
   const [row] = await db
-    .select({ run: aiDraftRuns, texts: aiDraftSourceTexts.texts })
+    .select({
+      run: aiDraftRuns,
+      texts: aiDraftSourceTexts.texts,
+      batchTexts: aiDraftBatchSourceTexts.texts,
+    })
     .from(aiDraftRuns)
     .leftJoin(aiDraftSourceTexts, eq(aiDraftSourceTexts.runId, aiDraftRuns.id))
+    .leftJoin(
+      aiDraftBatchSourceTexts,
+      eq(aiDraftBatchSourceTexts.batchId, aiDraftRuns.batchId)
+    )
     .where(eq(aiDraftRuns.workflowInstanceId, workflowInstanceId));
-  return row ? { run: row.run, texts: row.texts } : null;
+  if (!row) {
+    return null;
+  }
+  const texts = row.run.batchId === null ? row.texts : row.batchTexts;
+  return { run: row.run, texts: texts ?? null };
+}
+
+/** 実行の記録を、Workflow のインスタンスの ID で探す。 */
+export async function findAiDraftRunByInstance(
+  db: Database,
+  workflowInstanceId: string
+): Promise<AiDraftRun | null> {
+  const [run] = await db
+    .select()
+    .from(aiDraftRuns)
+    .where(eq(aiDraftRuns.workflowInstanceId, workflowInstanceId));
+  return run ?? null;
+}
+
+/** 1回の実行でできた下書き（詳しさごと）。 */
+export async function findAiExplanationDraftsForRun(
+  db: Database,
+  runId: number
+): Promise<AiExplanationDraft[]> {
+  return db
+    .select()
+    .from(aiExplanationDrafts)
+    .where(eq(aiExplanationDrafts.runId, runId));
 }
 
 /**
@@ -248,7 +298,10 @@ export async function deleteFinishedAiDraftSourceTexts(
   return deleted.length;
 }
 
-/** まだ実行中の記録（状態を Workflow に確かめ直すのに使う）。 */
+/**
+ * まだ実行中の記録（状態を Workflow に確かめ直すのに使う）。まとめての実行の1件は、
+ * Workflow のインスタンスではないので含めない（まとめての実行の側で確かめる）。
+ */
 export async function findUnfinishedAiDraftRuns(
   db: Database,
   limit = 5
@@ -256,7 +309,7 @@ export async function findUnfinishedAiDraftRuns(
   return db
     .select()
     .from(aiDraftRuns)
-    .where(isRunning)
+    .where(and(isRunning, isNull(aiDraftRuns.batchId)))
     .orderBy(desc(aiDraftRuns.startedAt))
     .limit(limit);
 }
@@ -405,4 +458,26 @@ export async function markAiExplanationDraftImported(
     .update(aiExplanationDrafts)
     .set({ importedAt: NOW, importedByName: actorName })
     .where(eq(aiExplanationDrafts.id, draftId));
+}
+
+/**
+ * 最近の、下書きができた実行の費用の目安（新しい順）。まとめての実行の前に、1件あたりの
+ * 費用の目安を出すのに使う。費用の記録のないものは除く。
+ */
+export async function findRecentAiDraftCosts(
+  db: Database,
+  limit: number
+): Promise<number[]> {
+  const rows = await db
+    .select({ cost: aiDraftRuns.estimatedCostMicroUsd })
+    .from(aiDraftRuns)
+    .where(
+      and(
+        eq(aiDraftRuns.status, "succeeded"),
+        isNotNull(aiDraftRuns.estimatedCostMicroUsd)
+      )
+    )
+    .orderBy(desc(aiDraftRuns.startedAt), desc(aiDraftRuns.id))
+    .limit(limit);
+  return rows.map((row) => row.cost ?? 0);
 }

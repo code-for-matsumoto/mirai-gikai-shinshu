@@ -3,6 +3,8 @@ import seedLocal from "../../db/seed.ts";
 import { seedQuestionNoticeSnapshot } from "../../db/seed/sample-question-notices.ts";
 import { seedSampleRosterDraft } from "../../db/seed/sample-roster.ts";
 import type {
+  aiDraftBatches,
+  aiDraftBatchItems,
   aiDraftRuns,
   aiExplanationDrafts,
   assemblySessions,
@@ -34,6 +36,8 @@ type Schema = {
   petitionChangeCandidates: typeof petitionChangeCandidates;
   aiDraftRuns: typeof aiDraftRuns;
   aiExplanationDrafts: typeof aiExplanationDrafts;
+  aiDraftBatches: typeof aiDraftBatches;
+  aiDraftBatchItems: typeof aiDraftBatchItems;
 };
 
 export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
@@ -210,6 +214,90 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
     });
 
     await seedAiDraft(db, schema, byNumber.get(914) as number);
+
+    // 会期の議案の下書きを、AI にまとめて作らせる画面のテストに使う会期（e2e/ai-draft-batches.e2e.ts）。
+    // ほかのテストの議案を巻き込まないよう、別の会期にする。
+    const [batchSession] = await db
+      .insert(schema.assemblySessions)
+      .values({
+        kind: "extraordinary",
+        year: 2020,
+        month: 12,
+        openedOn: "2020-12-14",
+        closedOn: "2020-12-16",
+        sourceUrl: "https://example.com/e2e/session-batch.html",
+      })
+      .returning();
+    const batchBills = await db
+      .insert(schema.bills)
+      .values(
+        [
+          [931, "通しのテスト用の条例案（まとめて1）"],
+          [932, "通しのテスト用の条例案（まとめて2）"],
+          [933, "通しのテスト用の条例案（解説あり）"],
+        ].map(([number, title]) => ({
+          ...bill(number as number, title as string, false),
+          sessionId: batchSession.id,
+          introducedOn: "2020-12-14",
+        }))
+      )
+      .returning();
+    // 解説のある議案は、はじめは選ばれない。
+    await db.insert(schema.billExplanations).values({
+      billId: batchBills[2].id,
+      level: "standard",
+      headline: "通しのテスト用の解説の見出し（まとめての対象外）",
+      summary: "通しのテスト用の要約です。",
+      body: "通しのテスト用の本文です。",
+      origin: "human",
+      sources: [],
+    });
+    // 途中で止めた、まとめての実行の記録（LLM は呼んでいない。資料の本文は持たない）。
+    const [batch] = await db
+      .insert(schema.aiDraftBatches)
+      .values({
+        sessionId: batchSession.id,
+        workflowInstanceId: "e2e-ai-draft-batch",
+        status: "stopped",
+        stopReason: "requested",
+        modelId: "claude-sonnet-5-5",
+        actorUserId: "e2e-seed",
+        actorName: "通しのテストの管理者",
+        sources: [
+          {
+            title: "通しのテスト用の会期の資料",
+            publisher: "架空の県 総務部",
+            url: "https://example.com/e2e/batch-source.pdf",
+            pageUrl: "https://example.com/e2e/batch-source.html",
+            checkedOn: "2020-12-10",
+          },
+        ],
+        sourceTextLength: 200,
+        targetCount: 2,
+        skippedCount: 1,
+        costLimitMicroUsd: 5_000_000,
+        stopRequestedAt: "2020-12-10T01:01:00Z",
+        stopRequestedByName: "通しのテストの管理者",
+        startedAt: "2020-12-10T01:00:00Z",
+        lastProgressAt: "2020-12-10T01:01:00Z",
+        finishedAt: "2020-12-10T01:01:30Z",
+      })
+      .returning();
+    await db.insert(schema.aiDraftBatchItems).values([
+      {
+        batchId: batch.id,
+        billId: batchBills[0].id,
+        position: 0,
+        status: "skipped" as const,
+        note: "この議案の下書きを、ほかで作っている最中だった",
+      },
+      {
+        batchId: batch.id,
+        billId: batchBills[1].id,
+        position: 1,
+        status: "pending" as const,
+      },
+    ]);
   }
 );
 

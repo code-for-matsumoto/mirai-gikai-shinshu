@@ -9,7 +9,10 @@ import {
   findRecentAiDraftRuns,
   summarizeAiDraftUsage,
 } from "#src/features/ai-drafts/server/repositories/ai-draft-repository.ts";
+import { findRecentAiDraftBatches } from "#src/features/ai-drafts/server/repositories/ai-draft-batch-repository.ts";
+import { reconcileAiDraftBatches } from "#src/features/ai-drafts/server/services/ai-draft-batches.ts";
 import { reconcileAiDraftRuns } from "#src/features/ai-drafts/server/services/ai-draft-runs.ts";
+import { toAiDraftBatchView } from "#src/features/ai-drafts/shared/utils/ai-draft-batch-views.ts";
 import { AI_DRAFT_MODEL } from "#src/features/ai-drafts/shared/types/ai-draft-values.ts";
 import {
   startOfJapanMonthUtc,
@@ -25,8 +28,9 @@ import {
 import { reconcileQuestionSummaryRuns } from "#src/features/question-summaries/server/services/question-summary-runs.ts";
 import { QUESTION_SUMMARY_MODEL } from "#src/features/question-summaries/shared/types/question-summary-values.ts";
 import { formatQuestionSummaryAuditLabel } from "#src/features/question-summaries/shared/utils/question-summary-audit-entries.ts";
-import GenerateExplanationDraft from "../../workflows/generate-explanation-draft.ts";
-import GenerateQuestionSummary from "../../workflows/generate-question-summary.ts";
+import GenerateExplanationDraft from "../../../workflows/generate-explanation-draft.ts";
+import GenerateExplanationDraftsBatch from "../../../workflows/generate-explanation-drafts-batch.ts";
+import GenerateQuestionSummary from "../../../workflows/generate-question-summary.ts";
 
 export type Props = InferProps<typeof loader>;
 
@@ -43,6 +47,14 @@ export const loader = defineHandler(async (c) => {
     },
     now
   );
+  await reconcileAiDraftBatches(
+    db,
+    async (id) => {
+      const instance = await GenerateExplanationDraftsBatch.get(id);
+      return instance.status();
+    },
+    now
+  );
   await reconcileQuestionSummaryRuns(
     db,
     async (id) => {
@@ -52,13 +64,15 @@ export const loader = defineHandler(async (c) => {
     now
   );
   const month = startOfJapanMonthUtc(now);
-  const [shell, runs, usage, summaryRuns, summaryUsage] = await Promise.all([
-    loadAdminShell(db, admin, c.req.query()),
-    findRecentAiDraftRuns(db, 50),
-    summarizeAiDraftUsage(db, month.startedFrom),
-    findRecentQuestionSummaryRuns(db, 50),
-    summarizeQuestionSummaryUsage(db, month.startedFrom),
-  ]);
+  const [shell, runs, usage, summaryRuns, summaryUsage, batches] =
+    await Promise.all([
+      loadAdminShell(db, admin, c.req.query()),
+      findRecentAiDraftRuns(db, 50),
+      summarizeAiDraftUsage(db, month.startedFrom),
+      findRecentQuestionSummaryRuns(db, 50),
+      summarizeQuestionSummaryUsage(db, month.startedFrom),
+      findRecentAiDraftBatches(db, { limit: 10 }),
+    ]);
   const availability = checkAiAvailability(env, AI_DRAFT_MODEL);
   // 議案の解説と、質問の要約の実行を、新しい順に1つの一覧にする。
   const allRuns = [
@@ -66,7 +80,7 @@ export const loader = defineHandler(async (c) => {
       ...toAiDraftRunView(run),
       target: {
         href: `/admin/bills/${run.bill.id}` as RouteUrl,
-        label: `解説: ${formatBillAuditLabel(run.bill)}`,
+        label: `解説: ${formatBillAuditLabel(run.bill)}${run.batchId === null ? "" : "（まとめて）"}`,
       },
     })),
     ...summaryRuns.map((run) => ({
@@ -103,6 +117,10 @@ export const loader = defineHandler(async (c) => {
       ),
     },
     runs: allRuns,
+    batches: batches.map((batch) => ({
+      ...toAiDraftBatchView(batch, now),
+      sessionName: formatAssemblySessionName(batch.session),
+    })),
     now: now.toISOString(),
   };
 });

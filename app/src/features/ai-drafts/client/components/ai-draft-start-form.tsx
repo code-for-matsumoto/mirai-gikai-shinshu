@@ -41,14 +41,24 @@ function Cell({
   );
 }
 
-function SourceRowFields({
+/**
+ * 出典（資料）1件の欄。名前・出した者・URL・確かめた日と、本文（貼った文）。
+ * まとめて作らせるフォームでも使う（textLabel と maxTextLength を変える）。
+ */
+export function SourceRowFields({
   index,
   removable,
   onRemove,
+  maxTextLength = MAX_AI_DRAFT_SOURCE_TEXT_LENGTH,
+  textLabel = "資料の本文（議案に関わる部分を貼る）",
+  textRows = 8,
 }: {
   index: number;
   removable: boolean;
   onRemove: () => void;
+  maxTextLength?: number;
+  textLabel?: string;
+  textRows?: number;
 }) {
   const { ready } = useActionFormState();
   const prefix = `sources[${index}]`;
@@ -85,15 +95,12 @@ function SourceRowFields({
         {input("pageUrl", "PDF が載っているページの URL", "url")}
         {input("checkedOn", "確かめた日", "date")}
       </div>
-      <Cell
-        name={errorKey("text")}
-        label="資料の本文（議案に関わる部分を貼る）"
-      >
+      <Cell name={errorKey("text")} label={textLabel}>
         {(a11y) => (
           <textarea
             name={`${prefix}[text]`}
-            rows={8}
-            maxLength={MAX_AI_DRAFT_SOURCE_TEXT_LENGTH}
+            rows={textRows}
+            maxLength={maxTextLength}
             aria-label={`${rowLabel}の資料の本文`}
             className={INPUT_CLASS}
             {...a11y}
@@ -115,7 +122,7 @@ function SourceRowFields({
   );
 }
 
-function AddSourceButton({
+export function AddSourceButton({
   disabled,
   onAdd,
 }: {
