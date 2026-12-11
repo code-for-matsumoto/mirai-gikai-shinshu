@@ -49,7 +49,7 @@ export function describeChatError(error: unknown): string {
 
 /**
  * AI Gateway を通して、Claude に答えをストリーミングで作らせる。
- * - 推論（thinking）は使わない（短い答えなので、速さと費用を優先する）
+ * - 推論（thinking）は使わない（reasoning: "none"。短い答えなので、速さと費用を優先する）
  * - やり直しは SDK の中で1回まで（読む人が待っているので、長く待たせない）
  * - onError を必ず渡す。既定の onError はエラーをそのまま console.error に出し、
  *   エラーにはリクエストの本文（質問と材料）が入っていることがあるため
@@ -68,6 +68,9 @@ export function createChatAnswerer(
           model: createLanguageModel(modelId, config, options),
           instructions: prompt.instructions,
           messages: prompt.messages,
+          // 推論を止める。指定しないと、モデルが推論に出力の上限の大半を使い、
+          // 答えが途中で切れることがある（評価で、800トークンのうち709を推論に使った）。
+          reasoning: "none",
           maxOutputTokens: CHAT_MAX_OUTPUT_TOKENS,
           maxRetries: 1,
           abortSignal: signal,
