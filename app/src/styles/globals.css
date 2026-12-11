@@ -65,3 +65,12 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
+
+/*
+ * Web フォントが届くまで、ページを出さない（文字のちらつきを防ぐ）。
+ * クラスは <head> のスクリプトが付け、フォントがそろうか、上限の時間が
+ * たつと外す（src/lib/font-loading.ts）。スクリプトが動かなければ付かない。
+ */
+html.fonts-pending body {
+  visibility: hidden;
+}

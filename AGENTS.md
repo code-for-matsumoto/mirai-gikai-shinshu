@@ -189,7 +189,7 @@ pnpm test
   - 管理画面で作ったものが公開ページに出る、ログインして操作する、のように画面をまたぐ流れを足したら、その流れを1本書く（ログインは `e2e/support/admin.ts` の `signInAsAdmin`）
   - フォーム、画面の JavaScript が動き出す前後で振る舞いが変わるもの、ブラウザの既定の動き（送信・アンカーへの移動・フォーカス）に頼るものを足したら、その振る舞いを書く
   - 純粋関数や repository で確かめられることは、通しのテストに書かない（遅く、壊れやすいため）
-- **通しのテストは `e2e/support/fixtures.ts` の `test` を使う。** ページの JavaScript のエラーと `console.error`（ハイドレーションの食い違いを含む）が出たら失敗にする。わざと起こすエラーは `test.use({ allowedConsoleErrors: [...] })` で許す。DB を作り直すのは起動のときの1回だけなので、テストが作るデータは、ほかのテストと重ならない値にする
+- **通しのテストは `e2e/support/fixtures.ts` の `test` を使う。** `page.goto()` のあと、フォントが届いてページが出るまで待つ（隠れている間は Tab でフォーカスが移らないため。待たずに確かめるテストは `test.use({ waitForFonts: false })`）。ページの JavaScript のエラーと `console.error`（ハイドレーションの食い違いを含む）が出たら失敗にする。わざと起こすエラーは `test.use({ allowedConsoleErrors: [...] })` で許す。DB を作り直すのは起動のときの1回だけなので、テストが作るデータは、ほかのテストと重ならない値にする
 - **LLM は Vercel AI SDK（`ai`）で呼ぶ。** `void/ai` を主経路にしない（構造化出力とツール呼び出しの仕組みがないため）。呼び方は下の「LLM の呼び方」
 - **規約・方針のページ（利用規約・プライバシーポリシー・免責事項・編集方針・訂正の履歴）の文面は、`app/src/features/site-policies/shared/data/` に置く。** 情報を集める機能（AI チャット・インタビュー・誤りの報告・計測など）を作るときは、始める前にプライバシーポリシーを書き換える。いまは案で、`policy-status.ts` の `LEGAL_PAGES_ARE_DRAFT` が `true` の間は「このページは案です」と、決まっていない箇所（`tentative`）に「確認中」を出す。運営者の確認が済んだら、`tentative` をすべて外してから `false` にする（残っているとテストが失敗する）
 - **公開ページの応答に `Set-Cookie` を付けない。** エッジキャッシュが効かなくなる。匿名セッションは、チャットやインタビューを始めた時点で API から発行する
@@ -453,6 +453,7 @@ pnpm test
 - アイコンは `lucide-react` を使う。インラインの SVG を書かない
 - 色は `globals.css` のカラートークンを使う。`text-[#xxx]` のような直接指定をしない
 - 文字は Noto Sans JP（`globals.css` の `--font-sans`）。`@fontsource-variable/noto-sans-jp` を `pages/layout.tsx` で読み込み、フォントのファイルはビルドに含めて自分のサイトから配信する。Google Fonts などの外のサービスから読み込まない（読んだ人の通信が外に出て、プライバシーポリシーに関わるため）。フォントは文字の範囲ごとのファイルに分かれていて、最初の表示で 0.6〜0.8MB ほどを読む（2026-12-11 に測った。届くまでは端末のフォントで表示する）。フォントのファイルは、`void.config.ts` の `routing.headers` でブラウザに1年持たせる（Void が長く持たせるのは JavaScript だけで、指定しないとページを開くたびに1個ずつ問い合わせる）。フォントを足す・替えるときは、ライセンス（`public/licenses/`・README）も合わせる
+- 最初の表示では、ページの文字の分のフォントが届くまで `<body>` を隠す（文字のちらつきを防ぐため。2026-12-11 に運営者が決めた）。`<head>` のスクリプト（`src/lib/font-loading.ts`。`void.config.ts` の `head.script`）が `<html>` に `fonts-pending` を付け、そろうか2秒たつと外す。スクリプトが動かないとき、通信を節約する設定・遅い回線と分かるときは隠さない。初めて開く人は、速い 4G で1秒ほど白い画面を見る（手元で測った。2回目からはほぼ待たない）。ページを移ったあと（画面の JavaScript による切り替え）に初めて出る文字は、これまでどおり届いたところで替わる。フォントの名前を変えるときは、`font-loading.ts`・`globals.css` の両方を合わせる
 - 基調色は藍（`primary`）。ボタンや帯のように面を塗るところは `bg-brand-gradient`、文字とリンクは `text-primary` を使う。色を変えるときは、`public/` のロゴ・アイコン・共有用の画像と、`void.config.ts` の `theme-color` も合わせる
 - DB のテーブルと列は `snake_case`。例外は Better Auth のテーブル（`user`・`session`・`account`・`verification`）で、Better Auth が決めた列名（camelCase）のまま使う
 
