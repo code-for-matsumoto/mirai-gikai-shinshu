@@ -553,7 +553,7 @@ Void は Cloudflare の名前付き環境を扱えず、作ったリソースの
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | GitHub の Actions の secret | CI がデプロイに使う Cloudflare の API トークン |
 | `BETTER_AUTH_SECRET` | Cloudflare（Worker の secret） | セッションの署名。最初のデプロイで Void が作る。デプロイ先ごとに別の値 |
-| LLM の API キーなど（`env.ts` に宣言した名前） | Cloudflare（Worker の secret） | `node scripts/with-target.ts <デプロイ先> void secret put <名前>` で入れる。値は聞かれてから入力する。LLM を使う機能をデプロイする前に入れる |
+| LLM の API キーなど（`env.ts` に宣言した名前） | Cloudflare（Worker の secret） | `node scripts/with-target.ts <デプロイ先> void secret put <名前>` で入れる。値は聞かれてから入力する。LLM を使う機能をデプロイする前に入れる。入れると、Void のデプロイの記録を持たない版が Worker にできる。次のデプロイが公開のしかたを引き継げずに止まらないよう、`void.config.ts` の `cloudflare` に `workers_dev`・`preview_urls`・`routes` を書いてある（消さない。独自ドメインを付けるときは `routes` に足す） |
 
 `CLOUDFLARE_API_TOKEN` は、Cloudflare のダッシュボードの「Account API tokens」の画面で作る。
 

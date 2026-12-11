@@ -90,5 +90,12 @@ export default defineConfig({
     // Code for Matsumoto のアカウント。
     account_id: CLOUDFLARE_ACCOUNT_ID,
     name: WORKER_NAMES[deployTarget],
+    // 公開のしかた（workers.dev で公開・版ごとの URL・ルートなし）を、ここに
+    // 書いておく。書かないと、Void は前のデプロイの記録から引き継ごうとし、
+    // `void secret put` のあと（記録のない版ができる）のデプロイが止まる。
+    // 独自ドメインを付けるときは、ここの routes に足す。
+    workers_dev: true,
+    preview_urls: true,
+    routes: [],
   },
 });
