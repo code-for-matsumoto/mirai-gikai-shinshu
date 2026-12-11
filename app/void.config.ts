@@ -5,6 +5,7 @@ import {
   FEED_PATH,
   FEED_TITLE_SUFFIX,
 } from "./src/features/site-updates/shared/utils/feed-settings.ts";
+import { buildFontWaitScript } from "./src/lib/font-loading.ts";
 import { LOGO_MARK_PATH, SITE_DESCRIPTION, SITE_NAME } from "./src/lib/site.ts";
 
 // デプロイ先は、scripts/run-with-target.ts が DEPLOY_TARGET で渡す。
@@ -38,6 +39,8 @@ export default defineConfig({
       // 準備中の間は、検索エンジンに載せない。公開するときに外す。
       { name: "robots", content: "noindex" },
     ],
+    // フォントが届くまで、ページを出さずに待つ（src/lib/font-loading.ts）。
+    script: [{ innerHTML: buildFontWaitScript() }],
     link: [
       { rel: "icon", href: LOGO_MARK_PATH, type: "image/svg+xml" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },

@@ -1,4 +1,5 @@
 import { test as base, expect } from "@playwright/test";
+import { FONT_PENDING_CLASS } from "#src/lib/font-loading.ts";
 
 type Options = {
   /**
@@ -6,6 +7,8 @@ type Options = {
    * 誤ったパスワードでログインしたときの 401 のように、わざと起こすものに使う。
    */
   allowedConsoleErrors: RegExp[];
+  /** page.goto() のあと、Web フォントが届いてページが出るまで待つか。既定は待つ。 */
+  waitForFonts: boolean;
 };
 
 type Fixtures = {
@@ -21,6 +24,22 @@ type Fixtures = {
  */
 export const test = base.extend<Options & Fixtures>({
   allowedConsoleErrors: [[], { option: true }],
+  // ページは、Web フォントが届くまで <body> を隠す（src/lib/font-loading.ts）。
+  // 隠れている間は Tab でフォーカスが移らないので、page.goto() のあとは、
+  // 出るまで待ってから先へ進む。待たずに確かめたいテストは、
+  // `waitForFonts: false` にする。
+  waitForFonts: [true, { option: true }],
+  page: async ({ page, waitForFonts }, use) => {
+    if (waitForFonts) {
+      const goto = page.goto.bind(page);
+      page.goto = async (url, options) => {
+        const response = await goto(url, options);
+        await expect(page.locator(`html.${FONT_PENDING_CLASS}`)).toHaveCount(0);
+        return response;
+      };
+    }
+    await use(page);
+  },
   consoleErrors: [
     async ({ page, allowedConsoleErrors }, use) => {
       const errors: string[] = [];
