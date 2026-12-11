@@ -47,68 +47,44 @@ AGPL-3.0 第5条 (a) に基づき、改変の内容と日付をここに記録�
 | 2026-12-11 | 長野県議会サイトから発言通告（質問する日・種類・順位・氏名・会派の略称・質問の項目の見出し）を取り込む仕組みを追加。会期ごとの版にし、発言者を公開している名簿の議員に結びつける（名簿と表記が違う発言者は「確認待ち」にして、管理者が選ぶ）。公開ページ（会期の発言通告 `/sessions/<会期>/questions`、会期のページと議員のページからのリンク）と、管理画面の「発言通告」（確かめる項目つきの公開・非公開・公開しない）を追加 |
 | 2026-12-11 | 移行先のアプリに、当初予算（一般会計）を年度ごとに見せるページ（一覧 `/budgets`、年度のページ `/budgets/<年度>`）を追加。分野ごとの金額を多い順に、前の年度との比較つきの横棒と表で出し、主な新しい事業、出典といつの時点の数字か、関係する議案・発言通告・請願・陳情への案内を出す。トップと会期のページに欄を足す。数字は管理画面の「当初予算」で、県の資料を見ながら手で入れ、確かめる項目つきで公開する（手順は `docs/shinshu/budget-procedure.md`） |
 | 2026-12-11 | 移行先のアプリに、一般質問・代表質問の要約を追加。管理者が県議会の会議録（PDF）をもとに、発言者ごとに「何を尋ね、だれ（役職）がどう答えたか」を短く書き直し、確かめる項目つきで公開する。会議録の本文を貼ると、AI（Claude Sonnet 5.5）が下書きと会議録の該当箇所の抜き出しを作り、写しすぎ・人の名前を機械で確かめる（貼った本文は作り終えたら消し、下書きは30日で消す。自動では公開しない）。公開ページ（会期の発言通告のページ・議員のページ）に、会議録の該当ページへのリンクつきで出す |
+| 2026-12-11 | README を書き直す。本家の手順（Supabase での起動など）を外し、長野県版のアプリ（`app/`）の動かし方と、まだ移していない機能を書く |
 
-今後、次の改変を予定しています。
+### まだ移していないもの
 
-- 対象を国会から長野県議会に変更（定例会、知事提出・議員提出議案、請願・陳情、一般質問、会派など）
-- 技術スタックを Next.js / Supabase / Vercel から Void（Hono + React + Vite）/ Cloudflare Workers / D1 / R2 に変更
-- サービス名称、ロゴ、カラーテーマ、画像の差し替え
+本家の次の機能は、まだ長野県版のアプリに移していません。本家のコード（`web/`・`admin/`・`supabase/`・`worker/`・`infra/`・`packages/`）は、移し終えるまで参照用に残しています。新しい機能はここに足しません。
+
+- 議案について質問できる AI チャット（[#36](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/36)）
+- AI インタビューと、集めた声のトピック分析（[#43](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/43)・[#44](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/44)）
+- データの API での公開（[#45](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/45)）
+
+本番への公開は [#46](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/46)、移行元のコードの削除は [#47](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/47) で進めます。全体の見取り図は [#48](https://github.com/code-for-matsumoto/mirai-gikai-shinshu/issues/48) にあります。
 
 ### ブランチ
 
 | ブランチ | 用途 |
 |---|---|
-| `develop` | 開発用（既定ブランチ） |
+| `develop` | 開発用（既定ブランチ）。PR の向き先 |
 | `main` | 本番用 |
 
-## 本家から引き継いだ手順
+## 動かし方
 
-以下は本家の README の内容です。技術スタックの移行が済むまでは、この手順で本家と同じ構成が動きます。
-
-## セットアップ
+アプリは `app/` にあります（[Void](https://void.cloud/)（Hono + React + Vite）、Cloudflare Workers・D1・Workflows、Better Auth）。Node.js は 26（`app/.nvmrc`）を使います。
 
 ```bash
-# Supabaseの起動
-npx supabase start
-
-# 環境変数の設定（必要に応じて.envの内容を変更してください）
-cp .env.example .env
-
-# パッケージインストール
+cd app
 pnpm install
-
-# SupabaseのDB初期化, 開発用シードデータのセットアップ
-pnpm db:reset
-
-# サーバー起動
-pnpm dev
+pnpm db:seed           # ローカルの DB を作り、見本のデータとローカル用の管理者を入れる
+pnpm dev               # http://localhost:5173 。管理画面は /admin
+pnpm admin:local-totp  # ローカル用の管理者でログインするときの、認証アプリのコードを出す
 ```
 
-## マイグレーション
+ローカル用の管理者は `admin@example.com`・`local-admin-password` です（`pnpm db:seed` がローカルの DB にだけ入れます）。
 
-```bash
-# マイグレーションファイル生成
-npx supabase migration new マイグレーション名
+ローカルの環境変数は `app/.env` に置きます（コミットしません）。変数の名前は `app/env.ts` にあります。LLM のキーがなくても、AI を使う機能のほかは動きます。
 
-# マイグレーション実行 & 型ファイル更新
-pnpm db:migrate
-```
+テスト・デプロイ・開発のルールは [`AGENTS.md`](./AGENTS.md) に、解説を書いて公開するときの基準と手順は [`docs/shinshu/`](./docs/shinshu/) にあります。
 
-## Adminユーザーの作成
-
-1. Supabase Studio上で Authentication > Add User からユーザーを作成
-2. Supabase Studio上で以下のSQLを実行
-
-```sql
-UPDATE auth.users
-SET raw_app_meta_data = raw_app_meta_data || '{"roles": ["admin"]}'::jsonb
-WHERE email = '<1で作成したユーザーのemail>';
-```
-
-> [!NOTE]
-> ローカル開発環境では、`pnpm seed`（`pnpm db:reset` からも実行されます）によって `email: admin@example.com, password: admin123456` のAdminユーザーが作成されます。
-> このAdminユーザーは `SUPABASE_URL` が localhost を指している場合のみ作成され、ホスト環境（staging・preview ブランチ等）には作成されません。
-> メールアドレス・パスワードを変えたい場合は `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` を設定してください。
+移行元のコード（本家の構成）の動かし方は、[本家の README](https://github.com/team-mirai/mirai-gikai#readme) を見てください。
 
 ## Fork して独自サービスを運営する場合
 
