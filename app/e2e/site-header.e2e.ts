@@ -46,6 +46,44 @@ test.describe("スマホの幅", () => {
     await expect(nav.getByRole("link")).toHaveCount(0);
   });
 
+  test("案内は本文に重ねて開き、本文を下に押し出さない", async ({ page }) => {
+    await page.goto("/");
+    await waitForHydration(page);
+    const nav = siteNav(page);
+    const heading = page.getByRole("heading", { level: 1 });
+    const before = await heading.boundingBox();
+
+    await menuButton(page).click();
+    await expect(nav.getByRole("link")).toHaveCount(NAV_LABELS.length);
+    expect(await heading.boundingBox()).toEqual(before);
+    // 案内は、画面の横幅に収まっている。
+    const list = await nav.locator("details ul").boundingBox();
+    if (!list) {
+      throw new Error("案内の位置を取れませんでした。");
+    }
+    expect(list.x).toBeGreaterThanOrEqual(0);
+    expect(list.x + list.width).toBeLessThanOrEqual(390);
+
+    // 案内の外（本文）を押すと閉じる。
+    await page.mouse.click(195, 800);
+    await expect(nav.getByRole("link")).toHaveCount(0);
+  });
+
+  test("Tab で案内の外へ出ると閉じる", async ({ page }) => {
+    await page.goto("/glossary");
+    await waitForHydration(page);
+    const nav = siteNav(page);
+    await menuButton(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(nav.getByRole("link")).toHaveCount(NAV_LABELS.length);
+
+    // ボタンから、案内の7つのリンクを通って、その次（本文）へ。
+    for (let i = 0; i < NAV_LABELS.length + 1; i++) {
+      await page.keyboard.press("Tab");
+    }
+    await expect(nav.getByRole("link")).toHaveCount(0);
+  });
+
   test("キーボードで開け、Esc で閉じるとボタンにフォーカスが戻る", async ({
     page,
   }) => {
