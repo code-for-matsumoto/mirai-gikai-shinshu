@@ -41,7 +41,7 @@ export function PolicyDocumentView({
     <div className="space-y-10">
       <div className="space-y-4">
         {LEGAL_PAGES_ARE_DRAFT && <DraftNotice />}
-        <h1 className="text-2xl font-bold">{document.title}</h1>
+        <h1 className="text-2xl font-bold sm:text-title">{document.title}</h1>
         <PolicyBlocks blocks={document.lead} />
       </div>
 

@@ -6,7 +6,7 @@ export function DraftNotice() {
     <div
       role="note"
       aria-label="このページは案です"
-      className="space-y-1 rounded-lg border-2 border-caution-line bg-caution-surface p-4 text-caution"
+      className="space-y-1 rounded-2xl border-2 border-caution-line bg-caution-surface p-4 text-caution"
     >
       <p className="font-bold">
         このページは案です。運営者が内容を確認しています。

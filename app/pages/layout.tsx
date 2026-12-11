@@ -9,19 +9,26 @@ import {
 import "@fontsource-variable/noto-sans-jp/wght.css";
 import "#src/styles/globals.css";
 
+/*
+ * ページの枠。本家と同じく、生成りの地の上に、角丸の白いヘッダーを浮かせ、
+ * 本文は幅を絞った1列にする。幅 lg 以上では、列の外を少し濃い地（backdrop）にし、
+ * 列に影を付けて浮かせる。
+ */
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-canvas lg:bg-backdrop">
       <SkipLink />
       <SiteHeader />
-      {/* tabIndex={-1} は、スキップリンクで移ったときにフォーカスを受けるため。 */}
-      <main
-        id={MAIN_CONTENT_ID}
-        tabIndex={-1}
-        className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 focus:outline-none"
-      >
-        {children}
-      </main>
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col bg-canvas lg:mt-3 lg:rounded-t-3xl lg:shadow-lg">
+        {/* tabIndex={-1} は、スキップリンクで移ったときにフォーカスを受けるため。 */}
+        <main
+          id={MAIN_CONTENT_ID}
+          tabIndex={-1}
+          className="w-full flex-1 px-4 pt-6 pb-14 focus:outline-none sm:px-8 sm:pt-8"
+        >
+          {children}
+        </main>
+      </div>
       <SiteFooter />
     </div>
   );

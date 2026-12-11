@@ -32,7 +32,7 @@ export function BudgetProjects({
         {projects.map((project) => (
           <li
             key={project.name}
-            className="space-y-1 rounded-lg border border-line p-4"
+            className="space-y-1 rounded-2xl bg-surface p-5"
           >
             <p className="flex flex-wrap items-center gap-2">
               <span className="rounded border border-line-strong px-2 py-0.5 text-xs">

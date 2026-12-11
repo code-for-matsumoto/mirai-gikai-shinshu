@@ -16,7 +16,7 @@ export default function MembersPage({ districts, sources }: Props) {
         items={[{ label: "トップ", href: "/" }, { label: "議員" }]}
       />
       <div className="space-y-3">
-        <h1 className="text-2xl font-bold">議員の一覧</h1>
+        <h1 className="text-2xl font-bold sm:text-title">議員の一覧</h1>
         <p className="leading-relaxed">
           長野県議会の議員を、選挙区ごとに並べています。お住まいの市町村が入っている選挙区を選ぶと、その選挙区の議員に移ります。
         </p>
@@ -34,7 +34,7 @@ export default function MembersPage({ districts, sources }: Props) {
           )}
           <nav
             aria-labelledby="district-nav-heading"
-            className="space-y-2 rounded-lg border border-line bg-surface-muted p-4"
+            className="space-y-2 rounded-2xl bg-surface p-5"
           >
             <h2 id="district-nav-heading" className="font-bold">
               選挙区から探す

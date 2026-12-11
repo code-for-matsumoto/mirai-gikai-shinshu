@@ -24,7 +24,7 @@ export default function SessionPage({
 }: Props) {
   const period = formatSessionPeriod(session);
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <div className="space-y-4">
         <Breadcrumbs
           items={[
@@ -33,9 +33,9 @@ export default function SessionPage({
             { label: session.name },
           ]}
         />
-        <div className="space-y-2">
+        <div className="space-y-3 rounded-3xl bg-surface p-5 sm:p-7">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="text-2xl font-bold">{session.name}</h1>
+            <h1 className="text-2xl font-bold sm:text-title">{session.name}</h1>
             <SessionStatusTag status={session.status} />
           </div>
           <p className="text-ink-muted">
@@ -101,7 +101,10 @@ export default function SessionPage({
       </section>
 
       {questionNoticeCount > 0 && (
-        <section aria-labelledby="questions-heading" className="space-y-3">
+        <section
+          aria-labelledby="questions-heading"
+          className="space-y-3 rounded-2xl bg-surface p-5 sm:p-6"
+        >
           <h2 id="questions-heading" className="text-xl font-bold">
             本会議での質問（発言通告）
           </h2>
@@ -125,7 +128,10 @@ export default function SessionPage({
       )}
 
       {petitionCount > 0 && (
-        <section aria-labelledby="petitions-heading" className="space-y-3">
+        <section
+          aria-labelledby="petitions-heading"
+          className="space-y-3 rounded-2xl bg-surface p-5 sm:p-6"
+        >
           <h2 id="petitions-heading" className="text-xl font-bold">
             請願・陳情
           </h2>

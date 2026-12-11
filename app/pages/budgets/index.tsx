@@ -10,7 +10,7 @@ export default function BudgetsPage({ budgets }: Props) {
         <Breadcrumbs
           items={[{ label: "トップ", href: "/" }, { label: "当初予算" }]}
         />
-        <h1 className="text-2xl font-bold">当初予算</h1>
+        <h1 className="text-2xl font-bold sm:text-title">当初予算</h1>
         <p className="leading-relaxed">
           長野県の
           <GlossaryTerm term="当初予算" />

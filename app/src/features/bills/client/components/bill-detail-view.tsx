@@ -22,7 +22,7 @@ import { DeliberationProgress } from "./deliberation-progress.tsx";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 sm:grid-cols-[9rem_1fr]">
+    <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-3.5 sm:grid-cols-[9rem_1fr]">
       <dt className="text-sm font-bold text-ink-muted">{label}</dt>
       <dd>{children}</dd>
     </div>
@@ -36,6 +36,9 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  * 解説のない議案は、基本情報だけで成り立つ。
  * 公開ページでは、最後に「誤りを知らせる」のフォームを出す（showErrorReport）。
  * プレビューは公開していない議案なので、出さない（報告も受け付けない）。
+ *
+ * 組み立ては本家の議案のページに寄せている。件名・状況・テーマを白い大きなカードに
+ * まとめ、その下の節は、見出しを地の上に、中身を白いカードに置く。
  */
 export function BillDetailView({
   session,
@@ -60,15 +63,17 @@ export function BillDetailView({
             { label: bill.numberLabel },
           ]}
         />
-        <div className="space-y-3">
+        <div className="space-y-4 rounded-3xl bg-surface p-5 sm:p-7">
           <p className="flex flex-wrap gap-x-2 text-sm text-ink-muted">
             <span>{session.name}</span>
             <span className="font-bold text-ink">{bill.numberLabel}</span>
             <span aria-hidden="true">・</span>
             <span>{BILL_KIND_LABELS[bill.kind]}</span>
           </p>
-          <h1 className="text-2xl leading-snug font-bold">{bill.title}</h1>
-          <div className="space-y-2 rounded-lg border border-line bg-surface-muted p-4">
+          <h1 className="text-2xl leading-snug font-bold sm:text-title">
+            {bill.title}
+          </h1>
+          <div className="space-y-2 rounded-xl bg-surface-muted p-4">
             <BillStatusBadge
               status={bill.status}
               result={bill.result}
@@ -93,11 +98,11 @@ export function BillDetailView({
         <BillCorrectionList corrections={corrections} />
       )}
 
-      <section aria-labelledby="bill-facts" className="space-y-2">
+      <section aria-labelledby="bill-facts" className="space-y-4">
         <h2 id="bill-facts" className="text-xl font-bold">
           この議案について
         </h2>
-        <dl className="divide-y divide-line border-y border-line">
+        <dl className="divide-y divide-line rounded-2xl bg-surface px-5">
           <Fact label="番号">
             <GlossaryTerm term={bill.numberLabel} />
           </Fact>
@@ -146,35 +151,39 @@ export function BillDetailView({
         <h2 id="bill-progress" className="text-xl font-bold">
           審議の流れ
         </h2>
-        <DeliberationProgress stages={progress} />
-        {hasUnrecordedStage && (
-          <p className="text-sm leading-relaxed text-ink-muted">
-            「記録なし」は、県議会のサイトの一覧から日付を確かめられなかった段階です。意見書のように、委員会への付託を省いて本会議で決める議案もあります。
-          </p>
-        )}
+        <div className="space-y-4 rounded-2xl bg-surface p-5 sm:p-6">
+          <DeliberationProgress stages={progress} />
+          {hasUnrecordedStage && (
+            <p className="text-sm leading-relaxed text-ink-muted">
+              「記録なし」は、県議会のサイトの一覧から日付を確かめられなかった段階です。意見書のように、委員会への付託を省いて本会議で決める議案もあります。
+            </p>
+          )}
+        </div>
       </section>
 
-      <section aria-labelledby="bill-source" className="space-y-3">
+      <section aria-labelledby="bill-source" className="space-y-4">
         <h2 id="bill-source" className="text-xl font-bold">
           出典
         </h2>
-        <p className="leading-relaxed">
-          このページの番号・件名・日付・議決の結果は、長野県議会が公表しているものをまとめたものです。議案の本文や説明の資料は、県議会のサイトで見られます。
-        </p>
-        <p>
-          <a
-            href={bill.sourceUrl}
-            className="inline-flex items-center gap-1 text-primary underline underline-offset-4"
-          >
-            県議会のサイトで、この議案が載っているページを見る
-            <ExternalLink aria-hidden="true" className="size-4" />
-          </a>
-        </p>
-        {bill.updatedOn && (
-          <p className="text-sm text-ink-muted">
-            このページの情報の更新日: {formatJapaneseDate(bill.updatedOn)}
+        <div className="space-y-3 rounded-2xl bg-surface p-5 sm:p-6">
+          <p className="leading-relaxed">
+            このページの番号・件名・日付・議決の結果は、長野県議会が公表しているものをまとめたものです。議案の本文や説明の資料は、県議会のサイトで見られます。
           </p>
-        )}
+          <p>
+            <a
+              href={bill.sourceUrl}
+              className="inline-flex items-center gap-1 text-primary underline underline-offset-4"
+            >
+              県議会のサイトで、この議案が載っているページを見る
+              <ExternalLink aria-hidden="true" className="size-4" />
+            </a>
+          </p>
+          {bill.updatedOn && (
+            <p className="text-sm text-ink-muted">
+              このページの情報の更新日: {formatJapaneseDate(bill.updatedOn)}
+            </p>
+          )}
+        </div>
       </section>
 
       {showErrorReport && (
@@ -184,7 +193,7 @@ export function BillDetailView({
       <p>
         <Link
           href={sessionHref(session.slug)}
-          className="inline-flex items-center gap-1 text-primary underline underline-offset-4"
+          className="inline-flex min-h-11 items-center gap-1 font-bold text-primary underline underline-offset-4"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           {session.name}の議案の一覧へ

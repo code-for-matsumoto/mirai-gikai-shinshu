@@ -26,7 +26,7 @@ export default function SearchPage({ query, results, hasMore, themes }: Props) {
         <Breadcrumbs
           items={[{ label: "トップ", href: "/" }, { label: "議案を探す" }]}
         />
-        <h1 className="text-2xl font-bold">
+        <h1 className="text-2xl font-bold sm:text-title">
           {query ? `「${query}」の検索結果` : "議案を探す"}
         </h1>
         <SearchForm defaultValue={query ?? ""} />

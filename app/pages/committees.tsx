@@ -34,7 +34,7 @@ export default function CommitteesPage({ groups, sources }: Props) {
         items={[{ label: "トップ", href: "/" }, { label: "委員会" }]}
       />
       <div className="space-y-3">
-        <h1 className="text-2xl font-bold">委員会の一覧</h1>
+        <h1 className="text-2xl font-bold sm:text-title">委員会の一覧</h1>
         <p className="leading-relaxed">
           議案は、本会議のほかに、分野ごとの
           <GlossaryTerm term="常任委員会" />
@@ -64,7 +64,7 @@ export default function CommitteesPage({ groups, sources }: Props) {
                 <section
                   key={committee.name}
                   aria-label={committee.name}
-                  className="space-y-2 rounded-lg border border-line p-4"
+                  className="space-y-2 rounded-2xl bg-surface p-5"
                 >
                   <h3 className="flex flex-wrap items-baseline gap-x-3 font-bold">
                     {committee.name}

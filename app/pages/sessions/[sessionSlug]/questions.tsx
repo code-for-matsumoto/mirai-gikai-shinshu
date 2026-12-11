@@ -30,7 +30,9 @@ export default function SessionQuestionsPage({
           ]}
         />
         <div className="space-y-3">
-          <h1 className="text-2xl font-bold">{session.name}の発言通告</h1>
+          <h1 className="text-2xl font-bold sm:text-title">
+            {session.name}の発言通告
+          </h1>
           <p className="leading-relaxed">
             本会議で
             <GlossaryTerm term="代表質問" />や
@@ -57,7 +59,7 @@ export default function SessionQuestionsPage({
                 <li key={day.date}>
                   <Link
                     href={questionNoticeDayHref(session.slug, day.date)}
-                    className="inline-flex min-h-11 items-center rounded border border-line px-3 py-2 text-sm text-primary hover:bg-surface-muted"
+                    className="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-surface px-4 py-2 text-sm font-bold text-primary hover:border-primary"
                   >
                     {formatMonthDayWithWeekday(day.date)}
                   </Link>

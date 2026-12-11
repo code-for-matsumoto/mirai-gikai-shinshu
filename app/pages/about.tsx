@@ -12,7 +12,7 @@ export default function AboutPage() {
   return (
     <div className="space-y-8">
       <section className="space-y-3">
-        <h1 className="text-2xl font-bold">このサイトについて</h1>
+        <h1 className="text-2xl font-bold sm:text-title">このサイトについて</h1>
         <p>
           「{SITE_NAME}」は、{SITE_DESCRIPTION}
           現在は準備中で、議案の解説はまだ掲載していません。

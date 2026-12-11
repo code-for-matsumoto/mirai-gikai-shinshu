@@ -33,18 +33,23 @@ export function SiteHeader() {
   };
 
   return (
-    <header className="border-b border-line">
+    /*
+     * 本家と同じく、角丸の白いヘッダーを地の上に浮かせ、画面の上に残す
+     * （position: sticky。画面の JavaScript は使わない）。画面の高さが低いとき
+     * （横向きのスマホ・大きく拡大したとき）は、本文の場所を狭めないよう残さない。
+     */
+    <header className="top-0 z-40 px-2 pt-3 min-[360px]:px-3 [@media(min-height:30rem)]:sticky">
       {/*
-       * スマホの幅では、サイト名の右に「メニュー」のボタンを置き、押すと案内が
+       * スマホとタブレットの幅では、サイト名の右に「メニュー」のボタンを置き、押すと案内が
        * 下に開く。<details> で開閉するので、画面の JavaScript が動く前でも開ける。
-       * 幅 sm 以上では、サイト名の右に、文字のリンクとして並べる。
-       * 案内のリンクは2つの並び（スマホ用・sm 以上用）に書くが、幅に合わない方は
+       * 幅 lg 以上では、サイト名の右に、文字のリンクとして並べる。
+       * 案内のリンクは2つの並び（スマホ・タブレット用・lg 以上用）に書くが、幅に合わない方は
        * display: none で、読み上げとキーボードの操作からも外れる。
        */}
-      <div className="relative mx-auto max-w-3xl px-4 py-3 sm:flex sm:items-center sm:justify-between sm:gap-4">
+      <div className="relative mx-auto max-w-6xl rounded-2xl bg-surface px-3 py-2.5 shadow-sm min-[360px]:px-4 lg:flex lg:min-h-16 lg:items-center lg:justify-between lg:gap-4 lg:px-6">
         <Link
           href="/"
-          className="flex min-h-11 w-fit shrink-0 items-center gap-2 whitespace-nowrap text-base font-bold min-[360px]:text-lg sm:min-h-0"
+          className="flex min-h-11 w-fit shrink-0 items-center gap-1.5 whitespace-nowrap text-base font-bold min-[360px]:gap-2 min-[400px]:text-lg"
         >
           {/* サイト名を文字で並べているので、マークは読み上げない。 */}
           <img src={LOGO_MARK_PATH} alt="" width={32} height={32} />
@@ -55,13 +60,15 @@ export function SiteHeader() {
            * 開閉のボタン（summary）だけを、サイト名の行の右端に重ねて置く。
            * <details> そのものは行の下にあり、開くと案内の分だけ下に伸びる
            * （本文に重ねない。重ねると、フォーカスを中に留める仕組みが要るため）。
+           * ヘッダーは画面の上に残るので、開いた案内が画面より長くなるときは、
+           * 案内の中だけを動かせるようにする。
            */}
           <details
             ref={menuRef}
-            className="group sm:hidden"
+            className="group lg:hidden"
             onKeyDown={closeMenuOnEscape}
           >
-            <summary className="absolute top-3 right-4 flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md border border-line-strong px-3 text-sm font-bold text-primary [&::-webkit-details-marker]:hidden">
+            <summary className="absolute top-2.5 right-3 flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full border border-line-strong px-2.5 text-sm font-bold text-ink min-[360px]:px-3.5 hover:bg-surface-muted [&::-webkit-details-marker]:hidden">
               {/* 幅 360 より狭い画面では、サイト名と重ならないよう、文字だけにする。 */}
               <span className="hidden min-[360px]:inline-flex">
                 <Menu aria-hidden="true" className="size-5 group-open:hidden" />
@@ -72,13 +79,13 @@ export function SiteHeader() {
               </span>
               メニュー
             </summary>
-            <ul className="mt-3 divide-y divide-line border-t border-line">
+            <ul className="mt-2.5 max-h-[calc(100dvh-7rem)] divide-y divide-line overflow-y-auto border-t border-line">
               {NAV_ITEMS.map((item) => (
                 <li key={item.href}>
                   <Link
                     href={item.href}
                     onClick={closeMenu}
-                    className="flex min-h-12 items-center px-1 font-bold text-primary underline-offset-4 hover:underline"
+                    className="flex min-h-12 items-center px-1 font-bold text-ink underline-offset-4 hover:text-primary hover:underline"
                   >
                     {item.label}
                   </Link>
@@ -86,12 +93,12 @@ export function SiteHeader() {
               ))}
             </ul>
           </details>
-          <ul className="hidden flex-wrap justify-end gap-x-4 gap-y-1 text-sm sm:flex">
+          <ul className="hidden flex-wrap justify-end gap-x-1 gap-y-1 text-sm font-bold lg:flex">
             {NAV_ITEMS.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className="text-primary underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center rounded-full px-3 text-ink hover:bg-surface-muted hover:text-primary"
                 >
                   {item.label}
                 </Link>

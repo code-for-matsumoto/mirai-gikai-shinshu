@@ -14,7 +14,7 @@ export function BillCorrectionList({
   return (
     <section
       aria-labelledby="bill-corrections"
-      className="space-y-3 rounded-lg border border-caution-line bg-caution-surface p-4"
+      className="space-y-3 rounded-2xl border border-caution-line bg-caution-surface p-5 sm:p-6"
     >
       <h2 id="bill-corrections" className="text-xl font-bold">
         訂正

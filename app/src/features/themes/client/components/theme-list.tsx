@@ -8,16 +8,17 @@ import { themeHref } from "../../shared/utils/public-theme-paths.ts";
 
 /**
  * テーマのボタンを並べる（トップの「テーマから探す」とテーマのページの下）。
+ * 本家のトップの「カテゴリのタブ」と同じく、丸いボタンを折り返して並べる。
  * 件数は、公開している議案の数。並びは運営者が決めた並び順のまま（多い順にしない）。
  */
 export function ThemeButtons({ themes }: { themes: ThemeSummary[] }) {
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <ul className="flex flex-wrap gap-2">
       {themes.map((theme) => (
         <li key={theme.slug}>
           <Link
             href={themeHref(theme.slug)}
-            className="flex min-h-14 items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 font-bold text-primary hover:border-primary hover:bg-surface-muted"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 py-1.5 font-bold text-ink hover:border-primary hover:text-primary"
           >
             <span className="leading-snug">{theme.name}</span>
             <span className="shrink-0 text-sm font-normal text-ink-muted">
@@ -33,12 +34,12 @@ export function ThemeButtons({ themes }: { themes: ThemeSummary[] }) {
 /** テーマの一覧のページ。名前・説明・件数を、1つずつ行にして出す。 */
 export function ThemeDirectory({ themes }: { themes: ThemeSummary[] }) {
   return (
-    <ul className="divide-y divide-line border-y border-line">
+    <ul className="space-y-3">
       {themes.map((theme) => (
         <li key={theme.slug}>
           <Link
             href={themeHref(theme.slug)}
-            className="group flex items-center justify-between gap-4 py-4"
+            className="group flex items-center justify-between gap-4 rounded-2xl bg-surface px-5 py-4 hover:bg-surface-muted"
           >
             <span className="min-w-0 space-y-1">
               <span className="flex flex-wrap items-baseline gap-x-2">
@@ -66,7 +67,11 @@ export function ThemeDirectory({ themes }: { themes: ThemeSummary[] }) {
   );
 }
 
-/** 議案に付いているテーマ（議案のページ・カード）。テーマのページへのリンク。 */
+/**
+ * 議案に付いているテーマ（議案のページ・カード）。テーマのページへのリンク。
+ * 本家の議案のタグと同じく、薄い面の丸い札にする。カードの全体を押せるようにした
+ * カード（link-stretched）の中でも押せるよう、relative z-10 で上に出す。
+ */
 export function ThemeTags({
   themes,
   label = "テーマ",
@@ -84,7 +89,7 @@ export function ThemeTags({
         <li key={theme.slug}>
           <Link
             href={themeHref(theme.slug)}
-            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-primary px-3 py-1 text-sm text-primary hover:bg-surface-muted"
+            className="relative z-10 inline-flex min-h-8 items-center gap-1 rounded-full bg-surface-muted px-3 py-1 text-sm font-bold text-ink hover:bg-primary-soft-from hover:text-primary"
           >
             <Tag aria-hidden="true" className="size-3.5" />
             {theme.name}

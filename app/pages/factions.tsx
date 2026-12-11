@@ -14,7 +14,7 @@ export default function FactionsPage({ factions, sources }: Props) {
         items={[{ label: "トップ", href: "/" }, { label: "会派" }]}
       />
       <div className="space-y-3">
-        <h1 className="text-2xl font-bold">会派の一覧</h1>
+        <h1 className="text-2xl font-bold sm:text-title">会派の一覧</h1>
         <p className="leading-relaxed">
           県議会の中で、考え方の近い議員が集まって作るまとまりを
           <GlossaryTerm term="会派" />
@@ -26,7 +26,7 @@ export default function FactionsPage({ factions, sources }: Props) {
         <p>まだ名簿を公開していません。</p>
       ) : (
         <>
-          <p className="rounded-lg border border-line bg-surface-muted p-4 leading-relaxed">
+          <p className="rounded-2xl bg-surface p-5 leading-relaxed">
             人数と所属は、県議会のサイトの党派別議員名簿の
             <strong>{formatJapaneseDate(sources.factionAsOf)}現在</strong>
             のものです。議員の並びは、ふりがなの五十音順です。
