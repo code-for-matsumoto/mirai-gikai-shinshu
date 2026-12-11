@@ -85,6 +85,71 @@ describe("createExplanationDraftGenerator", () => {
     expect(JSON.stringify(requests[0].body)).toContain("sourceNumbers");
   });
 
+  it("共有の部分（会期の資料）があれば、その終わりにプロンプトキャッシュの区切りを付けて先に送る", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const generator = createExplanationDraftGenerator(CONFIG, {
+      fetch: async (_input, init) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return anthropicResponse(JSON.stringify(OUTPUT));
+      },
+    });
+    const result = await generator.generate({
+      instructions: "指示",
+      sharedPrompt: "会期の資料",
+      prompt: "議案の情報",
+    });
+    expect(result.ok).toBe(true);
+    const messages = bodies[0].messages as {
+      role: string;
+      content: { type: string; text: string; cache_control?: unknown }[];
+    }[];
+    expect(messages).toHaveLength(1);
+    expect(messages[0].role).toBe("user");
+    expect(messages[0].content.map((part) => part.text)).toEqual([
+      "会期の資料",
+      "議案の情報",
+    ]);
+    expect(messages[0].content[0].cache_control).toEqual({
+      type: "ephemeral",
+    });
+    expect(messages[0].content[1].cache_control).toBeUndefined();
+  });
+
+  it("共有の部分がなければ、キャッシュの区切りを付けない（1議案ずつのとき）", async () => {
+    const bodies: string[] = [];
+    const generator = createExplanationDraftGenerator(CONFIG, {
+      fetch: async (_input, init) => {
+        bodies.push(String(init?.body));
+        return anthropicResponse(JSON.stringify(OUTPUT));
+      },
+    });
+    await generator.generate({ instructions: "指示", prompt: "本文" });
+    expect(bodies[0]).not.toContain("cache_control");
+  });
+
+  it("やり直しを0回にすると、失敗しても1回しか送らない", async () => {
+    let calls = 0;
+    const generator = createExplanationDraftGenerator(CONFIG, {
+      maxRetries: 0,
+      fetch: async () => {
+        calls += 1;
+        return new Response(
+          JSON.stringify({
+            type: "error",
+            error: { type: "overloaded_error", message: "混んでいる" },
+          }),
+          { status: 529, headers: { "content-type": "application/json" } }
+        );
+      },
+    });
+    const result = await generator.generate({
+      instructions: "指示",
+      prompt: "本文",
+    });
+    expect(result.ok).toBe(false);
+    expect(calls).toBe(1);
+  });
+
   it("形に合わない応答は、本文を入れない失敗の文にする", async () => {
     const generator = createExplanationDraftGenerator(CONFIG, {
       fetch: async () => anthropicResponse("ただの文です"),

@@ -12,6 +12,8 @@
  * - bill_*: 議案の公開の状態の変更
  * - explanation_*: 議案の解説（ふつう／くわしく）の公開・更新・非公開
  * - ai_draft_*: AI に解説の下書きを作らせた（起動）、AI の下書きを解説に取り込んだ
+ * - ai_draft_batch_*: 会期の議案の解説の下書きを AI にまとめて作らせた（起動）・止めた
+ *   （資料の本文は残さない）
  * - correction_added・preview_*: 議案の訂正の記録、プレビューの URL
  * - roster_*: 名簿の版の公開・「公開しない」
  * - petition_*: 請願・陳情の公開の状態の変更
@@ -40,6 +42,8 @@ export const AUDIT_LOG_ACTIONS = [
   "explanation_unpublished",
   "ai_draft_started",
   "ai_draft_imported",
+  "ai_draft_batch_started",
+  "ai_draft_batch_stopped",
   "correction_added",
   "preview_created",
   "preview_recreated",
@@ -74,6 +78,7 @@ export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
  * error_report は誤りの報告（error_reports.id）。question_notices は発言通告の版（question_notice_snapshots.id）。
  * budget は当初予算（budgets.id）。
  * question_summary は一般質問・代表質問の要約（question_summaries.id）。
+ * ai_draft_batch は、解説の下書きをまとめて作らせた実行（ai_draft_batches.id）。
  */
 export const AUDIT_LOG_TARGET_TYPES = [
   "admin",
@@ -85,5 +90,6 @@ export const AUDIT_LOG_TARGET_TYPES = [
   "question_notices",
   "budget",
   "question_summary",
+  "ai_draft_batch",
 ] as const;
 export type AuditLogTargetType = (typeof AUDIT_LOG_TARGET_TYPES)[number];

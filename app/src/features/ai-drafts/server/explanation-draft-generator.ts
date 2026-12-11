@@ -47,6 +47,43 @@ export function describeGenerationError(error: unknown): string {
   return `LLM の呼び出しに失敗した（${error instanceof Error ? error.name : typeof error}）`;
 }
 
+export type ExplanationDraftGeneratorOptions = CreateProviderOptions & {
+  /**
+   * SDK の中でやり直す回数（既定は1回）。まとめて作らせるときは0にする（外への fetch の
+   * 回数を、議案の数までに抑えるため。ai-draft-batch-values.ts の MAX_AI_DRAFT_BATCH_BILLS）。
+   */
+  maxRetries?: number;
+};
+
+/**
+ * プロンプトの本文を、SDK に渡す形にする。sharedPrompt があれば、ユーザーのメッセージを
+ * 2つの部分に分け、前の部分（会期の資料）の終わりに Anthropic のプロンプトキャッシュの区切りを
+ * 付ける。区切りより前（ツール・指示・資料）が、次の議案の呼び出しで読み出される。
+ * なければ、これまでどおり文字列で渡す。
+ */
+export function toPromptInput(prompt: DraftPrompt) {
+  if (prompt.sharedPrompt === undefined) {
+    return { prompt: prompt.prompt };
+  }
+  return {
+    messages: [
+      {
+        role: "user" as const,
+        content: [
+          {
+            type: "text" as const,
+            text: prompt.sharedPrompt,
+            providerOptions: {
+              anthropic: { cacheControl: { type: "ephemeral" as const } },
+            },
+          },
+          { type: "text" as const, text: prompt.prompt },
+        ],
+      },
+    ],
+  };
+}
+
 /**
  * AI Gateway を通して、Claude に下書きを作らせる。
  * - 構造化出力（Output.object）で、2つの解説と出典との対応を受け取る
@@ -55,21 +92,22 @@ export function describeGenerationError(error: unknown): string {
  */
 export function createExplanationDraftGenerator(
   config: AiGatewayConfig,
-  options: CreateProviderOptions = {}
+  options: ExplanationDraftGeneratorOptions = {}
 ): ExplanationDraftGenerator {
   const modelId = AI_DRAFT_MODEL;
+  const { maxRetries = 1, ...providerOptions } = options;
   return {
     modelId,
     generate: async (prompt) => {
       try {
         const result = await generateText({
-          model: createLanguageModel(modelId, config, options),
+          model: createLanguageModel(modelId, config, providerOptions),
           instructions: prompt.instructions,
-          prompt: prompt.prompt,
+          ...toPromptInput(prompt),
           output: Output.object({ schema: draftOutputSchema }),
           reasoning: "medium",
           maxOutputTokens: MAX_OUTPUT_TOKENS,
-          maxRetries: 1,
+          maxRetries,
         });
         return {
           ok: true,

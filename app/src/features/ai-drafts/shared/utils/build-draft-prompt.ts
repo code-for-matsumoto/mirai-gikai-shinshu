@@ -16,6 +16,7 @@ import {
   BILL_SUBMITTER_LABELS,
 } from "#src/features/bills/shared/utils/bill-labels.ts";
 import { formatBillNumber } from "#src/features/bills/shared/utils/bill-number.ts";
+import { EXPLANATION_DRAFT_BATCH_INSTRUCTIONS } from "../data/explanation-draft-batch-prompt.ts";
 import { EXPLANATION_DRAFT_INSTRUCTIONS } from "../data/explanation-draft-prompt.ts";
 import type { AiDraftSource } from "../types/ai-draft-values.ts";
 
@@ -59,7 +60,12 @@ export type DraftSourceInput = { source: AiDraftSource; text: string };
 export type DraftPrompt = {
   /** 指示（system）。呼び出しごとに変えない。 */
   instructions: string;
-  /** 議案の情報と出典。 */
+  /**
+   * 何回かの呼び出しで同じに送る、本文の前半（会期の資料）。あれば prompt の前に置き、
+   * Anthropic のプロンプトキャッシュの区切りを付ける（まとめて作らせるときだけ）。
+   */
+  sharedPrompt?: string;
+  /** 議案の情報と出典（sharedPrompt があれば、その後ろに続く部分）。 */
   prompt: string;
 };
 
@@ -133,21 +139,58 @@ export function buildExplanationDraftPrompt(
   const blocks = [
     "次の議案について、「ふつう」と「くわしく」の2つの解説の下書きを書いてください。",
     "",
+    ...billFactsBlock(bill),
+  ];
+  for (const line of sourceBlocks(sources)) {
+    blocks.push(line);
+  }
+  return {
+    instructions: EXPLANATION_DRAFT_INSTRUCTIONS,
+    prompt: blocks.join("\n"),
+  };
+}
+
+function billFactsBlock(bill: DraftBillInput): string[] {
+  return [
     `<出典 番号="0" 名前="議案の情報（このサイトの記録）">`,
     formatDraftBillFacts(bill),
     "</出典>",
   ];
-  sources.forEach(({ source, text }, index) => {
-    blocks.push(
-      "",
-      `<出典 番号="${index + 1}" 名前="${attribute(source.title)}" 出した者="${attribute(source.publisher)}" 確かめた日="${source.checkedOn}">`,
-      normalizeSourceText(text),
-      "</出典>"
-    );
-  });
+}
+
+/** 出典1からの塊（それぞれの前に空の行を置く）。 */
+function sourceBlocks(sources: DraftSourceInput[]): string[] {
+  return sources.flatMap(({ source, text }, index) => [
+    "",
+    `<出典 番号="${index + 1}" 名前="${attribute(source.title)}" 出した者="${attribute(source.publisher)}" 確かめた日="${source.checkedOn}">`,
+    normalizeSourceText(text),
+    "</出典>",
+  ]);
+}
+
+/**
+ * 会期の議案をまとめて作らせるときの、1議案分の呼び出しの本文を組み立てる。
+ * プロンプトキャッシュが効くように、議案ごとに同じもの（指示・会期の資料）を前に、
+ * 議案ごとに違うもの（出典0）を後ろに置く。出典の番号は1議案ずつのときと同じ（資料が1から、
+ * 議案の情報が0）。指示には、会期の資料を渡すときの決まりを足す。
+ */
+export function buildBatchExplanationDraftPrompt(
+  bill: DraftBillInput,
+  sources: DraftSourceInput[]
+): DraftPrompt {
+  const shared = [
+    "これから、1つの会期の議案について、1件ずつ解説の下書きをお願いします。次の出典1からは、この会期の議案の全体についての資料です。",
+    ...sourceBlocks(sources),
+  ];
+  const prompt = [
+    "次の議案（出典0）について、「ふつう」と「くわしく」の2つの解説の下書きを書いてください。上の資料のうち、この議案についての記述だけを使ってください。",
+    "",
+    ...billFactsBlock(bill),
+  ];
   return {
-    instructions: EXPLANATION_DRAFT_INSTRUCTIONS,
-    prompt: blocks.join("\n"),
+    instructions: `${EXPLANATION_DRAFT_INSTRUCTIONS}${EXPLANATION_DRAFT_BATCH_INSTRUCTIONS}`,
+    sharedPrompt: shared.join("\n"),
+    prompt: prompt.join("\n"),
   };
 }
 

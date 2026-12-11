@@ -1,7 +1,10 @@
-import { CircleAlert } from "lucide-react";
+import { Link } from "@void/react";
+import { CircleAlert, Sparkles } from "lucide-react";
+import { buttonClassName } from "#src/features/admin/client/components/action-form.tsx";
 import { AdminShell } from "#src/features/admin/client/components/admin-shell.tsx";
+import { AiDraftBatchList } from "#src/features/ai-drafts/client/components/ai-draft-batch-list.tsx";
 import { AiDraftRunList } from "#src/features/ai-drafts/client/components/ai-draft-run-list.tsx";
-import type { Props } from "./ai-drafts.server.ts";
+import type { Props } from "./index.server.ts";
 
 export default function AdminAiDraftsPage({
   shell,
@@ -9,6 +12,7 @@ export default function AdminAiDraftsPage({
   missing,
   month,
   runs,
+  batches,
   now,
 }: Props) {
   return (
@@ -18,7 +22,7 @@ export default function AdminAiDraftsPage({
       description={
         <p>
           議案の解説と、一般質問・代表質問の要約の下書きを AI
-          に作らせた記録と、使った量・おおよその費用です。下書きは、議案の解説の画面（ふつう・くわしく）と、質問の要約の画面から作ります。記録には、貼った資料や会議録の本文と、AI
+          に作らせた記録と、使った量・おおよその費用です。下書きは、議案の解説の画面（ふつう・くわしく）と、質問の要約の画面から作ります。会期の議案の解説の下書きは、会期の資料を1回貼って、まとめて作らせることもできます。記録には、貼った資料や会議録の本文と、AI
           が書いた文を残しません。
         </p>
       }
@@ -56,6 +60,22 @@ export default function AdminAiDraftsPage({
           です。費用は、記録したトークン数にプロバイダの公開している単価を掛けた目安で、請求の額とは違うことがあります（単価は
           src/features/ai/shared/data/ai-model-prices.ts）。日本時間の月の初めから数えています。
         </p>
+      </section>
+
+      <section aria-labelledby="ai-batches-heading" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="ai-batches-heading" className="text-lg font-bold">
+            会期の議案の解説をまとめて作らせた記録（10件まで）
+          </h2>
+          <Link
+            href="/admin/ai-drafts/batch"
+            className={buttonClassName("secondary")}
+          >
+            <Sparkles aria-hidden="true" className="size-4" />
+            まとめて作らせる
+          </Link>
+        </div>
+        <AiDraftBatchList batches={batches} now={new Date(now)} />
       </section>
 
       <section aria-labelledby="ai-runs-heading" className="space-y-3">

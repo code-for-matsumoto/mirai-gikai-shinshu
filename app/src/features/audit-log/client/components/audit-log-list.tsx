@@ -35,6 +35,9 @@ function targetHref(log: AuditLogItem): Href | null {
   if (log.targetType === "budget" && /^[0-9]+$/.test(log.targetId)) {
     return `/admin/budgets/${log.targetId}` as Href;
   }
+  if (log.targetType === "ai_draft_batch" && /^[0-9]+$/.test(log.targetId)) {
+    return `/admin/ai-drafts/batches/${log.targetId}` as Href;
+  }
   return null;
 }
 

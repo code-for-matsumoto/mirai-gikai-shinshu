@@ -19,13 +19,16 @@ export function formatBillAuditLabel(bill: BillForAudit): string {
 }
 
 /** 議案を対象にする操作（議案・解説の公開の状態、AI の下書き、訂正の記録、プレビューの URL）。 */
-export type BillAuditAction = Extract<
-  AuditLogAction,
-  | `bill_${string}`
-  | `explanation_${string}`
-  | `ai_draft_${string}`
-  | `preview_${string}`
-  | "correction_added"
+export type BillAuditAction = Exclude<
+  Extract<
+    AuditLogAction,
+    | `bill_${string}`
+    | `explanation_${string}`
+    | `ai_draft_${string}`
+    | `preview_${string}`
+    | "correction_added"
+  >,
+  `ai_draft_batch_${string}`
 >;
 
 /**
