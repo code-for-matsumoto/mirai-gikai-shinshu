@@ -17,7 +17,9 @@ export default function ThemePage({ theme, bills, otherThemes }: Props) {
         />
         <div className="space-y-3">
           <p className="text-sm font-bold text-ink-muted">テーマ</p>
-          <h1 className="text-2xl font-bold">{theme.name}に関わる議案</h1>
+          <h1 className="text-2xl font-bold sm:text-title">
+            {theme.name}に関わる議案
+          </h1>
           {theme.description && (
             <p className="leading-relaxed">{theme.description}</p>
           )}
@@ -49,7 +51,7 @@ export default function ThemePage({ theme, bills, otherThemes }: Props) {
             から探せます。
           </p>
         ) : (
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="space-y-3">
             {bills.map(({ session, bill }) => (
               <BillListRow
                 key={`${session.slug}-${bill.slug}`}

@@ -55,8 +55,10 @@ export function PetitionDetailView({
             <span aria-hidden="true">・</span>
             <span>{kindLabel}</span>
           </p>
-          <h1 className="text-2xl leading-snug font-bold">{petition.title}</h1>
-          <div className="space-y-2 rounded-lg border border-line bg-surface-muted p-4">
+          <h1 className="text-2xl leading-snug font-bold sm:text-title">
+            {petition.title}
+          </h1>
+          <div className="space-y-2 rounded-xl bg-surface p-4">
             <PetitionResultBadge result={petition.result} size="md" />
             <p className="leading-relaxed">
               {describePetitionResult(petition)}

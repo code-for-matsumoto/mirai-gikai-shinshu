@@ -10,7 +10,7 @@ export default function ThemesPage({ themes }: Props) {
         <Breadcrumbs
           items={[{ label: "トップ", href: "/" }, { label: "テーマ" }]}
         />
-        <h1 className="text-2xl font-bold">テーマから探す</h1>
+        <h1 className="text-2xl font-bold sm:text-title">テーマから探す</h1>
         <p className="leading-relaxed">
           議案の番号や名前を知らなくても、関心のあることから議案を探せます。テーマは、このサイトの運営者が議案の内容を読んで付けています。県議会が決めた分類ではありません。
         </p>

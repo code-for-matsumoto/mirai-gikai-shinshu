@@ -74,7 +74,7 @@ export function PageToc({ items }: { items: readonly PageTocItem[] }) {
   return (
     <nav
       aria-labelledby="page-toc-heading"
-      className="space-y-2 rounded-lg border border-line bg-surface-muted p-4"
+      className="space-y-2 rounded-2xl bg-surface p-5"
     >
       <h2 id="page-toc-heading" className="font-bold">
         目次

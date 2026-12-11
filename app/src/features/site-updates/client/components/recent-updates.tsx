@@ -13,15 +13,15 @@ export function RecentUpdates({ updates }: { updates: RecentUpdate[] }) {
     return null;
   }
   return (
-    <section aria-labelledby="recent-updates" className="space-y-2">
-      <h2 id="recent-updates" className="text-xl font-bold">
+    <section aria-labelledby="recent-updates" className="space-y-4">
+      <h2 id="recent-updates" className="text-xl font-bold sm:text-2xl">
         最近の更新
       </h2>
-      <ul className="divide-y divide-line border-y border-line">
+      <ul className="divide-y divide-line rounded-2xl bg-surface px-5">
         {updates.map((update) => (
           <li
             key={update.id}
-            className="space-y-1 py-3 sm:flex sm:items-baseline sm:gap-4 sm:space-y-0"
+            className="space-y-1 py-4 sm:flex sm:items-baseline sm:gap-4 sm:space-y-0"
           >
             <time
               dateTime={update.updatedOn}

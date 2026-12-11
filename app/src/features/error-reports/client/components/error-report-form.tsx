@@ -112,7 +112,7 @@ export function ErrorReportForm({ pagePath }: { pagePath: string }) {
         ref={doneRef}
         tabIndex={-1}
         role="status"
-        className="flex gap-2 rounded border border-primary bg-surface-muted p-4"
+        className="flex gap-2 rounded-xl border border-primary bg-surface-muted p-4"
       >
         <CircleCheck
           aria-hidden="true"
@@ -178,7 +178,7 @@ export function ErrorReportForm({ pagePath }: { pagePath: string }) {
        */}
       <div
         role="alert"
-        className="rounded border border-danger px-3 py-2 text-sm text-danger empty:hidden"
+        className="rounded-xl border border-danger px-3 py-2 text-sm text-danger empty:hidden"
       >
         {alertText}
       </div>
@@ -201,7 +201,7 @@ export function ErrorReportForm({ pagePath }: { pagePath: string }) {
           maxLength={MAX_REPORT_BODY_LENGTH}
           aria-invalid={fieldError ? true : undefined}
           aria-describedby={describedBy}
-          className="w-full rounded border border-line-strong bg-surface px-3 py-2 aria-[invalid=true]:border-danger"
+          className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 aria-[invalid=true]:border-danger"
         />
         <p id={errorId} className="text-sm text-danger empty:hidden">
           {fieldError}
@@ -227,7 +227,7 @@ export function ErrorReportForm({ pagePath }: { pagePath: string }) {
       <button
         type="submit"
         disabled={!ready || pending}
-        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded border border-transparent bg-brand-gradient px-5 py-2 font-bold text-primary-ink disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-transparent bg-brand-gradient px-5 py-2 font-bold text-primary-ink disabled:cursor-not-allowed disabled:opacity-60"
       >
         <Send aria-hidden="true" className="size-4" />
         {pending ? "送っています…" : "送る"}

@@ -26,11 +26,11 @@ function LevelSwitch() {
   return (
     <fieldset>
       <legend className="sr-only">解説の詳しさ</legend>
-      <div className="inline-flex overflow-hidden rounded border border-line-strong">
+      <div className="inline-flex gap-1 rounded-full border border-line-strong bg-surface p-1">
         {EXPLANATION_LEVELS.map((level) => (
           <label
             key={level}
-            className="inline-flex min-h-11 min-w-24 cursor-pointer items-center justify-center px-4 text-sm font-bold text-primary has-[:checked]:bg-brand-gradient has-[:checked]:text-primary-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
+            className="inline-flex min-h-11 min-w-24 cursor-pointer items-center justify-center rounded-full px-4 text-sm font-bold text-primary has-[:checked]:bg-brand-gradient has-[:checked]:text-primary-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
           >
             <input
               type="radio"
@@ -89,7 +89,7 @@ function SourceList({ view }: { view: ExplanationView }) {
 
 function OriginNote({ view }: { view: ExplanationView }) {
   return (
-    <p className="rounded bg-surface-muted p-3 text-sm leading-relaxed">
+    <p className="rounded-xl bg-surface-muted p-4 text-sm leading-relaxed">
       {view.origin === "ai_draft"
         ? "この解説は、AI が県・県議会の資料をもとに下書きし、運営者が出典と照らし合わせて確かめ、直したものです。"
         : "この解説は、運営者が県・県議会の資料をもとに書き、確かめたものです。"}
@@ -147,7 +147,7 @@ function Panel({
       {view ? (
         <ExplanationBody view={view} />
       ) : (
-        <p className="rounded border border-line p-3 leading-relaxed">
+        <p className="rounded-xl bg-surface-muted p-4 leading-relaxed">
           {MISSING_MESSAGES[level]}
         </p>
       )}
@@ -164,7 +164,7 @@ export function BillExplanationSection({
   return (
     <section
       aria-labelledby="bill-explanation-heading"
-      className="group/explanation space-y-5 rounded-lg border border-line p-4 sm:p-6"
+      className="group/explanation space-y-5 rounded-2xl bg-surface p-5 sm:p-7"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="bill-explanation-heading" className="text-xl font-bold">

@@ -17,7 +17,7 @@ export function BudgetSummaryCard({
 }) {
   const Heading = headingLevel;
   return (
-    <div className="space-y-2 rounded-lg border border-line p-4">
+    <div className="space-y-2 rounded-2xl bg-surface p-5 sm:p-6">
       <Heading className="text-lg font-bold">
         {summary.fiscalYearLabel}の当初予算
         {summary.stage === "proposed" ? "案" : ""}

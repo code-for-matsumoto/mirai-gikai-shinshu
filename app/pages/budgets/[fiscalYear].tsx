@@ -37,8 +37,8 @@ export default function BudgetPage({
             { label: budget.fiscalYearLabel },
           ]}
         />
-        <h1 className="text-2xl font-bold">{title}</h1>
-        <p className="rounded bg-surface-muted p-3 text-sm leading-relaxed">
+        <h1 className="text-2xl font-bold sm:text-title">{title}</h1>
+        <p className="rounded-xl bg-surface p-4 text-sm leading-relaxed">
           {budget.asOfText}
         </p>
       </div>

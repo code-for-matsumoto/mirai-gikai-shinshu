@@ -7,10 +7,23 @@
  * グラデーション（bg-brand-gradient）にする。文字とリンクは primary の単色。
  * 色を変えるときは、public/ のロゴ・アイコン・OGP 画像と、
  * void.config.ts の theme-color も合わせる。
+ *
+ * 地と面の組み立ては、fork 元（本家）に寄せている。生成りの地（canvas）の上に、
+ * 白いカード（surface）を角丸で置く。PC の幅では、本文の列の外を少し濃い地
+ * （backdrop）にして、列を浮かせる。
  */
 @theme {
+  /* ページの地（生成り）。本家の mirai-surface と同じ値。 */
+  --color-canvas: #f7f4f0;
+  /* PC の幅で、本文の列の外に見える地。 */
+  --color-backdrop: #e9e7e3;
+  /* カード・ヘッダー・入力欄の面。 */
   --color-surface: #ffffff;
-  --color-surface-muted: #f4f4f5;
+  /* カードの中や地の上で、少しだけ区別したい面（生成りに合わせた、あたたかい灰色）。 */
+  --color-surface-muted: #f1ede6;
+  /* 藍のごく薄い面（いま開かれている定例会の帯・フッター）。bg-brand-soft-gradient で使う。 */
+  --color-primary-soft-from: #e4ebf7;
+  --color-primary-soft-to: #f0f1f6;
   --color-ink: #18181b;
   --color-ink-muted: #52525b;
   --color-line: #d4d4d8;
@@ -25,6 +38,10 @@
   --color-caution: #92400e;
   --color-caution-surface: #fffbeb;
   --color-caution-line: #d97706;
+
+  /* ページの見出し（h1）の大きさ。幅 sm 以上で使う（sm:text-title）。 */
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.4;
 
   /*
    * 文字は Noto Sans JP。どの端末でも同じ見た目にするため、Web フォントを
@@ -49,6 +66,33 @@
 }
 
 /*
+ * 藍のごく薄い面。本家の「本日は国会会期中」の帯やフッターの、薄い色の面にあたる。
+ * 上に置く文字は、ふつうの色（text-ink・text-ink-muted・text-primary）のままでよい。
+ */
+@utility bg-brand-soft-gradient {
+  background-color: var(--color-primary-soft-from);
+  background-image: linear-gradient(
+    160deg,
+    var(--color-primary-soft-from),
+    var(--color-primary-soft-to)
+  );
+}
+
+/*
+ * カードの全体を押せるようにする（本家の議案のカードと同じ）。
+ * カードの見出しのリンクに付けると、リンクの ::after がカード（relative）を覆う。
+ * カードの中のほかのリンク（テーマなど）には relative z-10 を付けて、上に出す。
+ * リンクは1つのままなので、読み上げやキーボードでは、見出しのリンクとして1回だけ止まる。
+ */
+@utility link-stretched {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+}
+
+/*
  * キーボードで操作しているときのフォーカスの枠。ブラウザの既定の枠は、
  * 藍のボタンの上では見分けにくいので、外側に primary の枠を出す。
  * base の層に置き、focus:outline-none などのユーティリティで上書きできるようにする。
@@ -60,8 +104,19 @@
   }
 }
 
+/*
+ * ヘッダーは画面の上に残る（position: sticky）。ページ内のリンク（#…）や
+ * フォーカスで移った先が、ヘッダーの下に隠れないよう、その分だけ下にずらす。
+ * ヘッダーを残すのは、画面の高さが 30rem 以上のときだけ（site-header.tsx）。
+ */
+@media (min-height: 30rem) {
+  html {
+    scroll-padding-top: 6rem;
+  }
+}
+
 body {
-  background-color: var(--color-surface);
+  background-color: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
 }

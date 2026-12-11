@@ -41,7 +41,7 @@
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
-| `src/components/` | 複数の feature で使う部品。`layout/`（ヘッダー・フッター）と `ui/`（ボタンなどの汎用の部品）。ヘッダーの案内は `layout/site-header.tsx` の `NAV_ITEMS`。スマホの幅では「メニュー」のボタン（`<details>`。画面の JavaScript が動く前でも開く）で開閉し、幅 sm 以上では並べて出す。通しのテストは `e2e/site-header.e2e.ts` |
+| `src/components/` | 複数の feature で使う部品。`layout/`（ヘッダー・フッター）と `ui/`（ボタンなどの汎用の部品）。ヘッダーの案内は `layout/site-header.tsx` の `NAV_ITEMS`。スマホとタブレットの幅では「メニュー」のボタン（`<details>`。画面の JavaScript が動く前でも開く）で開閉し、幅 lg 以上では並べて出す。通しのテストは `e2e/site-header.e2e.ts` |
 | `src/lib/` | 共通の定数と型（`site.ts`、`database.ts`、`cloudflare-account.ts`） |
 | `src/styles/` | `globals.css`（カラートークン） |
 | `public/` | そのまま配信するファイル。ロゴのマーク（`logo-mark.svg`）、`apple-touch-icon.png`、共有用の画像（`ogp.png`）、配信しているフォントのライセンス（`licenses/`） |
@@ -455,6 +455,13 @@ pnpm test
 - 文字は Noto Sans JP（`globals.css` の `--font-sans`）。`@fontsource-variable/noto-sans-jp` を `pages/layout.tsx` で読み込み、フォントのファイルはビルドに含めて自分のサイトから配信する。Google Fonts などの外のサービスから読み込まない（読んだ人の通信が外に出て、プライバシーポリシーに関わるため）。フォントは文字の範囲ごとのファイルに分かれていて、最初の表示で 0.6〜0.8MB ほどを読む（2026-12-11 に測った。届くまでは端末のフォントで表示する）。フォントのファイルは、`void.config.ts` の `routing.headers` でブラウザに1年持たせる（Void が長く持たせるのは JavaScript だけで、指定しないとページを開くたびに1個ずつ問い合わせる）。フォントを足す・替えるときは、ライセンス（`public/licenses/`・README）も合わせる
 - 最初の表示では、ページの文字の分のフォントが届くまで `<body>` を隠す（文字のちらつきを防ぐため。2026-12-11 に運営者が決めた）。`<head>` のスクリプト（`src/lib/font-loading.ts`。`void.config.ts` の `head.script`）が `<html>` に `fonts-pending` を付け、そろうか2秒たつと外す。スクリプトが動かないとき、通信を節約する設定・遅い回線と分かるときは隠さない。初めて開く人は、速い 4G で1秒ほど白い画面を見る（手元で測った。2回目からはほぼ待たない）。ページを移ったあと（画面の JavaScript による切り替え）に初めて出る文字は、これまでどおり届いたところで替わる。フォントの名前を変えるときは、`font-loading.ts`・`globals.css` の両方を合わせる
 - 基調色は藍（`primary`）。ボタンや帯のように面を塗るところは `bg-brand-gradient`、文字とリンクは `text-primary` を使う。色を変えるときは、`public/` のロゴ・アイコン・共有用の画像と、`void.config.ts` の `theme-color` も合わせる
+- 公開ページの見た目は、本家（`web/`）の組み立てに寄せている（2026-12-11）。本家の青緑・ロゴ・画像・フォントは使わず、組み立てだけを借りる
+  - **地と面:** ページの地は生成り（`bg-canvas`）。中身は白いカード（`bg-surface`）に載せる。カードの中や地の上で少しだけ区別したい面は `bg-surface-muted`。藍のごく薄い面（いま開かれている定例会の帯・フッター）は `bg-brand-soft-gradient`。幅 lg 以上では、本文の列（`max-w-3xl`）の外を `bg-backdrop` にし、列に影を付ける（`pages/layout.tsx`）
+  - **角丸:** ページの頭のカード（件名・会期の名前）は `rounded-3xl`、節のカードは `rounded-2xl`、一覧の小さいカードは `rounded-xl`。ボタン・テーマ・絞り込みの札・検索の欄は `rounded-full`。議案の状況の札は `rounded-md`
+  - **議案のカード:** 押して議案に移るカード（注目の議案・検索の結果の `BillCard`、議案の一覧の `BillListRow`、会期の一覧の `SessionList`）は、白い面に濃い枠（`border-ink`。会期の一覧は枠なし）を付け、見出しのリンクに `link-stretched` を付けてカードの全体を押せるようにする。カードの中のほかのリンク（テーマの札など）には `relative z-10` を付ける。リンクは1つのままにする（入れ子のリンクを作らない）
+  - **節:** 見出し（h2）は地の上に置き、中身を白いカードに入れる（議案のページ）。トップの欄の見出しは `text-xl sm:text-2xl`、ページの h1 は `text-2xl sm:text-title`
+  - **ヘッダー:** 角丸の白いカードを、画面の上に残す（`position: sticky`。画面の高さが 30rem 以上のときだけ）。ページ内のリンクで移った先が隠れないよう、`globals.css` で `scroll-padding-top` を付けている。ヘッダーの高さを変えたら合わせる。案内を並べるのは幅 lg 以上で、それより狭いと「メニュー」のボタンにする
+  - 色を足すときは、文字と地のコントラストを WCAG 2.1 AA（4.5:1。大きい文字と、入力欄の枠などは 3:1）で確かめる。いまのトークンの組み合わせはすべて満たしている（`text-ink-muted` は、どの地の上でも 6:1 以上）
 - DB のテーブルと列は `snake_case`。例外は Better Auth のテーブル（`user`・`session`・`account`・`verification`）で、Better Auth が決めた列名（camelCase）のまま使う
 
 ## CI と、本家から残っているもの

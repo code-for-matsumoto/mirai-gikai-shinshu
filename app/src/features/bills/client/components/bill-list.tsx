@@ -11,7 +11,11 @@ import {
 import { billHref } from "../../shared/utils/public-paths.ts";
 import { BillStatusBadge } from "./bill-status-badge.tsx";
 
-/** 議案の一覧の1行。番号・種類・件名・いまの状況。 */
+/**
+ * 議案の一覧の1行。番号・種類・件名・いまの状況。
+ * 本家の小さい議案のカード（compact）に寄せて、1件ずつ枠の付いた白いカードにする。
+ * カードのどこを押しても議案のページに移る（件名のリンクを link-stretched で広げる）。
+ */
 export function BillListRow({
   sessionSlug,
   bill,
@@ -23,7 +27,7 @@ export function BillListRow({
   sessionName?: string;
 }) {
   return (
-    <li className="py-4 sm:flex sm:items-start sm:justify-between sm:gap-6">
+    <li className="relative rounded-xl border border-ink bg-surface p-4 hover:bg-canvas sm:flex sm:items-start sm:justify-between sm:gap-6">
       <div className="min-w-0 space-y-1">
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
           {sessionName && <span>{sessionName}</span>}
@@ -33,7 +37,7 @@ export function BillListRow({
         </p>
         <Link
           href={billHref(sessionSlug, bill.slug)}
-          className="block font-bold leading-snug text-primary underline-offset-4 hover:underline"
+          className="link-stretched block font-bold leading-snug text-ink underline-offset-4 hover:underline"
         >
           {/* 同じ件名の議案（指定管理者の指定など）が並ぶので、読み上げでは番号も読む。 */}
           <span className="sr-only">{bill.numberLabel} </span>
@@ -66,18 +70,18 @@ export function BillList({
         <section
           key={group.series}
           aria-labelledby={`bills-${group.series}`}
-          className="space-y-1"
+          className="space-y-3"
         >
           <h3
             id={`bills-${group.series}`}
-            className="flex items-baseline gap-2 border-b-2 border-primary pb-1 text-lg font-bold"
+            className="flex items-baseline gap-2 text-lg font-bold"
           >
             {BILL_NUMBER_SERIES_LABELS[group.series]}
             <span className="text-sm font-normal text-ink-muted">
               {group.bills.length}件
             </span>
           </h3>
-          <ul className="divide-y divide-line">
+          <ul className="space-y-3">
             {group.bills.map((bill) => (
               <BillListRow
                 key={bill.slug}

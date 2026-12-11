@@ -75,7 +75,7 @@ export function BillStatusBadge({
     size === "md" ? "gap-1.5 px-3 py-1 text-base" : "gap-1 px-2 py-0.5 text-sm";
   return (
     <span
-      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border font-bold ${sizeClass} ${className}`}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-md border font-bold ${sizeClass} ${className}`}
     >
       <Icon
         aria-hidden="true"

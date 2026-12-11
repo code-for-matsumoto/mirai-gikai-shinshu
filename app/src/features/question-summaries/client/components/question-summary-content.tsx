@@ -16,7 +16,7 @@ export function QuestionSummaryDetails({
   speakerName: string;
 }) {
   return (
-    <details className="group rounded border border-line bg-surface-muted px-3 py-2">
+    <details className="group rounded-xl border border-line bg-surface-muted px-4 py-2">
       <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold text-primary">
         質問と答えの要約を読む
         <span className="sr-only">（{speakerName}）</span>

@@ -24,7 +24,7 @@ export function StatusBreakdown({
               kind: null,
               result: status,
             })}
-            className="flex h-full min-h-11 items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 hover:border-primary"
+            className="flex h-full min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 hover:border-primary"
           >
             <BillStatusIcon
               status={status}

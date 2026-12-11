@@ -3,7 +3,9 @@ import { Link } from "@void/react";
 export default function NotFoundPage() {
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">ページが見つかりません</h1>
+      <h1 className="text-2xl font-bold sm:text-title">
+        ページが見つかりません
+      </h1>
       <p className="leading-relaxed">
         お探しのページは、移動したか、まだ公開していない可能性があります。
       </p>

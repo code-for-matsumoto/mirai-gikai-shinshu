@@ -4,19 +4,23 @@ import { formatSessionPeriod } from "#src/features/assembly-sessions/shared/util
 import type { SessionSummary } from "../../server/services/public-bill-pages.ts";
 import { sessionHref } from "../../shared/utils/public-paths.ts";
 
-/** 会期の一覧。新しい順に並んだものを受け取る。 */
+/**
+ * 会期の一覧。新しい順に並んだものを受け取る。
+ * 本家の「過去の国会」の一覧に寄せて、1件ずつ白いカードにする。
+ * カードのどこを押しても会期のページに移る（会期の名前のリンクを link-stretched で広げる）。
+ */
 export function SessionList({ sessions }: { sessions: SessionSummary[] }) {
   return (
-    <ul className="divide-y divide-line border-y border-line">
+    <ul className="space-y-3">
       {sessions.map((session) => (
         <li
           key={session.slug}
-          className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-4"
+          className="relative flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-2xl bg-surface px-5 py-4 hover:bg-canvas"
         >
           <div className="min-w-0 space-y-1">
             <Link
               href={sessionHref(session.slug)}
-              className="text-lg font-bold text-primary underline-offset-4 hover:underline"
+              className="link-stretched text-lg font-bold text-primary underline-offset-4 hover:underline"
             >
               {session.name}
             </Link>

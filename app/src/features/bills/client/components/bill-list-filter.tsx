@@ -107,7 +107,7 @@ export function BillListFilterNav({
   const hrefWith = (next: Partial<BillListFilter>) =>
     sessionFilterHref(sessionSlug, { ...filter, ...next });
   return (
-    <div className="space-y-4 rounded-lg border border-line bg-surface-muted p-4">
+    <div className="space-y-4 rounded-2xl bg-surface p-5">
       <FacetGroup<BillKind>
         id="kind"
         label="種類"

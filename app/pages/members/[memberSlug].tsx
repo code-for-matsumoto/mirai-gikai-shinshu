@@ -39,7 +39,7 @@ export default function MemberPage({
         />
         <div className="space-y-1">
           <p className="text-sm text-ink-muted">長野県議会議員</p>
-          <h1 className="text-2xl font-bold">{member.name}</h1>
+          <h1 className="text-2xl font-bold sm:text-title">{member.name}</h1>
           <p className="text-ink-muted">{member.kana}</p>
         </div>
       </div>

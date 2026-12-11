@@ -20,7 +20,7 @@ export function RosterNav({
             <Link
               href={item.href}
               aria-current={item.href === current ? "page" : undefined}
-              className="inline-flex min-h-11 items-center rounded border border-line-strong px-4 text-primary aria-[current=page]:border-primary aria-[current=page]:bg-surface-muted aria-[current=page]:font-bold"
+              className="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-surface px-4 font-bold text-primary hover:border-primary aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-ink"
             >
               {item.label}の一覧
             </Link>

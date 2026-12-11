@@ -76,7 +76,9 @@ export function PetitionListView({
           ]}
         />
         <div className="space-y-3">
-          <h1 className="text-2xl font-bold">{session.name}の請願・陳情</h1>
+          <h1 className="text-2xl font-bold sm:text-title">
+            {session.name}の請願・陳情
+          </h1>
           <p className="leading-relaxed">
             県政への要望として議会に出された
             <GlossaryTerm term="請願" />と

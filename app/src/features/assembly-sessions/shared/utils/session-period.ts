@@ -37,6 +37,22 @@ export function countSessionDays(openedOn: string, closedOn: string): number {
 }
 
 /**
+ * 会期の進み具合（0〜100 の整数の百分率）。トップの「いま開かれている定例会」の帯の、
+ * 見た目だけの棒の長さに使う（数字は文字でも書いてあるので、棒は読み上げない）。
+ * 今日が会期の何日目か（dayOfSession）と、会期の日数から求める。日数が 0 以下なら 0。
+ */
+export function sessionProgressPercent(
+  dayOfSession: number,
+  totalDays: number
+): number {
+  if (totalDays <= 0) {
+    return 0;
+  }
+  const percent = Math.round((dayOfSession / totalDays) * 100);
+  return Math.min(100, Math.max(0, percent));
+}
+
+/**
  * 会期を「令和8年11月26日〜12月11日（16日間）」の形にする。
  * 閉会日が決まっていなければ「令和8年11月26日から」、開会日もなければ null。
  * 閉会日が開会日と同じ年なら、閉会日の年を省く。

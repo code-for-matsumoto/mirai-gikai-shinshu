@@ -10,7 +10,9 @@ export default function SessionsPage({ sessions }: Props) {
         items={[{ label: "トップ", href: "/" }, { label: "定例会・臨時会" }]}
       />
       <div className="space-y-3">
-        <h1 className="text-2xl font-bold">定例会・臨時会の一覧</h1>
+        <h1 className="text-2xl font-bold sm:text-title">
+          定例会・臨時会の一覧
+        </h1>
         <p className="leading-relaxed">
           長野県議会は、年4回の
           <GlossaryTerm term="定例会" />

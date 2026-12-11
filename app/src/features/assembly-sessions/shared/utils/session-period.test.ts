@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   countSessionDays,
+  sessionProgressPercent,
   formatMonthDayWithWeekday,
   formatSessionPeriod,
   weekdayOf,
@@ -54,5 +55,23 @@ describe("formatSessionPeriod", () => {
 
   it("開会日が決まっていなければ null", () => {
     expect(formatSessionPeriod({ openedOn: null, closedOn: null })).toBeNull();
+  });
+});
+
+describe("sessionProgressPercent", () => {
+  it("会期の何日目かを、会期の日数に対する百分率（整数）にする", () => {
+    expect(sessionProgressPercent(1, 16)).toBe(6);
+    expect(sessionProgressPercent(8, 16)).toBe(50);
+    expect(sessionProgressPercent(16, 16)).toBe(100);
+  });
+
+  it("0 から 100 の間に収める", () => {
+    expect(sessionProgressPercent(20, 16)).toBe(100);
+    expect(sessionProgressPercent(-1, 16)).toBe(0);
+  });
+
+  it("会期の日数が 0 以下なら 0", () => {
+    expect(sessionProgressPercent(3, 0)).toBe(0);
+    expect(sessionProgressPercent(3, -2)).toBe(0);
   });
 });

@@ -12,7 +12,7 @@ export default function GlossaryPage() {
   return (
     <div className="space-y-10">
       <div className="space-y-3">
-        <h1 className="text-2xl font-bold">議会の用語集</h1>
+        <h1 className="text-2xl font-bold sm:text-title">議会の用語集</h1>
         <p>
           県議会の議案や審議に出てくる言葉を、なるべくやさしく解説します。はじめに、県議会のしくみをかんたんに紹介します。
         </p>

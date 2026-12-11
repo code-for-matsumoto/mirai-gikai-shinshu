@@ -6,7 +6,7 @@ export function GlossaryToc({ groups }: { groups: GlossaryGroup[] }) {
   return (
     <nav
       aria-labelledby="glossary-toc-heading"
-      className="space-y-4 rounded-lg border border-line bg-surface-muted p-4"
+      className="space-y-4 rounded-2xl bg-surface p-5"
     >
       <h2 id="glossary-toc-heading" className="text-lg font-bold">
         目次
