@@ -41,7 +41,7 @@
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
-| `src/components/` | 複数の feature で使う部品。`layout/`（ヘッダー・フッター）と `ui/`（ボタンなどの汎用の部品）。ヘッダーの案内は `layout/site-header.tsx` の `NAV_ITEMS`。スマホとタブレットの幅では「メニュー」のボタン（`<details>`。画面の JavaScript が動く前でも開く）で開閉し、幅 lg 以上では並べて出す。通しのテストは `e2e/site-header.e2e.ts` |
+| `src/components/` | 複数の feature で使う部品。`layout/`（ヘッダー・フッター）と `ui/`（ボタンなどの汎用の部品）。ヘッダーの案内は `layout/site-header.tsx` の `NAV_ITEMS`。スマホとタブレットの幅では「メニュー」のボタン（`<details>`。画面の JavaScript が動く前でも開く）で開閉し、幅 lg 以上では並べて出す。開いた案内は、本文に重ねて出す（本文を下に押し出さない。2026-12-11 に運営者が決めた）。外を押す・Tab で外へ出る・Esc・案内を選ぶ、で閉じる。通しのテストは `e2e/site-header.e2e.ts` |
 | `src/lib/` | 共通の定数と型（`site.ts`、`database.ts`、`cloudflare-account.ts`） |
 | `src/styles/` | `globals.css`（カラートークン） |
 | `public/` | そのまま配信するファイル。ロゴのマーク（`logo-mark.svg`）、`apple-touch-icon.png`、共有用の画像（`ogp.png`）、配信しているフォントのライセンス（`licenses/`） |

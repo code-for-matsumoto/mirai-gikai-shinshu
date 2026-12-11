@@ -1,6 +1,6 @@
 import { Link } from "@void/react";
 import { Menu, X } from "lucide-react";
-import { type KeyboardEvent, useRef } from "react";
+import { type FocusEvent, type KeyboardEvent, useEffect, useRef } from "react";
 import { LOGO_MARK_PATH, SITE_NAME } from "#src/lib/site.ts";
 
 const NAV_ITEMS = [
@@ -32,6 +32,33 @@ export function SiteHeader() {
     menu.querySelector("summary")?.focus();
   };
 
+  // 案内は本文に重ねて開くので、Tab でフォーカスが案内の外（下に隠れた本文）へ
+  // 出たら閉じる。ほかの窓に移っただけのとき（移った先がない）は閉じない。
+  const closeMenuOnFocusLeave = (event: FocusEvent<HTMLDetailsElement>) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && !event.currentTarget.contains(next)) {
+      closeMenu();
+    }
+  };
+
+  // 案内の外を押したら閉じる。
+  useEffect(() => {
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      const menu = menuRef.current;
+      if (
+        menu?.open &&
+        event.target instanceof Node &&
+        !menu.contains(event.target)
+      ) {
+        menu.removeAttribute("open");
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePress);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePress);
+    };
+  }, []);
+
   return (
     /*
      * 本家と同じく、角丸の白いヘッダーを地の上に浮かせ、画面の上に残す
@@ -41,7 +68,8 @@ export function SiteHeader() {
     <header className="top-0 z-40 px-2 pt-3 min-[360px]:px-3 [@media(min-height:30rem)]:sticky">
       {/*
        * スマホとタブレットの幅では、サイト名の右に「メニュー」のボタンを置き、押すと案内が
-       * 下に開く。<details> で開閉するので、画面の JavaScript が動く前でも開ける。
+       * ヘッダーの下に、本文に重なって開く。<details> で開閉するので、画面の
+       * JavaScript が動く前でも開ける。
        * 幅 lg 以上では、サイト名の右に、文字のリンクとして並べる。
        * 案内のリンクは2つの並び（スマホ・タブレット用・lg 以上用）に書くが、幅に合わない方は
        * display: none で、読み上げとキーボードの操作からも外れる。
@@ -57,16 +85,19 @@ export function SiteHeader() {
         </Link>
         <nav aria-label="サイト内の案内">
           {/*
-           * 開閉のボタン（summary）だけを、サイト名の行の右端に重ねて置く。
-           * <details> そのものは行の下にあり、開くと案内の分だけ下に伸びる
-           * （本文に重ねない。重ねると、フォーカスを中に留める仕組みが要るため）。
-           * ヘッダーは画面の上に残るので、開いた案内が画面より長くなるときは、
-           * 案内の中だけを動かせるようにする。
+           * 開閉のボタン（summary）は、サイト名の行の右端に重ねて置く。
+           * 案内は、ヘッダーのすぐ下に、白いカードとして本文に重ねて出す
+           * （本文を下に押し出さない）。画面を覆うダイアログではないので、
+           * フォーカスを中に留めない。代わりに、外を押したとき・Tab で外へ
+           * 出たとき・Esc・案内を選んだときに閉じる（画面の JavaScript が
+           * 動かないときは、「メニュー」のボタンで閉じる）。
+           * 開いた案内が画面より長くなるときは、案内の中だけを動かせる。
            */}
           <details
             ref={menuRef}
             className="group lg:hidden"
             onKeyDown={closeMenuOnEscape}
+            onBlur={closeMenuOnFocusLeave}
           >
             <summary className="absolute top-2.5 right-3 flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full border border-line-strong px-2.5 text-sm font-bold text-ink min-[360px]:px-3.5 hover:bg-surface-muted [&::-webkit-details-marker]:hidden">
               {/* 幅 360 より狭い画面では、サイト名と重ならないよう、文字だけにする。 */}
@@ -79,7 +110,7 @@ export function SiteHeader() {
               </span>
               メニュー
             </summary>
-            <ul className="mt-2.5 max-h-[calc(100dvh-7rem)] divide-y divide-line overflow-y-auto border-t border-line">
+            <ul className="absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-6rem)] divide-y divide-line overflow-y-auto rounded-2xl border border-line bg-surface px-4 py-1 shadow-lg">
               {NAV_ITEMS.map((item) => (
                 <li key={item.href}>
                   <Link
