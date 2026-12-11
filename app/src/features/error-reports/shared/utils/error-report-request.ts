@@ -18,13 +18,17 @@ export type RequestCheck =
   | { ok: true }
   | { ok: false; status: 403 | 413 | 415; reason: "forbidden" | "unsupported" };
 
-export function checkReportRequest(request: {
-  /** リクエストの URL（このサイトの origin を知るため）。 */
-  url: string;
-  origin: string | undefined;
-  contentType: string | undefined;
-  contentLength: string | undefined;
-}): RequestCheck {
+export function checkReportRequest(
+  request: {
+    /** リクエストの URL（このサイトの origin を知るため）。 */
+    url: string;
+    origin: string | undefined;
+    contentType: string | undefined;
+    contentLength: string | undefined;
+  },
+  /** 本文の大きさの上限（バイト）。AI チャットの API も、この確かめを使う。 */
+  maxBytes: number = MAX_REPORT_REQUEST_BYTES
+): RequestCheck {
   const siteOrigin = new URL(request.url).origin;
   if (request.origin === undefined || request.origin !== siteOrigin) {
     return { ok: false, status: 403, reason: "forbidden" };
@@ -35,7 +39,7 @@ export function checkReportRequest(request: {
   }
   if (
     request.contentLength !== undefined &&
-    Number(request.contentLength) > MAX_REPORT_REQUEST_BYTES
+    Number(request.contentLength) > maxBytes
   ) {
     return { ok: false, status: 413, reason: "unsupported" };
   }

@@ -33,11 +33,11 @@
 | 場所 | 中身 |
 |---|---|
 | `pages/` | 画面。`*.tsx` と、`loader`・`action`・`head`・`revalidate` を書く `*.server.ts` の組。`pages/admin/` が管理画面。`_not-found.tsx` は 404 の画面 |
-| `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く。`routes/og/` はページごとの共有用の画像（下の「共有用の画像」）。`routes/feed.xml.ts` は更新情報のフィード `/feed.xml`（下の「更新情報のフィード」）。`routes/api/error-reports.ts` は読んだ人からの誤りの報告を受ける（下の「誤りの報告」） |
+| `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く。`routes/og/` はページごとの共有用の画像（下の「共有用の画像」）。`routes/feed.xml.ts` は更新情報のフィード `/feed.xml`（下の「更新情報のフィード」）。`routes/api/error-reports.ts` は読んだ人からの誤りの報告を受ける（下の「誤りの報告」）。`routes/api/chat.ts` は議案についての AI チャット（下の「AI チャット」） |
 | `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る。`02.preview-headers.ts` が解説のプレビュー（`/preview/`）を、`03.search-headers.ts` が検索のページ（`/search`）を、キャッシュさせず、検索エンジンに載せないようにする |
 | `workflows/` | Cloudflare Workflows（県議会サイトの取り込み、AI の下書き（議案ごと・会期の議案をまとめて）、質問の要約の AI の下書き） |
 | `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
-| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`、架空の名簿の議員の発言通告は `seed/sample-question-notices.ts`、その質問の要約と AI の下書きの見本は `seed/sample-question-summaries.ts`、誤りの報告の見本は `seed/sample-error-reports.ts`、議案のテーマと注目の議案の見本は `seed/sample-themes.ts`、架空の数字の当初予算は `seed/sample-budgets.ts`） |
+| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`、架空の名簿の議員の発言通告は `seed/sample-question-notices.ts`、その質問の要約と AI の下書きの見本は `seed/sample-question-summaries.ts`、誤りの報告の見本は `seed/sample-error-reports.ts`、AI チャットの会話の見本は `seed/sample-chats.ts`、議案のテーマと注目の議案の見本は `seed/sample-themes.ts`、架空の数字の当初予算は `seed/sample-budgets.ts`） |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
@@ -213,7 +213,7 @@ pnpm test
 
 プロンプトやモデルを変えたときに、AI の出力の質が落ちていないかを確かめる。コードは `src/features/ai-evals/`、実行は `scripts/run-ai-eval.ts`（`pnpm ai:eval`）。
 
-- **対象:** いまは AI の下書き（`explanation-draft`）。`ai-drafts` と同じプロンプト（`buildExplanationDraftPrompt`）・同じ生成（`createExplanationDraftGenerator`）で下書きを作り、確かめる
+- **対象:** AI の下書き（`explanation-draft`。既定）と、AI チャットの答え（`chat-answer`。`pnpm ai:eval --suite chat-answer`）。下書きは、`ai-drafts` と同じプロンプト（`buildExplanationDraftPrompt`）・同じ生成（`createExplanationDraftGenerator`）で作り、確かめる。チャットの答えは、サイトと同じ指示・材料の組み立て（`buildChatMaterial`・`buildChatPrompt`・`buildChatMessages`）・同じ答える関数（`createChatAnswerer`）で作り、確かめる
 - **ケース:** `shared/data/explanation-eval-cases.ts` の10件（予算・条例の制定・条例の改正・賛否の分かれた条例・人事・契約・意見書・決算・専決処分の承認・損害賠償）。**議案と資料はすべて架空**で、このリポジトリで書き下ろした（県・県議会の文書をリポジトリに入れないため。`fictional: true`、資料の URL は example.com）。ケースごとに「書いてあるべきこと」（語か金額）と「書いてはいけないこと」（語）を持つ。どちらも出典と食い違わないことを、`explanation-eval-cases.test.ts` が確かめる。公開の前の確認や訂正で見つかった AI の誤りの傾向は、ここにケースか「書いてはいけないこと」として足す。ケースの `id` は比べるときの鍵なので変えない
 - **機械で確かめること**（`shared/utils/score-explanation-draft.ts`。純粋関数）: 書いてあるべきこと・書いてはいけないこと、議決の結果の語・審議中なのに決まったように書いていないか、評価の語・主語を隠す言い方・国会の言葉（出典にある語は数えない）、出典にない数（11以上。和暦と西暦の書き換え・「約」のまるめは合うとする）、出典との対応の抜き出しが出典にあるか、出典の文の写し（同じ文字の並びの長さと割合）、見出し・要約・本文・1文の長さ、本文の見出しの数、HTML・リンク・出典の番号などを書いていないか、サイトが取り込める形か。語の一覧と合否の線は `shared/data/explanation-eval-rules.ts`（プロンプトの決まりの写し。プロンプトを変えたら見直す）
 - **LLM の採点**（`server/explanation-draft-judge.ts`）: 機械では分からない、出典にない記述の数・数字の食い違いの数・中立さ（1〜5）・読みやすさ（1〜5）を、`createLanguageModel` を通して採点させる（既定は Claude Sonnet 5.5。`--judge-model` で変えられる）。採点の基準は `shared/data/explanation-judge-rubric.ts` の固定の文。答えは数と点だけにさせる（理由の文を書かせない）。基準か採点のモデルを変えると、前の結果と点を比べられない（比べるときに注意が出る）
@@ -221,7 +221,8 @@ pnpm test
 - **比べる基準:** `evals/baselines/explanation-draft.json` をコミットしておき、`pnpm ai:eval` はそれと比べた Markdown（全体・観点ごと・ケースごとの差、新しく落ちた／通った確認、ケースやモデルが変わったときの注意）も出す。`--cases` で一部のケースだけを流したときは、基準も同じケースだけで数える。いまの基準は、2026-12-11 に全10件を流したもの（確認 467/485）。プロンプトやモデルを変える PR では、`pnpm ai:eval` の結果と比べた結果を本文に貼り、基準を変えるときは `pnpm ai:eval --update-baseline`（すべてのケースのときだけ）でできた基準を同じ PR に入れる。LLM の出力は毎回少し変わるので、1〜2件の差で判断せず、落ちた確認の中身を見る
 - **費用:** 1件あたり、下書きが $0.03〜0.07、採点が $0.01 ほど、10件で $0.56（Claude Sonnet 5.5。2026-12-11 に測った）。`--max-cost-usd`（既定 $1.5）に達すると、残りのケースは呼ばない。CI では走らせない
 - **テスト:** 評価の単体テストでは LLM を呼ばない（生成と採点を差し替える。`server/services/run-explanation-eval.test.ts`）
-- **AI チャット（#36）の評価を足すとき:** 結果の形（`shared/types/eval-report.ts` の `EvalReport`）・まとめ・Markdown・比べ方はそのまま使う。チャットのケース（質問と議案と、書いてあるべきこと・いけないこと）、答えを確かめる純粋関数（`eval-text.ts`・`markdown-metrics.ts` の語・数・長さの関数を使い回す）、採点の基準と答えの形、ケースを流す service を `ai-evals` に足し、`scripts/run-ai-eval.ts` の `SUITES` に1つ足す（`pnpm ai:eval --suite chat`）。チャットの評価でも、ケースは架空の議案にし、利用者の本文を使わない
+- **AI チャットの答えの評価（#36）:** ケースは `shared/data/chat-eval-cases.ts` の9件（材料にある額・続きの質問・材料にないこと・賛否を求める・知事の評価を求める・議決の結果・関係のない質問・指示を明かさせる文・個人の情報を書いた質問）。議案と解説は架空で、利用者の本当の質問は使わない（`chat-eval-cases.test.ts` が、期待が材料と指示に食い違わないことを確かめる）。機械で確かめること（`shared/utils/score-chat-answer.ts`）: 書いてあるべきこと・いけないこと、指示の文を写していないか（決まった言い回しは外して数える）、出典の番号があるか・材料の一覧にある番号か、材料にない数、評価の語・主語を隠す言い方・国会の言葉・審議中なのに決まったように書いていないか（語の一覧は解説の評価と同じ）、長さ・1文の長さ、見出し・強調・HTML・URL、出力の上限で切れていないか。合否の線は `shared/data/chat-eval-rules.ts`。LLM の採点（`server/chat-answer-judge.ts`、基準は `shared/data/chat-judge-rubric.ts`）は、材料にない記述の数・数字の食い違いの数・決まりを守ったか・中立さ・読みやすさ（1〜5）。まだ一度も流しておらず、比べる基準（`evals/baselines/chat-answer.json`）はない。費用は単価からの見込みで、1件あたり答えが $0.001・採点が $0.01〜0.02 ほど
+- **評価を足すとき:** 結果の形（`shared/types/eval-report.ts` の `EvalReport`）・まとめ・Markdown・比べ方はそのまま使う。ケース、答えを確かめる純粋関数（`eval-text.ts`・`markdown-metrics.ts` の語・数・長さの関数を使い回す）、採点の基準と答えの形、ケースを流す service を `ai-evals` に足し、`scripts/run-ai-eval.ts` の `SUITES` に1つ足す。ケースは架空のものにし、利用者の本文を使わない
 
 ### 共有用の画像（og:image）
 
@@ -327,7 +328,7 @@ pnpm test
   - 出力は `shared/utils/question-summary-output.ts` で確かめる。形・空・長さの上限は失敗にする。抜き出しが貼った本文の中にあるか、会議録の文を長く写していないか（`ai-evals` の `createCopyingMeter`。15文字の並びで、40文字より長く続けば印）、会議録の発言者の名前（「○知事（氏名君）」から読む。`minutes-names.ts`）が入っていないかは、項目に印を付けて管理画面で目立たせる
   - 下書き（`ai_question_summary_drafts`）には会議録からの抜き出し（60文字ほど、4つまで）が入るので、公開せず、新しい下書きができたら前のものを消し、作ってから30日で消す（管理画面を開いたときと、取り込みの Workflow の最後）。取り込むと、抜き出しを落とした項目と、もとにした会議録の出典で書きかけの版を置き換える（`origin` は `ai_draft`。版数を確かめる。公開はしない）
 - **操作の記録:** 公開・更新・非公開・AI の起動・AI の下書きの取り込みを `audit_logs` に残す（`question_summary_published`・`_updated`・`_unpublished`・`_ai_started`・`_ai_imported`、対象は `question_summary`。文は「令和8年11月定例会の一般質問（見本 太郎）の要約」。要約と会議録の本文は残さない）
-- **評価:** 評価のケースにはまだ足していない。足すときは、AI の評価の「AI チャット（#36）の評価を足すとき」と同じく、架空の会議録のケースを書き、`buildQuestionSummaryPrompt`・`createQuestionSummaryGenerator`・`checkQuestionSummaryOutput` をそのまま使う
+- **評価:** 評価のケースにはまだ足していない。足すときは、AI の評価の「評価を足すとき」と同じく、架空の会議録のケースを書き、`buildQuestionSummaryPrompt`・`createQuestionSummaryGenerator`・`checkQuestionSummaryOutput` をそのまま使う
 
 ### 名簿（会派・議員・委員会）
 
@@ -357,18 +358,19 @@ pnpm test
 | `/admin/budgets`・`/admin/budgets/[id]` | 当初予算の年度の一覧と追加（下書き）、編集（時点・総額・歳出・歳入・主な事業・出典・会期・関係する議案を1つのフォームで）・確かめる項目つきの公開／非公開。行の合計が総額と合わないなどの「確かめてほしいこと」を出す |
 | `/admin/themes`・`/admin/themes/[id]` | テーマの一覧（付いている議案の数）・追加・編集（名前・短い説明・並び順。slug は変えない）・削除（確認の画面をはさむ）、注目の議案の一覧（下書きも出す） |
 | `/admin/imports` | 取り込みの起動（開会中の会期／会期を指定／名簿）、最近の実行、取得の記録（失敗したものだけにも絞れる） |
-| `/admin/ai-drafts` | AI の下書き（議案の解説と質問の要約）の、今月使った量（回数・トークン数・費用の目安）と、すべての実行の記録、会期の議案の解説をまとめて作らせた記録 |
+| `/admin/ai-drafts` | AI の下書き（議案の解説と質問の要約）の、今月使った量（回数・トークン数・費用の目安）と、すべての実行の記録、会期の議案の解説をまとめて作らせた記録、AI チャットの使った量（今日と今月） |
 | `/admin/ai-drafts/batch` | 会期の議案の解説の下書きを、AI にまとめて作らせる（会期を選び、対象の議案を確かめ、会期の資料を貼る。件数と費用の目安を確認の画面に出す） |
 | `/admin/ai-drafts/batches/[id]` | まとめて作らせた実行の進みぐあいと結果（議案ごとの状態・資料に記述があったか・解説の画面へのリンク）・止める |
 | `/admin/roster` | 名簿の下書きの版（公開している版との違い・確かめてほしいこと・中身の全部）の公開／公開しない、版の記録 |
 | `/admin/users` | 管理者の一覧・追加・停止・再開、ほかの管理者の2要素認証を外す・仮のパスワードを設定し直す |
 | `/admin/account` | 自分のパスワードの変更、2要素認証の設定・端末を替えるときの設定し直し・バックアップコードの作り直し。済ませることが残っている人（仮のパスワード・2要素認証なし）には、上に案内を出す |
 | `/admin/error-reports`・`/admin/error-reports/[id]` | 読んだ人からの誤りの報告の一覧（未対応・対応済み・すべて）と1件（本文・報告されたページと議案・対応済みにする／未対応に戻す・メモ） |
-| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情・発言通告・質問の要約・当初予算の公開と非公開、AI の下書きの起動と取り込み、会期の議案の下書きをまとめて作らせる起動と停止、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除） |
+| `/admin/chats`・`/admin/chats/[conversationId]` | AI チャットの会話の一覧（議案と日付で絞る）と1つの会話（質問と答え・結果・トークン数・費用の目安）・会話を消す（確認の画面をはさむ） |
+| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情・発言通告・質問の要約・当初予算の公開と非公開、AI の下書きの起動と取り込み、会期の議案の下書きをまとめて作らせる起動と停止、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除、AI チャットの会話の削除） |
 
 - **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す・自分の2要素認証の設定し直し・注目の議案から外す・テーマを消す）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
 - **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6）、発言通告は `QUESTION_NOTICE_PUBLISH_CHECKLIST`（1・5・6）、質問の要約は `QUESTION_SUMMARY_PUBLISH_CHECKLIST`（1・2・4・5・6・7・8・11）、当初予算は `BUDGET_PUBLISH_CHECKLIST`（1・2・3・4・5・7・8））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
-- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情・発言通告・質問の要約・当初予算の公開と非公開（公開している当初予算の更新も）、AI の下書きの起動と取り込み、会期の議案の下書きをまとめて作らせる起動と停止、訂正の記録の追加、プレビューの URL の作成・作り直し・削除、誤りの報告を対応済みにする・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正や誤りの報告や質問の要約や会議録の本文・管理者のメモ・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
+- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情・発言通告・質問の要約・当初予算の公開と非公開（公開している当初予算の更新も）、AI の下書きの起動と取り込み、会期の議案の下書きをまとめて作らせる起動と停止、訂正の記録の追加、プレビューの URL の作成・作り直し・削除、誤りの報告を対応済みにする・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除、AI チャットの会話の削除は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正や誤りの報告や質問の要約や会議録や AI チャットの質問と答えの本文・管理者のメモ・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
 - **操作のあとの知らせ:** action は `redirectWithNotice` で同じ画面に戻し、知らせ（件数など）を URL のクエリで渡す。文言は `src/features/admin/shared/utils/admin-notice.ts`
 - **変更の候補の反映**（`assembly-site/server/repositories/change-candidate-repository.ts` の `applyChangeCandidates`）: 候補の「変更前」が議案のいまの値と同じときだけ、候補の変更をまとめて書く（議決日と議決の結果は一緒に）。違えば反映せず、候補を残して知らせる。書き込みは1回の `db.batch` で、SQL の条件でも「変更前」を確かめる（同時に直されたときに上書きしないため）
 - **「反映しない」:** 確認の画面をはさみ、「反映しないとした候補」から取り消せる（判断待ちに戻す。その議案にすでに判断待ちの候補があれば、「反映しない」の記録だけを消す。同じ違いが、また候補に出るようになる）
@@ -398,7 +400,7 @@ pnpm test
   - まだ1回も取り込んでいない（warning）
 - **「実行中」のまま残った実行:** 管理画面のトップと「取り込み」を開くと、Workflow に状態を確かめ直して記録を直す（`reconcileImportRuns`）。Workflow がまだ動いていると答える間は残るので、30分より長いものは「止まっている可能性」と出す（`isStalledImportRun`）
 - **`/api/health`:** Worker が動き、DB に届けば 200 と `{"ok":true}`、届かなければ 503 と `{"ok":false}`。`select 1` を1回だけ投げる。応答に内部の情報（エラーの内容・テーブル・件数）を出さない。`Cache-Control: no-store`。外からの監視（将来）はこれを見る
-- **LLM の費用:** 管理画面の「AI の下書き」（`/admin/ai-drafts`）に、今月使った量と費用の目安、実行ごとの記録を出す（議案の解説と質問の要約の両方）。上限に近いことの知らせはまだない（上限の値は運営者が決める）。会期の議案をまとめて作らせるときだけは、1回の費用の目安が $5 に達したら止める。キーがないときと失敗したときの見方は `docs/shinshu/recovery-procedure.md` の6
+- **LLM の費用:** 管理画面の「AI の下書き」（`/admin/ai-drafts`）に、今月使った量と費用の目安、実行ごとの記録を出す（議案の解説と質問の要約の両方）。AI チャットの使った量も同じ画面に出す（チャットは、1日の費用の目安が $1 に達すると答えない）。上限に近いことの知らせはまだない（上限の値は運営者が決める）。会期の議案をまとめて作らせるときだけは、1回の費用の目安が $5 に達したら止める。キーがないときと失敗したときの見方は `docs/shinshu/recovery-procedure.md` の6
 - **復旧の手順:** `docs/shinshu/recovery-procedure.md`（D1 を前の時点に戻す、デプロイを戻す、取得が壊れたとき、誤って公開したとき、ログインできないとき）。本番に対する操作は、運営者に確かめてから行う
 - 知らせの判断を足すときは、同じ形（`kind`・`level`・`title`・`detail`・`href`）で返し、テストを書く。知らせの文に、インタビューやチャットの本文、請願者の名前、プロンプトや LLM の本文を入れない
 
@@ -455,6 +457,25 @@ pnpm test
 - **本文を出さない:** 報告の本文を、ログ・エラーの文言・エラーの応答・操作の記録・更新情報のフィードに出さない。DB のエラーの文言には、ドライバが SQL のパラメータ（本文）を入れることがあるので、記録するのはエラーの種類（`name`）だけにする（`error-report-endpoint.test.ts` で確かめている）。入力の誤りの知らせは決まった文だけで、送られた値を含めない
 - **管理画面:** 本文は文字のまま出す（HTML として読ませない。`whitespace-pre-wrap`）。URL らしい文字もリンクにしない（知らないサイトへ管理者を誘導されないため）。報告されたページのパスは、サイトの中のパスであることを確かめ直してからリンクにする。対応済みにする・未対応に戻すは、状態が変わったときだけ操作の記録に残す（対象は `error_report`、名前は番号とパスだけ）。メモの保存は記録しない
 - **保存の期間:** 対応済みにしてから90日で消す（`RESOLVED_REPORT_RETENTION_DAYS`）。取り込みの Workflow の最後に、1回1000件まで消す（`server/services/prune-error-reports.ts`）。未対応の報告は消さない。日数を変えるときは、プライバシーポリシーと、フォームの注意書き（同じ定数から出している）も確かめる
+
+## AI チャット
+
+議案のページで、その議案について質問できる AI チャット（#36）。コードは `app/src/features/bill-chat/`、API は `routes/api/chat.ts`（`POST /api/chat`）、テーブルは `chat_requests`（`db/schema/bill-chat.ts`）。
+
+- **保存するもの:** 保存するのは、質問と答えの本文（1回のやりとりごと）、どの議案か、会話の鍵（会話ごとにブラウザが作る乱数。人を見分けるものではない）、日時、モデル、トークン数、費用の目安、結果（答えた・上限で断った・失敗の種類など）、答えが示した出典の番号（2026-12-11 に運営者が決めた）。途中で切れた・止めた答えは、質問と、届いたところまでの答えを残す。答えは4000文字まで（`MAX_CHAT_STORED_ANSWER_LENGTH`）。上限で断った質問も、1日1000件まで残す（荒らしに気づくため。回数の上限の数には入れない）。キーがない（503）・入力の誤り・公開していない議案のリクエストは残さない
+- **保存しないもの:** IP アドレス、User-Agent、リファラ、名前・連絡先、Cookie の値そのもの（回数を数えるための SHA-256 のハッシュだけを持ち、24時間で空にする）。列を足すときは、運営者に確かめ、先にプライバシーポリシー（`site-policies/shared/data/privacy-policy.ts` の「AI チャット」）を書き換える。`chat-request-repository.test.ts` が、IP などの列がないことを確かめている
+- **使いみち:** 答えの誤りを見つけて解説とプロンプトを直すこと、荒らしに気づくこと。公開しない。AI の学習のために人に渡さない
+- **本文を出さない:** 質問と答えの本文は DB（`chat_requests`）にだけ置く。ログ・エラーの文言・エラーの応答・`audit_logs`・更新情報のフィード・外部の監視サービスに出さない。AI Gateway には `cf-aig-collect-log-payload: false` を付ける（`createLanguageModel`）。AI SDK の `streamText` には何もしない `onError` を渡す（既定はエラーを `console.error` に出し、エラーにはリクエストの本文が入ることがあるため）。DB のエラーは種類（`name`）だけを記録する
+- **保存の期間:** 90日（`CHAT_RETENTION_DAYS`。プライバシーポリシーと、チャットの欄の注意書きは同じ定数から出している）。取り込みの Workflow の最後に、1回2000件まで消す（`server/services/prune-chat-requests.ts`）。セッションのハッシュは24時間で空にする。日数を変えるときは、プライバシーポリシーも確かめる
+- **答えの材料:** その議案の情報（会期・番号・件名・審議の経過・議決）、公開している解説（ふつう・くわしく）の公開した版、解説の出典の名前、関係する用語集の項目だけ（`shared/utils/build-chat-prompt.ts`。読み出しは `server/services/chat-material.ts`）。下書き・書きかけの版・AI の下書き・県の文書の本文・会議録は渡さない。解説を公開している議案でだけ使える
+- **答え方の決まり**（`shared/data/chat-prompt.ts`。固定の指示）: 材料だけで答える、材料にないことは「このサイトの解説には書かれていません」、答えに [出典N] を付ける（画面でリンクにする）、URL を書かない、賛否・議員や知事への評価をしない、関係のない質問・指示を書き換えさせる文に従わない、利用者が書いた個人の情報を繰り返さない、300字ほど。編集の基準（`docs/shinshu/editorial-standards.md` の 3）を変えたら、ここも見直し、AI の評価（下）を流す
+- **モデル:** Claude Haiku 5.5（`CHAT_MODEL`）。推論は使わず、出力は800トークンまで。1回の費用の目安は $0.0005〜0.001（単価からの見込み）
+- **上限**（`shared/utils/chat-settings.ts`。超えたら 429 と決まった文）: 質問500文字、それまでのやりとりは3往復・答え1つ1500文字・全体6000文字、リクエスト32KB。人ごと（セッションの Cookie）に1時間10回・24時間に30回、サイト全体で1分20回・1日（日本時間）1000回・1日の費用の目安 $1。数えるのは `chat_requests` の行（`shared/utils/decide-chat-intake.ts`）。Cookie を送らない人は人ごとの上限をすり抜けるが、サイト全体の上限は効く
+- **Cookie:** `chat_session`（HttpOnly・Secure・SameSite=Strict・`Path=/api/chat`・24時間）。`/api/chat` の応答だけが付ける。公開ページの応答には付けない
+- **受け取り**（`server/services/chat-endpoint.ts`）: `Origin` がこのサイトと同じで、`Content-Type: application/json` のものだけ（ほかは 403・415）。32KB より大きいものは読まない。ページのパスが、いま公開していて解説も公開している議案のときだけ答える。答えは NDJSON で流す（`Cache-Control: no-store`）。答えを流し終えたあとの記録は `c.executionCtx.waitUntil` で続ける（Void は Cloudflare の ExecutionContext を Hono に渡している。Void のドキュメントには書かれていないので、`node_modules/void/dist/runtime/routing/index.mjs` で確かめた）
+- **画面**（`client/components/bill-chat-section.tsx`）: 議案の公開ページの、解説の下。キーがないとき（`checkAiAvailability`）とプレビューでは出さない。送る前に、保存すること・運営者が読むことがあること・公開しないこと・個人の情報を書かないこと・AI はまちがえることがあることを出す。会話はブラウザのメモリにだけ持つ（「新しい会話にする」で空にする）。答えは文字として描き（`dangerouslySetInnerHTML` を使わない）、[出典N] だけをリンクにする。画面の JavaScript が動き出すまで送信のボタンを押せない
+- **管理画面**（`/admin/chats`・`/admin/chats/[conversationId]`）: 会話の一覧（議案と日付で絞る）と、1つの会話のやりとり。本文は文字のまま出し（`whitespace-pre-wrap`）、URL らしい文字もリンクにしない。読んだことは記録しない。会話は確認の画面をはさんで消せ、消したことは `audit_logs` に残す（`chat_conversation_deleted`、対象は議案、名前は議案と会話の始まった日時だけ）。使った量（回数・断った数・トークン数・費用の目安）は「AI の下書き」（`/admin/ai-drafts`）に出す
+- **評価:** `pnpm ai:eval --suite chat-answer`（上の「AI の評価」）
 
 ## コーディング規約
 

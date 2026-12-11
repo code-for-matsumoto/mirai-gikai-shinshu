@@ -49,6 +49,7 @@ export const AUDIT_LOG_ACTION_LABELS: Record<AuditLogAction, string> = {
   question_summary_unpublished: "質問の要約を非公開に",
   question_summary_ai_started: "AI に質問の要約の下書きを作らせた",
   question_summary_ai_imported: "AI の下書きを質問の要約に取り込んだ",
+  chat_conversation_deleted: "AI チャットの会話を削除",
 };
 
 /** 対象の種類の表示名。 */

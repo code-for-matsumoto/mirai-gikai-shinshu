@@ -1,3 +1,11 @@
+import {
+  CHAT_RETENTION_DAYS,
+  CHAT_SESSION_COOKIE_NAME,
+  CHAT_SESSION_DAILY_LIMIT,
+  CHAT_SESSION_HASH_RETENTION_HOURS,
+  CHAT_SESSION_HOURLY_LIMIT,
+  MAX_CHAT_HISTORY_EXCHANGES,
+} from "#src/features/bill-chat/shared/utils/chat-settings.ts";
 import { RESOLVED_REPORT_RETENTION_DAYS } from "#src/features/error-reports/shared/utils/error-report-settings.ts";
 import {
   ISSUES_URL,
@@ -17,7 +25,7 @@ import type { PolicyDocument } from "../types/policy-document.ts";
 export const PRIVACY_POLICY: PolicyDocument = {
   path: "/privacy",
   title: "プライバシーポリシー",
-  description: `${SITE_NAME}が扱う情報と、その使い方。アクセスの記録、誤りの報告、管理者のアカウント、これから作る機能で扱う予定の情報について。`,
+  description: `${SITE_NAME}が扱う情報と、その使い方。アクセスの記録、誤りの報告、AI チャット、管理者のアカウント、これから作る機能で扱う予定の情報について。`,
   summary: "このサイトが扱う情報と、その使い方",
   lead: [
     {
@@ -26,7 +34,7 @@ export const PRIVACY_POLICY: PolicyDocument = {
     },
     {
       type: "paragraph",
-      text: "いまのこのサイトでは、読む人に名前やメールアドレスを入力してもらうことはありません。このサイトのデータベースに保存する読む人の情報は、読む人が自分で送った誤りの報告（書いた文章と、報告したページの URL）だけです。ほかに、サイトを動かすしくみの上で、アクセスの記録が残ります。くわしくは下に書きます。",
+      text: "いまのこのサイトでは、読む人に名前やメールアドレスを入力してもらうことはありません。このサイトのデータベースに保存する読む人の情報は、読む人が自分で送った誤りの報告（書いた文章と、報告したページの URL）と、AI チャットの会話（質問と答えの文章）と使った量だけです。ほかに、サイトを動かすしくみの上で、アクセスの記録が残ります。くわしくは下に書きます。",
     },
   ],
   sections: [
@@ -93,6 +101,10 @@ export const PRIVACY_POLICY: PolicyDocument = {
             {
               type: "paragraph",
               text: "このサイトのプログラムは、読む人が見るページで Cookie を発行していません。",
+            },
+            {
+              type: "paragraph",
+              text: "ただし、AI チャットで質問を送ったときだけ、質問の回数を数えるための Cookie を1つ発行します（下の「AI チャットで扱う情報」）。",
             },
             {
               type: "paragraph",
@@ -222,6 +234,118 @@ export const PRIVACY_POLICY: PolicyDocument = {
       ],
     },
     {
+      id: "ai-chat",
+      heading: "AI チャットで扱う情報",
+      blocks: [
+        {
+          type: "paragraph",
+          text: "議案のページの「この議案について AI に質問する」では、質問を送ると、AI がその議案の解説をもとに答えます。このとき、次の情報を受け取り、保存します。",
+        },
+        {
+          type: "list",
+          items: [
+            "質問の文章と、AI の答えの文章（1回の質問と答えごと）",
+            "どの議案のページで質問したか、受け付けた日時、同じページで続けて質問したときに、それを1つの会話にまとめるための目印（会話ごとのランダムな文字の並び）",
+            "答えの結果（答えた・途中で止めた・失敗した・回数の上限で断った など）、答えが示した出典の番号、AI が使った量（トークンの数）と費用の目安、答えにかかった時間",
+            "回数を数えるための Cookie の値を、元に戻せない形（ハッシュ）に変えたもの（下の「回数を数えるための Cookie」）",
+          ],
+        },
+        {
+          type: "paragraph",
+          text: "名前・メールアドレスなどの連絡先は、たずねません。送った人の IP アドレス・ブラウザの種類・どのページから来たか（リファラ）・Cookie の値そのものは、保存しません。",
+        },
+        {
+          type: "paragraph",
+          text: "文章に、名前・住所・電話番号・メールアドレスなど、個人の情報を書かないでください。",
+        },
+      ],
+      subsections: [
+        {
+          heading: "使いみちと、見る人",
+          blocks: [
+            {
+              type: "list",
+              items: [
+                "保存した会話は、AI の答えの誤りを見つけて、解説と AI への指示を直すため、また、チャットが悪用されていないかに気づくために使います。",
+                "会話は公開しません。読むのは、管理画面にログインできる運営者（管理者）だけです。",
+                "このサイトから、会話を AI の学習のために渡すことはしません。",
+                "質問と答えの文章は、エラーの記録や外部の監視サービスには出しません。",
+              ],
+            },
+          ],
+        },
+        {
+          heading: "AI の会社に送るもの",
+          blocks: [
+            {
+              type: "paragraph",
+              text: `質問の文章と、同じページで続けて質問したときの直近のやりとり（${MAX_CHAT_HISTORY_EXCHANGES}往復まで）を、答えを作るために、Cloudflare の AI Gateway を通して、AI のサービスを提供する Anthropic, PBC に送ります。あわせて、答えの材料として、その議案のこのサイトの解説と出典の一覧などを送ります。`,
+            },
+            {
+              type: "paragraph",
+              text: "AI Gateway には、送った文章と答えの文章を記録しない設定で送ります（使った量などの数は記録されます）。",
+            },
+            {
+              type: "paragraph",
+              text: [
+                "Anthropic が、送られた文章をどう扱うか（どれだけの期間持つか、AI の学習に使うか）は、Anthropic の規約と、運営者の契約の設定によって決まります。",
+                {
+                  text: "Anthropic のプライバシーポリシー",
+                  href: "https://www.anthropic.com/legal/privacy",
+                },
+                "もあわせて見てください。運営者の設定を確かめて、ここに書き足します。",
+              ],
+              tentative: true,
+            },
+          ],
+        },
+        {
+          heading: "保存する期間",
+          blocks: [
+            {
+              type: "paragraph",
+              text: `会話（質問と答えの文章）とその記録は、受け付けてから${CHAT_RETENTION_DAYS}日たったら、データベースから消します（片づけは1日2回なので、消えるまでに最長で半日ほど遅れます）。回数を数えるための目印（Cookie の値のハッシュ）は、${CHAT_SESSION_HASH_RETENTION_HOURS}時間たったら、同じ片づけで消します。`,
+            },
+            {
+              type: "paragraph",
+              text: "個人の情報が書かれていた会話など、運営者が残すべきでないと判断した会話は、期間を待たずに消します。",
+            },
+            {
+              type: "paragraph",
+              text: "自分の送った会話を消してほしいときの連絡の方法は、決まっていません。このサイトは送った人を見分ける情報を持たないため、どの会話かを確かめる方法とあわせて決めて、ここに書きます。",
+              tentative: true,
+            },
+          ],
+        },
+        {
+          heading: "回数を数えるための Cookie",
+          blocks: [
+            {
+              type: "paragraph",
+              text: `最初に質問を送ったときに、「${CHAT_SESSION_COOKIE_NAME}」という名前の Cookie を1つ発行します。中身はランダムな文字の並びで、名前とは結びつけていません。1人あたりの質問の回数の上限（1時間に${CHAT_SESSION_HOURLY_LIMIT}回、24時間に${CHAT_SESSION_DAILY_LIMIT}回）を数えるためだけに使います。`,
+            },
+            {
+              type: "paragraph",
+              text: "この Cookie は、質問の送り先にだけ送られ、ほかのページを開いたときには送られません。有効な期間は1日です。",
+            },
+            {
+              type: "paragraph",
+              text: "このほか、サイト全体で、短い時間と1日に受け付ける質問の回数と、1日の費用に上限を設けています。上限に達すると、時間をおいて質問するよう表示します。",
+            },
+          ],
+        },
+        {
+          heading: "画面の会話",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "画面に出ている会話は、ブラウザに開いているそのページの中にだけあり、ページを離れたり読み込み直したりすると、画面からは消えます（ブラウザの保存領域には残しません）。上のとおり、サーバーには保存した会話が残ります。",
+            },
+          ],
+        },
+      ],
+    },
+    {
       id: "planned",
       heading: "これから作る機能で扱う予定の情報",
       blocks: [
@@ -232,14 +356,13 @@ export const PRIVACY_POLICY: PolicyDocument = {
         {
           type: "list",
           items: [
-            "AI チャット: 議案について AI に質問できる機能です。入力した文章は、答えを作るために、AI のサービスを提供する会社（OpenAI、Anthropic など）に、Cloudflare の AI Gateway を通して送る予定です。会話は保存し、登録のいらない一時的な目印（匿名のセッション）で区別する予定です。",
             "AI インタビュー: 議案について、AI が聞き手になって意見をたずねる機能です。何を保存し、どう使うかは、作るときに決めてここに書きます。",
             "利用状況の計測: どのページがどれくらい読まれているかを知るための計測です。方法は決まっていません。",
           ],
         },
         {
           type: "paragraph",
-          text: "AI チャットとインタビューの本文は、エラーの記録や外部の監視サービスに出しません。",
+          text: "AI インタビューの本文は、エラーの記録や外部の監視サービスに出しません。",
         },
       ],
     },
@@ -251,7 +374,7 @@ export const PRIVACY_POLICY: PolicyDocument = {
           type: "list",
           items: [
             "扱う情報は、このページに書いた目的のためだけに使います。",
-            "法律で求められたときを除いて、本人の同意なく、ほかの人や会社に渡しません。ただし、このページに書いた、サイトを動かすために使うサービス（Cloudflare など）が扱う分は除きます。",
+            "法律で求められたときを除いて、本人の同意なく、ほかの人や会社に渡しません。ただし、このページに書いた、サイトを動かすために使うサービス（Cloudflare、AI チャットの答えを作る Anthropic など）が扱う分は除きます。",
             "請願・陳情を出した人の名前と住所は、保存も表示もしません。",
           ],
         },

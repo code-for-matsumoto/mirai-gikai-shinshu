@@ -20,6 +20,15 @@ import {
 } from "#src/features/ai-drafts/shared/utils/ai-draft-views.ts";
 import { formatAssemblySessionName } from "#src/features/assembly-sessions/shared/utils/format-assembly-session-name.ts";
 import { requireAdmin } from "#src/features/auth/server/require-admin.ts";
+import { summarizeChatUsage } from "#src/features/bill-chat/server/repositories/chat-request-repository.ts";
+import { CHAT_MODEL } from "#src/features/bill-chat/shared/types/chat-values.ts";
+import {
+  CHAT_SESSION_DAILY_LIMIT,
+  CHAT_SESSION_HOURLY_LIMIT,
+  CHAT_SITE_DAILY_COST_LIMIT_MICRO_USD,
+  CHAT_SITE_DAILY_REQUEST_LIMIT,
+} from "#src/features/bill-chat/shared/utils/chat-settings.ts";
+import { japanDayWindow } from "#src/features/bill-chat/shared/utils/decide-chat-intake.ts";
 import { formatBillAuditLabel } from "#src/features/bills/shared/utils/bill-audit-entries.ts";
 import {
   findRecentQuestionSummaryRuns,
@@ -64,15 +73,36 @@ export const loader = defineHandler(async (c) => {
     now
   );
   const month = startOfJapanMonthUtc(now);
-  const [shell, runs, usage, summaryRuns, summaryUsage, batches] =
-    await Promise.all([
-      loadAdminShell(db, admin, c.req.query()),
-      findRecentAiDraftRuns(db, 50),
-      summarizeAiDraftUsage(db, month.startedFrom),
-      findRecentQuestionSummaryRuns(db, 50),
-      summarizeQuestionSummaryUsage(db, month.startedFrom),
-      findRecentAiDraftBatches(db, { limit: 10 }),
-    ]);
+  const today = japanDayWindow(now);
+  const [
+    shell,
+    runs,
+    usage,
+    summaryRuns,
+    summaryUsage,
+    batches,
+    chatMonth,
+    chatToday,
+  ] = await Promise.all([
+    loadAdminShell(db, admin, c.req.query()),
+    findRecentAiDraftRuns(db, 50),
+    summarizeAiDraftUsage(db, month.startedFrom),
+    findRecentQuestionSummaryRuns(db, 50),
+    summarizeQuestionSummaryUsage(db, month.startedFrom),
+    findRecentAiDraftBatches(db, { limit: 10 }),
+    summarizeChatUsage(db, month.startedFrom),
+    summarizeChatUsage(db, today.startedFrom),
+  ]);
+  const chatAvailability = checkAiAvailability(env, CHAT_MODEL);
+  const toChatView = (summary: typeof chatMonth) => ({
+    requests: summary.requests,
+    answered: summary.answered,
+    notAnswered: summary.notAnswered,
+    refused: summary.refused,
+    inputTokens: summary.inputTokens.toLocaleString("ja-JP"),
+    outputTokens: summary.outputTokens.toLocaleString("ja-JP"),
+    cost: formatMicroUsd(summary.estimatedCostMicroUsd),
+  });
   const availability = checkAiAvailability(env, AI_DRAFT_MODEL);
   // 議案の解説と、質問の要約の実行を、新しい順に1つの一覧にする。
   const allRuns = [
@@ -115,6 +145,18 @@ export const loader = defineHandler(async (c) => {
       cost: formatMicroUsd(
         usage.estimatedCostMicroUsd + summaryUsage.estimatedCostMicroUsd
       ),
+    },
+    chat: {
+      modelId: CHAT_MODEL,
+      missing: chatAvailability.available ? [] : chatAvailability.missing,
+      month: toChatView(chatMonth),
+      today: toChatView(chatToday),
+      limits: {
+        sessionHourly: CHAT_SESSION_HOURLY_LIMIT,
+        sessionDaily: CHAT_SESSION_DAILY_LIMIT,
+        siteDailyRequests: CHAT_SITE_DAILY_REQUEST_LIMIT,
+        siteDailyCost: formatMicroUsd(CHAT_SITE_DAILY_COST_LIMIT_MICRO_USD),
+      },
     },
     runs: allRuns,
     batches: batches.map((batch) => ({

@@ -18,6 +18,7 @@ type NavItem = {
     | "/admin/imports"
     | "/admin/error-reports"
     | "/admin/ai-drafts"
+    | "/admin/chats"
     | "/admin/users"
     | "/admin/audit-logs";
   label: string;
@@ -37,6 +38,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/imports", label: "取り込み" },
   { href: "/admin/error-reports", label: "誤りの報告" },
   { href: "/admin/ai-drafts", label: "AI の下書き" },
+  { href: "/admin/chats", label: "AI チャット" },
   { href: "/admin/users", label: "管理者" },
   { href: "/admin/audit-logs", label: "操作の記録" },
 ];

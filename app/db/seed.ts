@@ -9,6 +9,7 @@ import { seedSampleQuestionNotices } from "./seed/sample-question-notices.ts";
 import { seedSampleQuestionSummaries } from "./seed/sample-question-summaries.ts";
 import { seedSampleRoster } from "./seed/sample-roster.ts";
 import { seedSampleExplanations } from "./seed/sample-explanations.ts";
+import { seedSampleChats } from "./seed/sample-chats.ts";
 import { seedSampleErrorReports } from "./seed/sample-error-reports.ts";
 import { seedSampleThemes } from "./seed/sample-themes.ts";
 
@@ -29,6 +30,8 @@ export default defineSeed<{
   await seedSampleExplanations(db, LOCAL_ADMIN);
   // 誤りの報告の見本（db/seed/sample-error-reports.ts）。
   await seedSampleErrorReports(db, LOCAL_ADMIN);
+  // AI チャットの会話の見本（db/seed/sample-chats.ts）。
+  await seedSampleChats(db);
   // テーマの付与と注目の議案の見本（db/seed/sample-themes.ts）。
   await seedSampleThemes(db);
   // 見本の当初予算（db/seed/sample-budgets.ts）。数字は架空のもの。

@@ -1,0 +1,197 @@
+import { simulateReadableStream } from "ai";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AiGatewayConfig } from "#src/features/ai/server/ai-gateway-settings.ts";
+import { type ChatAnswerEvent, createChatAnswerer } from "./chat-answerer.ts";
+
+/*
+ * 答え手を、外に出るリクエストを差し替えて確かめる（LLM は呼ばない）。
+ * Anthropic の Messages API のストリーミングの形（SSE）を、fetch の代わりに返す。
+ */
+
+const CONFIG: AiGatewayConfig = {
+  accountId: "account",
+  gatewayId: "gateway",
+  gatewayToken: "gateway-token",
+  anthropicApiKey: "anthropic-key",
+};
+
+const PROMPT = {
+  instructions: "指示の目印",
+  messages: [{ role: "user" as const, content: "質問の目印" }],
+};
+
+function sse(events: { event: string; data: unknown }[]): string {
+  return events
+    .map(
+      ({ event, data }) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+    )
+    .join("");
+}
+
+function anthropicStream(texts: string[], stopReason: string): string {
+  return sse([
+    {
+      event: "message_start",
+      data: {
+        type: "message_start",
+        message: {
+          id: "msg_1",
+          type: "message",
+          role: "assistant",
+          model: "claude-haiku-5-5",
+          content: [],
+          stop_reason: null,
+          usage: { input_tokens: 1200, output_tokens: 1 },
+        },
+      },
+    },
+    {
+      event: "content_block_start",
+      data: {
+        type: "content_block_start",
+        index: 0,
+        content_block: { type: "text", text: "" },
+      },
+    },
+    ...texts.map((text) => ({
+      event: "content_block_delta",
+      data: {
+        type: "content_block_delta",
+        index: 0,
+        delta: { type: "text_delta", text },
+      },
+    })),
+    {
+      event: "content_block_stop",
+      data: { type: "content_block_stop", index: 0 },
+    },
+    {
+      event: "message_delta",
+      data: {
+        type: "message_delta",
+        delta: { stop_reason: stopReason },
+        usage: { output_tokens: 80 },
+      },
+    },
+    { event: "message_stop", data: { type: "message_stop" } },
+  ]);
+}
+
+function fetchReturning(response: () => Response) {
+  const calls: { url: string; body: string; headers: Headers }[] = [];
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({
+      url: String(input),
+      body: String(init?.body ?? ""),
+      headers: new Headers(init?.headers),
+    });
+    return response();
+  });
+  return { fetch: fetch as unknown as typeof globalThis.fetch, calls };
+}
+
+async function collect(
+  iterable: AsyncIterable<ChatAnswerEvent>
+): Promise<ChatAnswerEvent[]> {
+  const events: ChatAnswerEvent[] = [];
+  for await (const event of iterable) {
+    events.push(event);
+  }
+  return events;
+}
+
+function streamResponse(body: string): Response {
+  return new Response(
+    simulateReadableStream({
+      chunks: [body],
+      chunkDelayInMs: null,
+    }).pipeThrough(new TextEncoderStream()),
+    { status: 200, headers: { "Content-Type": "text/event-stream" } }
+  );
+}
+
+describe("createChatAnswerer", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("AI Gateway の Anthropic の経路に送り、答えの続きと使った量を返す", async () => {
+    const { fetch, calls } = fetchReturning(() =>
+      streamResponse(anthropicStream(["答えの", "目印"], "end_turn"))
+    );
+    const answerer = createChatAnswerer(CONFIG, { fetch });
+    const events = await collect(
+      answerer.answer(PROMPT, new AbortController().signal)
+    );
+    expect(events.filter((event) => event.type === "text")).toEqual([
+      { type: "text", text: "答えの" },
+      { type: "text", text: "目印" },
+    ]);
+    expect(events.at(-1)).toMatchObject({
+      type: "finish",
+      truncated: false,
+      usage: { inputTokens: 1200, outputTokens: 80 },
+    });
+    expect(calls[0]?.url).toBe(
+      "https://gateway.ai.cloudflare.com/v1/account/gateway/anthropic/v1/messages"
+    );
+    // Gateway のログに本文を残さない。
+    expect(calls[0]?.headers.get("cf-aig-collect-log-payload")).toBe("false");
+    const body = JSON.parse(calls[0]?.body ?? "{}");
+    expect(body.model).toBe("claude-haiku-5-5");
+    expect(body.max_tokens).toBe(800);
+    expect(body.stream).toBe(true);
+  });
+
+  it("長さの上限で止まったら truncated", async () => {
+    const { fetch } = fetchReturning(() =>
+      streamResponse(anthropicStream(["途中"], "max_tokens"))
+    );
+    const events = await collect(
+      createChatAnswerer(CONFIG, { fetch }).answer(
+        PROMPT,
+        new AbortController().signal
+      )
+    );
+    expect(events.at(-1)).toMatchObject({ type: "finish", truncated: true });
+  });
+
+  it("失敗したら、エラーの種類だけを返し、console に何も出さない（本文が入るため）", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const { fetch } = fetchReturning(
+      () =>
+        new Response(
+          JSON.stringify({
+            type: "error",
+            error: { type: "overloaded_error", message: "質問の目印" },
+          }),
+          { status: 529, headers: { "Content-Type": "application/json" } }
+        )
+    );
+    const events = await collect(
+      createChatAnswerer(CONFIG, { fetch }).answer(
+        PROMPT,
+        new AbortController().signal
+      )
+    );
+    const last = events.at(-1);
+    expect(last?.type).toBe("error");
+    expect(JSON.stringify(last)).not.toContain("目印");
+    expect(JSON.stringify(last)).toContain("529");
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it("中止されたら aborted で終える", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { fetch } = fetchReturning(() =>
+      streamResponse(anthropicStream(["答え"], "end_turn"))
+    );
+    const events = await collect(
+      createChatAnswerer(CONFIG, { fetch }).answer(PROMPT, controller.signal)
+    );
+    expect(events.at(-1)).toEqual({ type: "aborted" });
+  });
+});

@@ -87,8 +87,8 @@ export function buildExplanationJudgePrompt(
   return { instructions: EXPLANATION_JUDGE_RUBRIC, prompt: blocks.join("\n") };
 }
 
-export type JudgeCheckResult =
-  | { ok: true; output: JudgeOutput }
+export type JudgeCheckResult<Output = JudgeOutput> =
+  | { ok: true; output: Output }
   | { ok: false; reason: string };
 
 function inRange(value: number, min: number, max: number): boolean {
