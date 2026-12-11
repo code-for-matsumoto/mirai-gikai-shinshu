@@ -43,7 +43,11 @@ export function AiDraftRunList({
   return (
     <ul className="divide-y divide-line rounded border border-line">
       {runs.map((run) => (
-        <li key={run.id} className="space-y-1 p-3">
+        // 解説の実行と質問の要約の実行は、別の表の id なので重なる。行き先も鍵に入れる。
+        <li
+          key={`${run.target?.href ?? ""}:${run.id}`}
+          className="space-y-1 p-3"
+        >
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span
               className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-sm font-bold ${STATUS_STYLES[run.status]}`}
