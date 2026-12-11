@@ -452,7 +452,7 @@ pnpm test
 - `src/` の中のファイルは `#src/` から書いて import する（`import { SITE_NAME } from "#src/lib/site.ts"`）。同じ feature の中は相対パスでよい。どちらも拡張子（`.ts`・`.tsx`）まで書く
 - アイコンは `lucide-react` を使う。インラインの SVG を書かない
 - 色は `globals.css` のカラートークンを使う。`text-[#xxx]` のような直接指定をしない
-- 文字は Noto Sans JP（`globals.css` の `--font-sans`）。`@fontsource-variable/noto-sans-jp` を `pages/layout.tsx` で読み込み、フォントのファイルはビルドに含めて自分のサイトから配信する。Google Fonts などの外のサービスから読み込まない（読んだ人の通信が外に出て、プライバシーポリシーに関わるため）。フォントは文字の範囲ごとのファイルに分かれていて、最初の表示で 0.6〜0.8MB ほどを読む（2026-12-11 に測った。届くまでは端末のフォントで表示する）。フォントを足す・替えるときは、ライセンス（`public/licenses/`・README）も合わせる
+- 文字は Noto Sans JP（`globals.css` の `--font-sans`）。`@fontsource-variable/noto-sans-jp` を `pages/layout.tsx` で読み込み、フォントのファイルはビルドに含めて自分のサイトから配信する。Google Fonts などの外のサービスから読み込まない（読んだ人の通信が外に出て、プライバシーポリシーに関わるため）。フォントは文字の範囲ごとのファイルに分かれていて、最初の表示で 0.6〜0.8MB ほどを読む（2026-12-11 に測った。届くまでは端末のフォントで表示する）。フォントのファイルは、`void.config.ts` の `routing.headers` でブラウザに1年持たせる（Void が長く持たせるのは JavaScript だけで、指定しないとページを開くたびに1個ずつ問い合わせる）。フォントを足す・替えるときは、ライセンス（`public/licenses/`・README）も合わせる
 - 基調色は藍（`primary`）。ボタンや帯のように面を塗るところは `bg-brand-gradient`、文字とリンクは `text-primary` を使う。色を変えるときは、`public/` のロゴ・アイコン・共有用の画像と、`void.config.ts` の `theme-color` も合わせる
 - DB のテーブルと列は `snake_case`。例外は Better Auth のテーブル（`user`・`session`・`account`・`verification`）で、Better Auth が決めた列名（camelCase）のまま使う
 

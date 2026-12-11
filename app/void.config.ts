@@ -69,6 +69,16 @@ export default defineConfig({
     revalidateQueryAllowlist: {
       "/sessions/*": ["kind", "result"],
     },
+    headers: {
+      // フォントのファイル（Noto Sans JP。文字の範囲ごとに分かれていて、1ページで
+      // 30個ほどを読む）を、ブラウザに長く持たせる。指定しないと、ページを開くたびに
+      // 1個ずつ「変わっていないか」を問い合わせる（Void が長く持たせるのは
+      // JavaScript だけ）。ファイル名に中身のハッシュが入るので、中身が変われば
+      // URL も変わる。CSS には付けない（404 にも同じヘッダーが付くので、デプロイの
+      // 途中で取り損ねたときに、見た目が崩れたまま残るのを避ける。フォントは、
+      // 取り損ねても端末のフォントで表示される）。
+      "/assets/*.woff2": ["Cache-Control: public, max-age=31536000, immutable"],
+    },
   },
   worker: {
     compatibility_date: "2026-03-24",
