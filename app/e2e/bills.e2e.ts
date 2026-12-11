@@ -88,9 +88,14 @@ test.describe("会期のページの絞り込み", () => {
         page.getByText("16件のうち 3件を表示しています")
       ).toBeVisible();
 
-      await resultChip(page, /^審議中/).click();
+      // 採決の前の議案の札は、会期が終わる前は「審議中」、終わったあとは
+      // 「結果を確認中」になる（見本の会期は 2026-12-11 に閉会する）。
+      // テストを動かす日で結果が変わらないよう、どちらでも通す。
+      await resultChip(page, /^(審議中|結果を確認中)/).click();
       await expect(page).toHaveURL(
-        `${NOVEMBER}?kind=ordinance&result=pending#bills`
+        new RegExp(
+          `${NOVEMBER}\\?kind=ordinance&result=(pending|unrecorded)#bills$`
+        )
       );
 
       await page.getByRole("link", { name: "絞り込みをやめる" }).click();
