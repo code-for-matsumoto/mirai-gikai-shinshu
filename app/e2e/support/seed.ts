@@ -10,6 +10,7 @@ import type {
   assemblySessions,
   billChangeCandidates,
   billExplanations,
+  billInterviews,
   bills,
   petitionChangeCandidates,
   petitions,
@@ -32,6 +33,7 @@ type Schema = {
   bills: typeof bills;
   billChangeCandidates: typeof billChangeCandidates;
   billExplanations: typeof billExplanations;
+  billInterviews: typeof billInterviews;
   petitions: typeof petitions;
   petitionChangeCandidates: typeof petitionChangeCandidates;
   aiDraftRuns: typeof aiDraftRuns;
@@ -98,6 +100,8 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
         bill(913, "通しのテスト用の条例案（テーマと注目）", true),
         // AI の下書きを確かめて、解説に取り込むテストに使う（e2e/ai-drafts.e2e.ts）。
         bill(914, "通しのテスト用の条例案（AI の下書き）", false),
+        // AI インタビューを開くと、議案のページに入口が出るテストに使う（e2e/interviews.e2e.ts）。
+        bill(915, "通しのテスト用の条例案（AI インタビュー）", true),
       ])
       .returning();
     const byNumber = new Map(created.map((row) => [row.number, row.id]));
@@ -214,6 +218,39 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
     });
 
     await seedAiDraft(db, schema, byNumber.get(914) as number);
+
+    // AI インタビューのテストに使う（e2e/interviews.e2e.ts）。公開している解説と、
+    // 聞きたいことと柱を保存した、閉じたインタビュー。管理者が開くと入口が出る。
+    const interviewBillId = byNumber.get(915) as number;
+    const interviewExplanation = {
+      headline: "通しのテスト用の解説の見出し（インタビュー）",
+      summary: "通しのテスト用の要約です。",
+      body: "通しのテスト用の本文です。",
+      origin: "human" as const,
+      sources: [],
+    };
+    await db.insert(schema.billExplanations).values({
+      billId: interviewBillId,
+      level: "standard",
+      ...interviewExplanation,
+      publishStatus: "published",
+      publishedHeadline: interviewExplanation.headline,
+      publishedSummary: interviewExplanation.summary,
+      publishedBody: interviewExplanation.body,
+      publishedOrigin: interviewExplanation.origin,
+      publishedSources: interviewExplanation.sources,
+      publishedAt: "2020-08-18T00:00:00Z",
+      firstPublishedAt: "2020-08-18T00:00:00Z",
+    });
+    await db.insert(schema.billInterviews).values({
+      billId: interviewBillId,
+      goal: "通しのテスト用の、聞きたいこと。",
+      pillars: [
+        "通しのテスト用の柱1",
+        "通しのテスト用の柱2",
+        "通しのテスト用の柱3",
+      ],
+    });
 
     // 会期の議案の下書きを、AI にまとめて作らせる画面のテストに使う会期（e2e/ai-draft-batches.e2e.ts）。
     // ほかのテストの議案を巻き込まないよう、別の会期にする。

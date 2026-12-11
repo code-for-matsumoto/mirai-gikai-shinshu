@@ -26,6 +26,11 @@
  *   AI の下書きを要約に取り込んだ（要約と会議録の本文は残さない）
  * - chat_conversation_deleted: AI チャットの会話を管理者が消した（対象はその議案。
  *   残すのは議案と会話の始まった日時だけで、質問と答えの本文は残さない）
+ * - interview_opened・interview_closed: AI インタビューを開いた・閉じた（対象はインタビュー）
+ * - interview_response_*: AI インタビューの回答をレポートに含める・含めないとした・消した
+ *   （残すのは回答の番号と受け付けた日時だけで、対話と要約の本文は残さない）
+ * - interview_intake_stopped・interview_intake_resumed: AI インタビューの受け付けを、
+ *   サイト全体で止めた・再開した
  */
 export const AUDIT_LOG_ACTIONS = [
   "admin_created",
@@ -73,6 +78,13 @@ export const AUDIT_LOG_ACTIONS = [
   "question_summary_ai_started",
   "question_summary_ai_imported",
   "chat_conversation_deleted",
+  "interview_opened",
+  "interview_closed",
+  "interview_response_included",
+  "interview_response_excluded",
+  "interview_response_deleted",
+  "interview_intake_stopped",
+  "interview_intake_resumed",
 ] as const;
 export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
 
@@ -82,6 +94,8 @@ export type AuditLogAction = (typeof AUDIT_LOG_ACTIONS)[number];
  * budget は当初予算（budgets.id）。
  * question_summary は一般質問・代表質問の要約（question_summaries.id）。
  * ai_draft_batch は、解説の下書きをまとめて作らせた実行（ai_draft_batches.id）。
+ * interview は AI インタビュー（bill_interviews.id）、interview_response はその回答
+ * （interview_responses.id）、interview_intake はサイト全体の受け付けの設定（id は site）。
  */
 export const AUDIT_LOG_TARGET_TYPES = [
   "admin",
@@ -94,5 +108,8 @@ export const AUDIT_LOG_TARGET_TYPES = [
   "budget",
   "question_summary",
   "ai_draft_batch",
+  "interview",
+  "interview_response",
+  "interview_intake",
 ] as const;
 export type AuditLogTargetType = (typeof AUDIT_LOG_TARGET_TYPES)[number];

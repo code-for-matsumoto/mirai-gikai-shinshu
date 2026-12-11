@@ -29,6 +29,7 @@ export default function AdminTopPage({
         pendingCandidates={shell.pendingCandidates}
         drafts={drafts}
         openErrorReports={shell.openErrorReports}
+        pendingInterviewResponses={shell.pendingInterviewResponses}
         latestRun={latestRun}
         now={new Date(now)}
       />

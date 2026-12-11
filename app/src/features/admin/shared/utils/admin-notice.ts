@@ -48,6 +48,19 @@ export const ADMIN_NOTICE_KINDS = [
   "error_report_note_saved",
   // AI チャットの会話の画面（/admin/chats）
   "chat_conversation_deleted",
+  // AI インタビューの画面（/admin/interviews）
+  "interview_created",
+  "interview_saved",
+  "interview_opened",
+  "interview_closed",
+  "interview_open_blocked",
+  "interview_intake_stopped",
+  "interview_intake_resumed",
+  "interview_response_included",
+  "interview_response_excluded",
+  "interview_response_deleted",
+  "interview_ai_check_done",
+  "interview_ai_check_failed",
   // テーマと注目の議案
   "theme_created",
   "theme_saved",
@@ -587,6 +600,72 @@ export function describeNotice(
       };
     case "error_report_note_saved":
       return { tone: "success", lines: ["メモを保存しました。"] };
+    case "interview_created":
+      return {
+        tone: "success",
+        lines: [
+          "AI インタビューを作りました（閉じたまま）。聞きたいことと質問の柱を書いて保存し、開いてください。",
+        ],
+      };
+    case "interview_saved":
+      return { tone: "success", lines: ["インタビューの設定を保存しました。"] };
+    case "interview_opened":
+      return {
+        tone: "success",
+        lines: [
+          "AI インタビューを開きました。議案のページに入口が出ます（数分かかることがあります）。",
+        ],
+      };
+    case "interview_closed":
+      return {
+        tone: "success",
+        lines: ["AI インタビューを閉じました。受け付けた回答は残っています。"],
+      };
+    case "interview_open_blocked":
+      return {
+        tone: "caution",
+        lines: [
+          "開けませんでした。聞きたいことと、3〜5個の質問の柱を保存してから開いてください。議案と解説が公開されていることも確かめてください。",
+        ],
+      };
+    case "interview_intake_stopped":
+      return {
+        tone: "success",
+        lines: [
+          "サイト全体で、AI インタビューの受け付けを止めました。議案のページの入口も消えます（数分かかることがあります）。",
+        ],
+      };
+    case "interview_intake_resumed":
+      return {
+        tone: "success",
+        lines: ["サイト全体で、AI インタビューの受け付けを再開しました。"],
+      };
+    case "interview_response_included":
+      return {
+        tone: "success",
+        lines: ["回答を、レポートに含めるとしました。"],
+      };
+    case "interview_response_excluded":
+      return {
+        tone: "success",
+        lines: ["回答を、レポートに含めないとしました。"],
+      };
+    case "interview_response_deleted":
+      return {
+        tone: "success",
+        lines: [
+          "回答を消しました。操作の記録には、回答の番号と受け付けた日時だけを残しました。",
+        ],
+      };
+    case "interview_ai_check_done":
+      return { tone: "success", lines: ["AI の確認をやり直しました。"] };
+    case "interview_ai_check_failed":
+      return {
+        tone: "caution",
+        lines: [
+          "AI の確認ができませんでした。LLM のキーと「AI の下書き」の画面の記録を確かめ、少し待ってからやり直してください。",
+        ],
+      };
     case "chat_conversation_deleted":
       return {
         tone: "success",

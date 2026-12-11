@@ -20,6 +20,7 @@ const ADMIN_PAGES = [
   "/admin/ai-drafts",
   "/admin/ai-drafts/batch",
   "/admin/chats",
+  "/admin/interviews",
   "/admin/roster",
   "/admin/users",
   "/admin/account",
@@ -200,4 +201,22 @@ test("アクセシビリティ: 確認の画面（反映しない）", async ({ 
   await checkAccessibility(page);
   await dialog.getByRole("button", { name: "やめる" }).click();
   await expect(dialog).toHaveCount(0);
+});
+
+test("アクセシビリティ: AI インタビューの画面（設定と回答の一覧）", async ({
+  page,
+}) => {
+  await signInAsAdmin(page);
+  await page.goto("/admin/interviews");
+  // db/seed/sample-interviews.ts の、開いているインタビュー。
+  await page.getByRole("link", { name: /令和8年11月定例会 第1号/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "AI インタビュー"
+  );
+  await page.getByRole("link", { name: "すべて" }).click();
+  await expect(
+    page.getByRole("link", { name: /回答 #\d+/ }).first()
+  ).toBeVisible();
+  await waitForHydration(page);
+  await checkAccessibility(page);
 });

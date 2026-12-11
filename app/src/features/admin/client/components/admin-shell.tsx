@@ -19,6 +19,7 @@ type NavItem = {
     | "/admin/error-reports"
     | "/admin/ai-drafts"
     | "/admin/chats"
+    | "/admin/interviews"
     | "/admin/users"
     | "/admin/audit-logs";
   label: string;
@@ -39,6 +40,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/error-reports", label: "誤りの報告" },
   { href: "/admin/ai-drafts", label: "AI の下書き" },
   { href: "/admin/chats", label: "AI チャット" },
+  { href: "/admin/interviews", label: "AI インタビュー" },
   { href: "/admin/users", label: "管理者" },
   { href: "/admin/audit-logs", label: "操作の記録" },
 ];
@@ -93,6 +95,13 @@ export function AdminShell({
                       <span className="rounded-full bg-danger px-2 text-xs font-bold text-primary-ink">
                         {shell.pendingCandidates}
                         <span className="sr-only">件の判断待ち</span>
+                      </span>
+                    )}
+                  {item.href === "/admin/interviews" &&
+                    shell.pendingInterviewResponses > 0 && (
+                      <span className="rounded-full bg-danger px-2 text-xs font-bold text-primary-ink">
+                        {shell.pendingInterviewResponses}
+                        <span className="sr-only">件の確認待ち</span>
                       </span>
                     )}
                   {item.href === "/admin/error-reports" &&

@@ -50,6 +50,13 @@ export const AUDIT_LOG_ACTION_LABELS: Record<AuditLogAction, string> = {
   question_summary_ai_started: "AI に質問の要約の下書きを作らせた",
   question_summary_ai_imported: "AI の下書きを質問の要約に取り込んだ",
   chat_conversation_deleted: "AI チャットの会話を削除",
+  interview_opened: "AI インタビューを開く",
+  interview_closed: "AI インタビューを閉じる",
+  interview_response_included: "インタビューの回答をレポートに含める",
+  interview_response_excluded: "インタビューの回答をレポートに含めない",
+  interview_response_deleted: "インタビューの回答を削除",
+  interview_intake_stopped: "AI インタビューの受け付けを止める",
+  interview_intake_resumed: "AI インタビューの受け付けを再開",
 };
 
 /** 対象の種類の表示名。 */
@@ -65,4 +72,7 @@ export const AUDIT_LOG_TARGET_TYPE_LABELS: Record<AuditLogTargetType, string> =
     budget: "当初予算",
     question_summary: "質問の要約",
     ai_draft_batch: "AI の下書きのまとめての作成",
+    interview: "AI インタビュー",
+    interview_response: "インタビューの回答",
+    interview_intake: "AI インタビューの受け付け",
   };

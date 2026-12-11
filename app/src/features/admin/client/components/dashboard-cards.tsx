@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CircleAlert,
   FileText,
+  MessagesSquare,
   MessageSquareWarning,
   RefreshCw,
 } from "lucide-react";
@@ -21,7 +22,8 @@ function Card({
     | "/admin/changes"
     | "/admin/bills?status=draft"
     | "/admin/imports"
-    | "/admin/error-reports";
+    | "/admin/error-reports"
+    | "/admin/interviews";
   title: string;
   icon: ReactNode;
   /** 対応が要るときは、枠を目立たせる。 */
@@ -53,17 +55,19 @@ export function DashboardCards({
   pendingCandidates,
   drafts,
   openErrorReports,
+  pendingInterviewResponses,
   latestRun,
   now,
 }: {
   pendingCandidates: number;
   drafts: number;
   openErrorReports: number;
+  pendingInterviewResponses: number;
   latestRun: ImportRunView | null;
   now: Date;
 }) {
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       <Card
         href="/admin/changes"
         title="判断待ちの変更の候補"
@@ -106,6 +110,22 @@ export function DashboardCards({
         <span className="ml-1">件</span>
         <span className="block text-sm text-ink-muted">
           読んだ人から届いた、誤りの知らせ
+        </span>
+      </Card>
+      <Card
+        href="/admin/interviews"
+        title="確認待ちのインタビューの回答"
+        icon={<MessagesSquare aria-hidden="true" className="size-4" />}
+        attention={pendingInterviewResponses > 0}
+      >
+        <span
+          className={`text-3xl font-bold ${pendingInterviewResponses > 0 ? "text-danger" : ""}`}
+        >
+          {pendingInterviewResponses}
+        </span>
+        <span className="ml-1">件</span>
+        <span className="block text-sm text-ink-muted">
+          レポートに含めるかを、まだ決めていない回答
         </span>
       </Card>
       <Card
