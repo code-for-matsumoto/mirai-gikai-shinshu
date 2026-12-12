@@ -131,6 +131,35 @@ html.fonts-pending body {
 }
 
 /*
+ * 幅の広い画面（lg 以上）では、本家と同じく、本文と AI チャットを2列に並べる。
+ * チャットの欄（#site-chat-panel。site-chat.tsx）は画面の右に固定し、右端はヘッダーの
+ * カード（max-w-6xl）の右端にそろえる。本文の列とフッターの中身は、チャットの欄の分だけ
+ * 右を空け、左端をヘッダーのカードの左端にそろえる。欄がないページ（管理画面・プレビュー・
+ * キーがないとき）は、これまでどおり真ん中の1列。
+ * 幅の % は、本文の列では親の幅、固定した欄では画面の幅（スクロールバーを除く）なので、
+ * どちらもヘッダーと同じ位置になる。
+ */
+:root {
+  --site-chat-panel-width: 26rem;
+  --site-chat-gap: 1.5rem;
+}
+
+@media (min-width: 64rem) {
+  #site-chat-panel {
+    right: max(0.75rem, calc((100% - 72rem) / 2));
+  }
+
+  html:has(#site-chat-panel) .site-chat-offset {
+    margin-left: max(0.75rem, calc((100% - 72rem) / 2));
+    margin-right: calc(
+      max(0.75rem, calc((100% - 72rem) / 2)) +
+      var(--site-chat-panel-width) +
+      var(--site-chat-gap)
+    );
+  }
+}
+
+/*
  * AI チャットの会話の画面（<dialog>）を開いている間は、後ろのページを動かさない。
  * showModal だけでは、スマホ（とくに iPhone の Safari）で後ろのページがスクロールする。
  * 会話の欄の中のスクロールが、端で後ろのページに移らないようにもする（overscroll）。

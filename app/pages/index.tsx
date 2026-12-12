@@ -260,7 +260,8 @@ export default function HomePage({
   sessions,
 }: Props) {
   return (
-    <div className="space-y-14">
+    // 注目の議案のカードの解説を出し分けるので、ヘッダーの「くわしく」のスイッチを出す。
+    <div className="space-y-14" data-explanation-levels="">
       {/*
        * サイトの説明と、検索の入口。サイトの名前はヘッダーに出ているので、
        * h1 は読み上げにだけ出す（2026-12-12 に運営者が決めた）。

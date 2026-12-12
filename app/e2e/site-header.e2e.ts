@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./support/fixtures.ts";
 import { waitForHydration } from "./support/page-checks.ts";
 
-// ヘッダーの案内。スマホの幅ではメニューのボタン（アイコンだけ）で開閉し、PC の幅では並べて出す。
+// ヘッダーの案内。本家と同じく、どの幅でもメニューのボタン（アイコンだけ）で開閉する。
 
 const NAV_LABELS = [
   "定例会",
@@ -174,13 +174,36 @@ test.describe("スマホの幅", () => {
 });
 
 test.describe("PC の幅", () => {
-  test("案内を並べて出し、「メニュー」のボタンは出さない", async ({ page }) => {
+  test("本家と同じく、PC の幅でも「メニュー」のボタンで案内を開く", async ({
+    page,
+  }) => {
     await page.goto("/");
+    await waitForHydration(page);
     const nav = siteNav(page);
+    // 閉じている間は、案内のリンクを出さない。
+    await expect(menuButton(page)).toBeVisible();
+    await expect(nav.getByRole("link")).toHaveCount(0);
+
+    await menuButton(page).click();
     await expect(nav.getByRole("link")).toHaveText(NAV_LABELS);
-    await expect(menuButton(page)).toBeHidden();
+    // 開いた案内は、ヘッダーの右に寄せた細めのカードにする。
+    const banner = await page.getByRole("banner").boundingBox();
+    const list = await nav.locator("details ul").boundingBox();
+    if (!banner || !list) {
+      throw new Error("ヘッダーと案内の位置を取れませんでした。");
+    }
+    expect(list.width).toBeLessThan(400);
+    expect(list.x).toBeGreaterThan(banner.x + banner.width / 2);
 
     await nav.getByRole("link", { name: "当初予算" }).click();
     await expect(page).toHaveURL(/\/budgets$/);
+    await expect(nav.getByRole("link")).toHaveCount(0);
+  });
+
+  test("トップにも、解説の「くわしく」のスイッチを出す", async ({ page }) => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("banner").getByRole("checkbox", { name: "くわしく" })
+    ).toBeVisible();
   });
 });
