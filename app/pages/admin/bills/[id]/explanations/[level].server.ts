@@ -59,6 +59,7 @@ import {
   getPublicBillPath,
   getPublicPathsForBills,
 } from "#src/features/bills/shared/utils/public-bill-paths.ts";
+import { getPublicPathsForInterviews } from "#src/features/bill-interviews/shared/utils/interview-paths.ts";
 import GenerateExplanationDraft from "../../../../../workflows/generate-explanation-draft.ts";
 
 export type Props = InferProps<typeof loader>;
@@ -94,7 +95,10 @@ function editPath(billId: number, level: string): string {
   return `/admin/bills/${billId}/explanations/${level}`;
 }
 
-/** 公開ページのキャッシュを消す。議案が下書きなら、公開ページに出ていないので消さない。 */
+/**
+ * 公開ページのキャッシュを消す。議案が下書きなら、公開ページに出ていないので消さない。
+ * AI インタビューのページも消す（解説を非公開にしたら、すぐ 404 にするため）。
+ */
 async function purgeBillPages(
   billId: number,
   billPublished: boolean
@@ -103,7 +107,14 @@ async function purgeBillPages(
     return;
   }
   const sources = await findBillPathSources(db, [billId]);
-  await purgeCache({ paths: getPublicPathsForBills(sources) });
+  await purgeCache({
+    paths: [
+      ...new Set([
+        ...getPublicPathsForBills(sources),
+        ...getPublicPathsForInterviews(sources),
+      ]),
+    ],
+  });
 }
 
 export const loader = defineHandler(async (c) => {

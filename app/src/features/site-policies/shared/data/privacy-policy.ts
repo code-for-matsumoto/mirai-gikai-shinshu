@@ -6,6 +6,15 @@ import {
   CHAT_SESSION_HOURLY_LIMIT,
   MAX_CHAT_HISTORY_EXCHANGES,
 } from "#src/features/bill-chat/shared/utils/chat-settings.ts";
+import { INTERVIEW_STANCE_LABELS } from "#src/features/bill-interviews/shared/utils/interview-labels.ts";
+import {
+  INTERVIEW_REQUEST_RETENTION_DAYS,
+  INTERVIEW_SESSION_COOKIE_NAME,
+  INTERVIEW_SESSION_DAILY_LIMIT,
+  INTERVIEW_SESSION_DAILY_SUBMIT_LIMIT,
+  INTERVIEW_SESSION_HASH_RETENTION_HOURS,
+  INTERVIEW_SESSION_HOURLY_LIMIT,
+} from "#src/features/bill-interviews/shared/utils/interview-settings.ts";
 import { RESOLVED_REPORT_RETENTION_DAYS } from "#src/features/error-reports/shared/utils/error-report-settings.ts";
 import {
   ISSUES_URL,
@@ -25,7 +34,7 @@ import type { PolicyDocument } from "../types/policy-document.ts";
 export const PRIVACY_POLICY: PolicyDocument = {
   path: "/privacy",
   title: "プライバシーポリシー",
-  description: `${SITE_NAME}が扱う情報と、その使い方。アクセスの記録、誤りの報告、AI チャット、管理者のアカウント、これから作る機能で扱う予定の情報について。`,
+  description: `${SITE_NAME}が扱う情報と、その使い方。アクセスの記録、誤りの報告、AI チャット、AI インタビュー、管理者のアカウント、これから作る機能で扱う予定の情報について。`,
   summary: "このサイトが扱う情報と、その使い方",
   lead: [
     {
@@ -34,7 +43,7 @@ export const PRIVACY_POLICY: PolicyDocument = {
     },
     {
       type: "paragraph",
-      text: "いまのこのサイトでは、読む人に名前やメールアドレスを入力してもらうことはありません。このサイトのデータベースに保存する読む人の情報は、読む人が自分で送った誤りの報告（書いた文章と、報告したページの URL）と、AI チャットの会話（質問と答えの文章）と使った量だけです。ほかに、サイトを動かすしくみの上で、アクセスの記録が残ります。くわしくは下に書きます。",
+      text: "いまのこのサイトでは、読む人に名前やメールアドレスを入力してもらうことはありません。このサイトのデータベースに保存する読む人の情報は、読む人が自分で送った誤りの報告（書いた文章と、報告したページの URL）、AI チャットの会話（質問と答えの文章）、AI インタビューで「送る」を押した答えと、それぞれの使った量だけです。ほかに、サイトを動かすしくみの上で、アクセスの記録が残ります。くわしくは下に書きます。",
     },
   ],
   sections: [
@@ -104,7 +113,7 @@ export const PRIVACY_POLICY: PolicyDocument = {
             },
             {
               type: "paragraph",
-              text: "ただし、AI チャットで質問を送ったときだけ、質問の回数を数えるための Cookie を1つ発行します（下の「AI チャットで扱う情報」）。",
+              text: "ただし、AI チャットで質問を送ったときと、AI インタビューを始めたときだけ、回数を数えるための Cookie をそれぞれ1つ発行します（下の「AI チャットで扱う情報」と「AI インタビューで扱う情報」）。",
             },
             {
               type: "paragraph",
@@ -346,23 +355,145 @@ export const PRIVACY_POLICY: PolicyDocument = {
       ],
     },
     {
+      id: "ai-interview",
+      heading: "AI インタビューで扱う情報",
+      blocks: [
+        {
+          type: "paragraph",
+          text: "議案のページの「インタビューに答える」から、AI の質問に答えて、議案についての声を届けられます（運営者がインタビューを開いた議案だけ）。AI が1回に1つずつ、5〜8つの質問をし、最後に答えをまとめた要約を見せます。あなたは、要約を見てから「送る」か「やめる」を選びます。",
+        },
+        {
+          type: "paragraph",
+          text: "「送る」を押したときだけ、次の情報を、このサイトのデータベースに保存します。",
+        },
+        {
+          type: "list",
+          items: [
+            "AI の質問と、あなたの答えの文章",
+            "AI がまとめた要約の文章（あなたが見て、送ったもの）",
+            `立場（選んだときだけ。「${Object.values(INTERVIEW_STANCE_LABELS).join("」「")}」から選びます）`,
+            "どの議案のインタビューか、受け付けた日時、始める前に示した説明の版",
+          ],
+        },
+        {
+          type: "paragraph",
+          text: "「やめる」を押したときや、途中でページを離れたときは、答えの文章を保存しません。",
+        },
+        {
+          type: "paragraph",
+          text: "名前・住所・電話番号・メールアドレスなどの連絡先は、たずねません。答えた人の IP アドレス・ブラウザの種類・どのページから来たか（リファラ）・Cookie の値は、答えと一緒に保存しません（2026-12-11 に運営者が決めた）。",
+        },
+        {
+          type: "paragraph",
+          text: "答えに、名前・住所・電話番号・メールアドレス・勤め先など、あなたやほかの人がだれか分かることを書かないでください。",
+        },
+      ],
+      subsections: [
+        {
+          heading:
+            "使いみちと、公開するもの・しないもの（2026-12-11 に運営者が決めた）",
+          blocks: [
+            {
+              type: "list",
+              items: [
+                "集めた答えをまとめたレポートを、このサイトで公開します。レポートは、議員・会派・政党・県民のだれでも参考にできます。議員や政党が、政治活動の参考にすることも含みます。",
+                "特定の議員・会派・政党だけに、答えやレポートを渡すことはしません。",
+                "1人ずつの答え（対話の文章と要約）は、公開しません。レポートに、答えの文章をそのまま載せることもしません。",
+                "答えを読むのは、管理画面にログインできる運営者（管理者）だけです。管理者は、答えを1件ずつ読んで、レポートの材料に含めるかを決めます。",
+                "受け付けたあと、AI が、個人の情報・誹謗中傷・議案と関係のない内容が含まれていないかを確かめ、疑いがあれば印を付けます。印は、管理者が判断するための手がかりで、印だけで答えを消したり公開したりはしません。",
+                "このサイトから、答えを AI の学習のために渡すことはしません。",
+                "答えの文章は、エラーの記録や外部の監視サービスには出しません。",
+              ],
+            },
+            {
+              type: "paragraph",
+              text: "レポートを作って公開するしくみは、これから作ります。レポートは、管理者がボタンを押したときだけ作り、公開する前に運営者が読んで確かめます。",
+            },
+          ],
+        },
+        {
+          heading: "AI の会社に送るもの",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "次の質問と要約を作るために、それまでの質問と答えを、Cloudflare の AI Gateway を通して、AI のサービスを提供する Anthropic, PBC に送ります。あわせて、その議案のこのサイトの解説と、運営者が決めた「聞きたいこと」と「質問の柱」を送ります。「送る」を押したあとは、上の確かめのために、質問・答え・要約を送ります。",
+            },
+            {
+              type: "paragraph",
+              text: "AI Gateway には、送った文章と AI の文章を記録しない設定で送ります（使った量などの数は記録されます）。",
+            },
+            {
+              type: "paragraph",
+              text: [
+                "Anthropic が、送られた文章をどう扱うか（どれだけの期間持つか、AI の学習に使うか）は、Anthropic の規約と、運営者の契約の設定によって決まります。",
+                {
+                  text: "Anthropic のプライバシーポリシー",
+                  href: "https://www.anthropic.com/legal/privacy",
+                },
+                "もあわせて見てください。運営者の設定を確かめて、ここに書き足します。",
+              ],
+              tentative: true,
+            },
+          ],
+        },
+        {
+          heading: "保存する期間と、取り消し",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "「送る」を押した答えを保存する期間は、決めていません（2026-12-11 に運営者が決めた）。個人の情報が書かれていた答えなど、運営者が残すべきでないと判断した答えは、管理者が1件ずつ消します。",
+            },
+            {
+              type: "paragraph",
+              text: "名前や連絡先を受け取らないので、送ったあとは、どの答えがあなたのものか、運営者は見分けられません。そのため、送ったあとに取り消したり、消してもらったりすることはできません。始める前の画面でも、このことを示し、同意してもらってから始めます。",
+            },
+            {
+              type: "paragraph",
+              text: `答えの文章とは別に、使った量の記録（どの議案か、日時、質問・要約などの種類、AI が使った量（トークンの数）と費用の目安、結果）を残します。この記録に答えの文章は入れません。記録は${INTERVIEW_REQUEST_RETENTION_DAYS}日たったら消し、回数を数えるための目印（Cookie の値のハッシュ）は${INTERVIEW_SESSION_HASH_RETENTION_HOURS}時間たったら消します。`,
+            },
+          ],
+        },
+        {
+          heading: "回数を数えるための Cookie",
+          blocks: [
+            {
+              type: "paragraph",
+              text: `インタビューを始めたときに、「${INTERVIEW_SESSION_COOKIE_NAME}」という名前の Cookie を1つ発行します。中身はランダムな文字の並びで、名前とは結びつけていません。1人あたりの回数の上限（質問と要約は1時間に${INTERVIEW_SESSION_HOURLY_LIMIT}回・24時間に${INTERVIEW_SESSION_DAILY_LIMIT}回、「送る」は24時間に${INTERVIEW_SESSION_DAILY_SUBMIT_LIMIT}回）を数えるためだけに使います。保存した答えとは結びつけません。`,
+            },
+            {
+              type: "paragraph",
+              text: "この Cookie は、インタビューの送り先にだけ送られ、ほかのページを開いたときには送られません。有効な期間は1日です。",
+            },
+            {
+              type: "paragraph",
+              text: "このほか、サイト全体で、短い時間と1日に受け付ける回数と、1日の費用に上限を設けています。上限に達すると、時間をおいて試すよう表示します。",
+            },
+          ],
+        },
+        {
+          heading: "画面の対話",
+          blocks: [
+            {
+              type: "paragraph",
+              text: "「送る」を押すまでの対話は、ブラウザに開いているそのページの中にだけあります（ブラウザの保存領域や Cookie には残しません）。ページを離れたり読み込み直したりすると消えます。",
+            },
+          ],
+        },
+      ],
+    },
+    {
       id: "planned",
       heading: "これから作る機能で扱う予定の情報",
       blocks: [
         {
           type: "paragraph",
-          text: "次の機能を作る予定です。どれも、まだ動いていません。それぞれの機能を始める前に、何を集め、何に使い、どこに送り、いつまで持つかを、このページに書き足します。書き足す前に、情報を集め始めることはしません。",
+          text: "次の機能を作る予定です。まだ動いていません。機能を始める前に、何を集め、何に使い、どこに送り、いつまで持つかを、このページに書き足します。書き足す前に、情報を集め始めることはしません。",
         },
         {
           type: "list",
           items: [
-            "AI インタビュー: 議案について、AI が聞き手になって意見をたずねる機能です。何を保存し、どう使うかは、作るときに決めてここに書きます。",
             "利用状況の計測: どのページがどれくらい読まれているかを知るための計測です。方法は決まっていません。",
           ],
-        },
-        {
-          type: "paragraph",
-          text: "AI インタビューの本文は、エラーの記録や外部の監視サービスに出しません。",
         },
       ],
     },
@@ -374,7 +505,7 @@ export const PRIVACY_POLICY: PolicyDocument = {
           type: "list",
           items: [
             "扱う情報は、このページに書いた目的のためだけに使います。",
-            "法律で求められたときを除いて、本人の同意なく、ほかの人や会社に渡しません。ただし、このページに書いた、サイトを動かすために使うサービス（Cloudflare、AI チャットの答えを作る Anthropic など）が扱う分は除きます。",
+            "法律で求められたときを除いて、本人の同意なく、ほかの人や会社に渡しません。ただし、このページに書いた、サイトを動かすために使うサービス（Cloudflare、AI チャットの答えと AI インタビューの質問・要約を作る Anthropic など）が扱う分は除きます。",
             "請願・陳情を出した人の名前と住所は、保存も表示もしません。",
           ],
         },

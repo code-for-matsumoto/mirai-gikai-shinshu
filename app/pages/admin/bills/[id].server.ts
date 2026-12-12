@@ -53,6 +53,7 @@ import {
   findCorrectionsByBillId,
 } from "#src/features/corrections/server/repositories/correction-repository.ts";
 import { correctionFormSchema } from "#src/features/corrections/shared/utils/correction-form.ts";
+import { getPublicPathsForInterviews } from "#src/features/bill-interviews/shared/utils/interview-paths.ts";
 import { getPublicPathsForCorrection } from "#src/features/corrections/shared/utils/public-correction-paths.ts";
 import {
   findThemes,
@@ -72,10 +73,20 @@ function billIdOf(c: { req: { param: () => unknown } }): number | null {
   return parsed.success ? parsed.data : null;
 }
 
-/** 公開ページのキャッシュを消す。下書きの議案は公開ページに出ていないので消さない。 */
+/**
+ * 公開ページのキャッシュを消す。下書きの議案は公開ページに出ていないので消さない。
+ * AI インタビューのページも消す（議案を非公開にしたら、すぐ 404 にするため）。
+ */
 async function purgeBillPages(billId: number): Promise<void> {
   const sources = await findBillPathSources(db, [billId]);
-  await purgeCache({ paths: getPublicPathsForBills(sources) });
+  await purgeCache({
+    paths: [
+      ...new Set([
+        ...getPublicPathsForBills(sources),
+        ...getPublicPathsForInterviews(sources),
+      ]),
+    ],
+  });
 }
 
 export const loader = defineHandler(async (c) => {

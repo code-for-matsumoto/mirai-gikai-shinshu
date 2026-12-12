@@ -11,6 +11,7 @@ import { seedSampleRoster } from "./seed/sample-roster.ts";
 import { seedSampleExplanations } from "./seed/sample-explanations.ts";
 import { seedSampleChats } from "./seed/sample-chats.ts";
 import { seedSampleErrorReports } from "./seed/sample-error-reports.ts";
+import { seedSampleInterviews } from "./seed/sample-interviews.ts";
 import { seedSampleThemes } from "./seed/sample-themes.ts";
 
 /**
@@ -32,6 +33,8 @@ export default defineSeed<{
   await seedSampleErrorReports(db, LOCAL_ADMIN);
   // AI チャットの会話の見本（db/seed/sample-chats.ts）。
   await seedSampleChats(db);
+  // AI インタビューと回答の見本（db/seed/sample-interviews.ts）。解説の見本のあとに入れる。
+  await seedSampleInterviews(db, LOCAL_ADMIN);
   // テーマの付与と注目の議案の見本（db/seed/sample-themes.ts）。
   await seedSampleThemes(db);
   // 見本の当初予算（db/seed/sample-budgets.ts）。数字は架空のもの。

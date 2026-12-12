@@ -65,7 +65,7 @@ export const DISCLAIMER: PolicyDocument = {
     },
     {
       id: "ai",
-      heading: "AI を使って書いた解説と、AI チャットの答え",
+      heading: "AI を使って書いた解説と、AI チャット・AI インタビュー",
       blocks: [
         {
           type: "paragraph",
@@ -78,6 +78,10 @@ export const DISCLAIMER: PolicyDocument = {
         {
           type: "paragraph",
           text: "AI チャットの答えは、このサイトの解説や、運営者の意見ではありません。AI チャットは、議案への賛否や、議員・会派・政党・知事への評価をしません。",
+        },
+        {
+          type: "paragraph",
+          text: "AI インタビューの質問と要約も、AI がその場で作ります。質問は、運営者が決めた「聞きたいこと」と「質問の柱」に沿って作りますが、運営者の意見ではありません。要約が、あなたの答えとちがうことがあります。送る前に要約を読み、ちがうときは「やめる」を選んでください。",
         },
       ],
     },

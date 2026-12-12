@@ -20,6 +20,7 @@ import { createSiteFetcher } from "#src/features/assembly-site/server/services/s
 import { deleteOldRateLimits } from "#src/features/auth/server/repositories/rate-limit-repository.ts";
 import { pruneAiDraftSourceTexts } from "#src/features/ai-drafts/server/services/prune-ai-draft-source-texts.ts";
 import { pruneChatRequests } from "#src/features/bill-chat/server/services/prune-chat-requests.ts";
+import { pruneInterviewRequests } from "#src/features/bill-interviews/server/services/prune-interview-requests.ts";
 import { pruneErrorReports } from "#src/features/error-reports/server/services/prune-error-reports.ts";
 import { pruneQuestionSummaryDrafts } from "#src/features/question-summaries/server/services/prune-question-summary-drafts.ts";
 
@@ -167,6 +168,18 @@ export default defineWorkflow({
           // 消せなくても取り込みには関係しないので、実行は失敗にしない（次の実行で消す）。
           console.error(
             "AI チャットの古い記録を片づけられなかった",
+            error instanceof Error ? error.name : typeof error
+          );
+          return null;
+        }
+      });
+      await step.do("AI インタビューの古い記録を片づける", async () => {
+        try {
+          return await pruneInterviewRequests(db, new Date());
+        } catch (error) {
+          // 消せなくても取り込みには関係しないので、実行は失敗にしない（次の実行で消す）。
+          console.error(
+            "AI インタビューの古い記録を片づけられなかった",
             error instanceof Error ? error.name : typeof error
           );
           return null;
