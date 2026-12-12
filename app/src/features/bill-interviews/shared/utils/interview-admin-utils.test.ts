@@ -140,6 +140,7 @@ describe("AI インタビューの管理画面と API の小さな関数", () =>
     expect(getPublicPathsForInterviews([SOURCE, SOURCE])).toEqual([
       "/sessions/2026-11-regular/bills/governor-1",
       "/sessions/2026-11-regular/bills/governor-1/interview",
+      "/sessions/2026-11-regular/bills/governor-1/interview/report",
     ]);
   });
 

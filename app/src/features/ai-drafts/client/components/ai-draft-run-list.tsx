@@ -23,6 +23,8 @@ function StatusIcon({ status }: { status: AiDraftRunView["status"] }) {
 export type AiDraftRunListItem = AiDraftRunView & {
   /** すべての実行の一覧で、どの議案（質問の要約）の実行かを出す。 */
   target?: { href: RouteUrl; label: string };
+  /** 渡したものの名前（既定は「出典」。インタビューのレポートは「材料の回答」）。 */
+  sourceLabel?: string;
 };
 
 /** AI の下書きの実行の記録（新しい順）。使った量と、おおよその費用を出す。 */
@@ -75,7 +77,9 @@ export function AiDraftRunList({
               <dd className="break-all">{run.modelId}</dd>
             </div>
             <div>
-              <dt className="text-xs text-ink-muted">出典</dt>
+              <dt className="text-xs text-ink-muted">
+                {run.sourceLabel ?? "出典"}
+              </dt>
               <dd>
                 {run.sourceCount}件・
                 {run.sourceTextLength.toLocaleString("ja-JP")}字

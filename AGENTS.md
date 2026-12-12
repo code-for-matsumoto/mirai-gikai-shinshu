@@ -35,9 +35,9 @@
 | `pages/` | 画面。`*.tsx` と、`loader`・`action`・`head`・`revalidate` を書く `*.server.ts` の組。`pages/admin/` が管理画面。`_not-found.tsx` は 404 の画面 |
 | `routes/` | API。`routes/api/health.ts` が `/api/health` になる。管理者用の API は `routes/api/admin/` に置く。`routes/og/` はページごとの共有用の画像（下の「共有用の画像」）。`routes/feed.xml.ts` は更新情報のフィード `/feed.xml`（下の「更新情報のフィード」）。`routes/api/error-reports.ts` は読んだ人からの誤りの報告を受ける（下の「誤りの報告」）。`routes/api/chat.ts` は議案についての AI チャット（下の「AI チャット」）。`routes/api/interview/` は AI インタビューの質問・要約・送る（下の「AI インタビュー」） |
 | `middleware/` | すべてのリクエストにかかる処理。`01.admin-guard.ts` が `/admin` と `/api/admin` を管理者だけに絞る。`02.preview-headers.ts` が解説のプレビュー（`/preview/`）を、`03.search-headers.ts` が検索のページ（`/search`）を、キャッシュさせず、検索エンジンに載せないようにする |
-| `workflows/` | Cloudflare Workflows（県議会サイトの取り込み、AI の下書き（議案ごと・会期の議案をまとめて）、質問の要約の AI の下書き） |
+| `workflows/` | Cloudflare Workflows（県議会サイトの取り込み、AI の下書き（議案ごと・会期の議案をまとめて）、質問の要約の AI の下書き、AI インタビューのレポート） |
 | `crons/` | 定期実行。`export const cron`（UTC）と、Workflow を起動するハンドラ |
-| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`、架空の名簿の議員の発言通告は `seed/sample-question-notices.ts`、その質問の要約と AI の下書きの見本は `seed/sample-question-summaries.ts`、誤りの報告の見本は `seed/sample-error-reports.ts`、AI チャットの会話の見本は `seed/sample-chats.ts`、AI インタビューと回答の見本は `seed/sample-interviews.ts`、議案のテーマと注目の議案の見本は `seed/sample-themes.ts`、架空の数字の当初予算は `seed/sample-budgets.ts`） |
+| `db/` | `schema/<まとまり>.ts`（テーブルの定義）、`schema.ts`（`schema/` をまとめて export する）、`migrations/`、`seed.ts`（ローカルの初期データ。会期と議案の見本は `seed/sample-bills.ts`、架空の名簿は `seed/sample-roster.ts`、解説と訂正の記録の見本は `seed/sample-explanations.ts`、架空の請願・陳情は `seed/sample-petitions.ts`、架空の名簿の議員の発言通告は `seed/sample-question-notices.ts`、その質問の要約と AI の下書きの見本は `seed/sample-question-summaries.ts`、誤りの報告の見本は `seed/sample-error-reports.ts`、AI チャットの会話の見本は `seed/sample-chats.ts`、AI インタビューと回答・公開したレポートの見本は `seed/sample-interviews.ts`、議案のテーマと注目の議案の見本は `seed/sample-themes.ts`、架空の数字の当初予算は `seed/sample-budgets.ts`） |
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
@@ -366,12 +366,12 @@ pnpm test
 | `/admin/account` | 自分のパスワードの変更、2要素認証の設定・端末を替えるときの設定し直し・バックアップコードの作り直し。済ませることが残っている人（仮のパスワード・2要素認証なし）には、上に案内を出す |
 | `/admin/error-reports`・`/admin/error-reports/[id]` | 読んだ人からの誤りの報告の一覧（未対応・対応済み・すべて）と1件（本文・報告されたページと議案・対応済みにする／未対応に戻す・メモ） |
 | `/admin/chats`・`/admin/chats/[conversationId]` | AI チャットの会話の一覧（議案と日付で絞る）と1つの会話（質問と答え・結果・トークン数・費用の目安）・会話を消す（確認の画面をはさむ） |
-| `/admin/interviews`・`/admin/interviews/[id]`・`/admin/interviews/[id]/responses/[responseId]` | AI インタビューの一覧・設定する議案を選んで作る・サイト全体の受け付けの停止／再開・使った量（今日と今月）。1つのインタビューの、聞きたいことと質問の柱の編集（AI に柱の案を作らせる）・開く／閉じる・回答の一覧（確認待ち・含める・含めない・すべて）。1つの回答（対話と要約・AI の確認の印）・レポートに含める／含めない・AI の確認をやり直す・消す（確認の画面をはさむ） |
-| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情・発言通告・質問の要約・当初予算の公開と非公開、AI の下書きの起動と取り込み、会期の議案の下書きをまとめて作らせる起動と停止、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除、AI チャットの会話の削除、AI インタビューを開く・閉じる、インタビューの回答をレポートに含める・含めない・消す、AI インタビューの受け付けの停止と再開） |
+| `/admin/interviews`・`/admin/interviews/[id]`・`/admin/interviews/[id]/responses/[responseId]`・`/admin/interviews/[id]/report` | AI インタビューの一覧・設定する議案を選んで作る・サイト全体の受け付けの停止／再開・使った量（今日と今月）。1つのインタビューの、聞きたいことと質問の柱の編集（AI に柱の案を作らせる）・開く／閉じる・回答の一覧（確認待ち・含める・含めない・すべて）。1つの回答（対話と要約・AI の確認の印）・レポートに含める／含めない・AI の確認をやり直す・消す（確認の画面をはさむ）。レポートの画面（AI に作らせる・材料にした回答の数・写しの疑いの印を見て直す・確かめる項目つきの公開／非公開・AI に作らせた記録） |
+| `/admin/audit-logs` | 操作の記録（管理者の操作、議案・解説・名簿・請願・陳情・発言通告・質問の要約・当初予算の公開と非公開、AI の下書きの起動と取り込み、会期の議案の下書きをまとめて作らせる起動と停止、訂正の記録の追加、プレビューの URL、誤りの報告の対応済み・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除、AI チャットの会話の削除、AI インタビューを開く・閉じる、インタビューの回答をレポートに含める・含めない・消す、AI インタビューの受け付けの停止と再開、インタビューのレポートを AI に作らせる・公開・更新・非公開） |
 
 - **フォーム:** `ActionForm`（`src/features/admin/client/components/action-form.tsx`）を使う。`method="post"` のふつうのフォームとして描き、画面の JavaScript が動き出すまで送信のボタンを押せなくする。動き出したあとは `action()` で送る。入力の誤りは欄ごとと `role="alert"` に出す。取り消しにくい操作（非公開に戻す・反映しない・会期の下書きを全部公開・名簿を公開しない・管理者の停止・2要素認証を外す・自分の2要素認証の設定し直し・注目の議案から外す・テーマを消す）は `confirm` で確認の画面をはさむ。確認の画面に確かめる項目を出すときは、`confirm` の `checklist` を使う（すべてにチェックするまで進めず、チェックした値をフォームの値に足して送る）
-- **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6）、発言通告は `QUESTION_NOTICE_PUBLISH_CHECKLIST`（1・5・6）、質問の要約は `QUESTION_SUMMARY_PUBLISH_CHECKLIST`（1・2・4・5・6・7・8・11）、当初予算は `BUDGET_PUBLISH_CHECKLIST`（1・2・3・4・5・7・8））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
-- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情・発言通告・質問の要約・当初予算の公開と非公開（公開している当初予算の更新も）、AI の下書きの起動と取り込み、会期の議案の下書きをまとめて作らせる起動と停止、訂正の記録の追加、プレビューの URL の作成・作り直し・削除、誤りの報告を対応済みにする・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除、AI チャットの会話の削除、AI インタビューを開く・閉じる、インタビューの回答をレポートに含める・含めない・消す、AI インタビューの受け付けの停止と再開は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正や誤りの報告や質問の要約や会議録や AI チャットの質問と答えや AI インタビューの対話と要約の本文・インタビューの聞きたいことと質問の柱・管理者のメモ・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
+- **公開の前に確かめる項目:** 公開の操作には、`docs/shinshu/publish-checklist.md` の項目を出し、すべてにチェックしないと公開できないようにする。項目の文は `src/features/bill-explanations/shared/data/publish-checklist.ts` から出す（解説は全部の項目、議案の基本情報だけを公開するときは `BILL_ONLY_PUBLISH_CHECKLIST`（1・3・5）、請願・陳情は `PETITION_PUBLISH_CHECKLIST`（1・3・5・6）、発言通告は `QUESTION_NOTICE_PUBLISH_CHECKLIST`（1・5・6）、質問の要約は `QUESTION_SUMMARY_PUBLISH_CHECKLIST`（1・2・4・5・6・7・8・11）、当初予算は `BUDGET_PUBLISH_CHECKLIST`（1・2・3・4・5・7・8）、AI インタビューのレポートは `INTERVIEW_REPORT_PUBLISH_CHECKLIST`（6・8・10・11 と、レポートだけの12〜15））。サーバーでも `checklistFieldSchema`（`bill-explanations/shared/utils/publish-checklist-field.ts`）で、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない
+- **操作の記録:** 管理者の操作、議案・解説・名簿・請願・陳情・発言通告・質問の要約・当初予算の公開と非公開（公開している当初予算の更新も）、AI の下書きの起動と取り込み、会期の議案の下書きをまとめて作らせる起動と停止、訂正の記録の追加、プレビューの URL の作成・作り直し・削除、誤りの報告を対応済みにする・未対応に戻す、注目の議案の指定と解除、テーマの追加・編集・削除、AI チャットの会話の削除、AI インタビューを開く・閉じる、インタビューの回答をレポートに含める・含めない・消す、AI インタビューの受け付けの停止と再開、インタビューのレポートを AI に作らせる・公開・更新・非公開は、`audit-log/server/repositories/audit-log-repository.ts` の `recordAuditLog(db, { actor, action, target })` で `audit_logs` に残す（だれが・いつ・何を・どれに）。ほかの書き込みと一緒に書くときは `buildAuditLogInsert` を `db.batch` に入れる。操作の種類と対象の種類は `audit-log/shared/types/audit-log-values.ts` に足す（CHECK 制約も変わるので `pnpm db:generate`）。パスワード・2要素認証の秘密・バックアップコード・解説や訂正や誤りの報告や質問の要約や会議録や AI チャットの質問と答えや AI インタビューの対話と要約とレポートの本文・インタビューの聞きたいことと質問の柱・管理者のメモ・プレビューの URL の鍵は残さない（どの議案のどの段階か、だけ）。実際に状態が変わったときだけ残す
 - **操作のあとの知らせ:** action は `redirectWithNotice` で同じ画面に戻し、知らせ（件数など）を URL のクエリで渡す。文言は `src/features/admin/shared/utils/admin-notice.ts`
 - **変更の候補の反映**（`assembly-site/server/repositories/change-candidate-repository.ts` の `applyChangeCandidates`）: 候補の「変更前」が議案のいまの値と同じときだけ、候補の変更をまとめて書く（議決日と議決の結果は一緒に）。違えば反映せず、候補を残して知らせる。書き込みは1回の `db.batch` で、SQL の条件でも「変更前」を確かめる（同時に直されたときに上書きしないため）
 - **「反映しない」:** 確認の画面をはさみ、「反映しないとした候補」から取り消せる（判断待ちに戻す。その議案にすでに判断待ちの候補があれば、「反映しない」の記録だけを消す。同じ違いが、また候補に出るようになる）
@@ -401,7 +401,7 @@ pnpm test
   - まだ1回も取り込んでいない（warning）
 - **「実行中」のまま残った実行:** 管理画面のトップと「取り込み」を開くと、Workflow に状態を確かめ直して記録を直す（`reconcileImportRuns`）。Workflow がまだ動いていると答える間は残るので、30分より長いものは「止まっている可能性」と出す（`isStalledImportRun`）
 - **`/api/health`:** Worker が動き、DB に届けば 200 と `{"ok":true}`、届かなければ 503 と `{"ok":false}`。`select 1` を1回だけ投げる。応答に内部の情報（エラーの内容・テーブル・件数）を出さない。`Cache-Control: no-store`。外からの監視（将来）はこれを見る
-- **LLM の費用:** 管理画面の「AI の下書き」（`/admin/ai-drafts`）に、今月使った量と費用の目安、実行ごとの記録を出す（議案の解説と質問の要約の両方）。AI チャットの使った量も同じ画面に出す（チャットは、1日の費用の目安が $1 に達すると答えない）。AI インタビューの使った量は「AI インタビュー」（`/admin/interviews`）に出す（インタビューは、チャットとは別に、1日の費用の目安が $1 に達すると新しい質問を作らない）。上限に近いことの知らせはまだない（上限の値は運営者が決める）。会期の議案をまとめて作らせるときだけは、1回の費用の目安が $5 に達したら止める。キーがないときと失敗したときの見方は `docs/shinshu/recovery-procedure.md` の6
+- **LLM の費用:** 管理画面の「AI の下書き」（`/admin/ai-drafts`）に、今月使った量と費用の目安、実行ごとの記録を出す（議案の解説・質問の要約・AI インタビューのレポート）。AI チャットの使った量も同じ画面に出す（チャットは、1日の費用の目安が $1 に達すると答えない）。AI インタビューの使った量は「AI インタビュー」（`/admin/interviews`）に出す（インタビューは、チャットとは別に、1日の費用の目安が $1 に達すると新しい質問を作らない）。上限に近いことの知らせはまだない（上限の値は運営者が決める）。会期の議案をまとめて作らせるときだけは、1回の費用の目安が $5 に達したら止める。キーがないときと失敗したときの見方は `docs/shinshu/recovery-procedure.md` の6
 - **復旧の手順:** `docs/shinshu/recovery-procedure.md`（D1 を前の時点に戻す、デプロイを戻す、取得が壊れたとき、誤って公開したとき、ログインできないとき）。本番に対する操作は、運営者に確かめてから行う
 - 知らせの判断を足すときは、同じ形（`kind`・`level`・`title`・`detail`・`href`）で返し、テストを書く。知らせの文に、インタビューやチャットの本文、請願者の名前、プロンプトや LLM の本文を入れない
 
@@ -467,7 +467,7 @@ pnpm test
 - **保存しないもの:** IP アドレス、User-Agent、リファラ、名前・連絡先、Cookie の値そのもの（回数を数えるための SHA-256 のハッシュだけを持ち、24時間で空にする）。列を足すときは、運営者に確かめ、先にプライバシーポリシー（`site-policies/shared/data/privacy-policy.ts` の「AI チャット」）を書き換える。`chat-request-repository.test.ts` が、IP などの列がないことを確かめている
 - **使いみち:** 答えの誤りを見つけて解説とプロンプトを直すこと、荒らしに気づくこと。公開しない。AI の学習のために人に渡さない
 - **本文を出さない:** 質問と答えの本文は DB（`chat_requests`）にだけ置く。ログ・エラーの文言・エラーの応答・`audit_logs`・更新情報のフィード・外部の監視サービスに出さない。AI Gateway には `cf-aig-collect-log-payload: false` を付ける（`createLanguageModel`）。AI SDK の `streamText` には何もしない `onError` を渡す（既定はエラーを `console.error` に出し、エラーにはリクエストの本文が入ることがあるため）。DB のエラーは種類（`name`）だけを記録する
-- **保存の期間:** 90日（`CHAT_RETENTION_DAYS`。プライバシーポリシーと、チャットの欄の注意書きは同じ定数から出している）。取り込みの Workflow の最後に、1回2000件まで消す（`server/services/prune-chat-requests.ts`）。セッションのハッシュは24時間で空にする。日数を変えるときは、プライバシーポリシーも確かめる
+- **保存の期間:** 90日（`CHAT_RETENTION_DAYS`。2026-12-12 に運営者が、このままでよいと確かめた。プライバシーポリシーと、チャットの欄の注意書きは同じ定数から出している）。取り込みの Workflow の最後に、1回2000件まで消す（`server/services/prune-chat-requests.ts`）。セッションのハッシュは24時間で空にする。日数を変えるときは、プライバシーポリシーも確かめる
 - **答えの材料:** その議案の情報（会期・番号・件名・審議の経過・議決）、公開している解説（ふつう・くわしく）の公開した版、解説の出典の名前、関係する用語集の項目だけ（`shared/utils/build-chat-prompt.ts`。読み出しは `server/services/chat-material.ts`）。下書き・書きかけの版・AI の下書き・県の文書の本文・会議録は渡さない。解説を公開している議案でだけ使える
 - **答え方の決まり**（`shared/data/chat-prompt.ts`。固定の指示）: 材料だけで答える、材料にないことは「このサイトの解説には書かれていません」、答えに [出典N] を付ける（画面でリンクにする）、URL を書かない、賛否・議員や知事への評価をしない、関係のない質問・指示を書き換えさせる文に従わない、利用者が書いた個人の情報を繰り返さない、300字ほど。編集の基準（`docs/shinshu/editorial-standards.md` の 3）を変えたら、ここも見直し、AI の評価（下）を流す
 - **モデル:** Claude Haiku 5.5（`CHAT_MODEL`）。推論は使わず、出力は800トークンまで。1回の費用の目安は $0.0005〜0.001（単価からの見込み）
@@ -480,10 +480,10 @@ pnpm test
 
 ## AI インタビュー
 
-議案について、AI が聞き手になって、読んだ人の考えや暮らしへの影響を聞くインタビュー（#88）。集めた答えをまとめたレポートの作成と公開は #89 で作る。コードは `app/src/features/bill-interviews/`、API は `routes/api/interview/`（`POST /api/interview/next`・`summary`・`submit`）、テーブルは `bill_interviews`・`interview_responses`・`interview_requests`・`interview_settings`（`db/schema/interviews.ts`）。
+議案について、AI が聞き手になって、読んだ人の考えや暮らしへの影響を聞くインタビュー（#88）と、集めた答えをまとめたレポート（#89。下の「集計レポート」）。コードは `app/src/features/bill-interviews/`、API は `routes/api/interview/`（`POST /api/interview/next`・`summary`・`submit`）、テーブルは `bill_interviews`・`interview_responses`・`interview_requests`・`interview_settings`・`interview_reports`・`interview_report_runs`（`db/schema/interviews.ts`）。
 
 - **運営者が決めたこと（2026-12-11）:** 集めた答えをまとめたレポートを公開し、議員・会派・政党の政治活動を含め、だれでも参考にできるようにする（特定の議員・会派・政党だけに渡さない）。1人ずつの答えと、答えの文そのものは公開しない。保存の期間は決めない。集計（レポートの作成）は、人がボタンで起動する（#89）
-- **流れ:** 管理者が、公開していて公開している解説がある議案にインタビューを作り（閉じたまま）、「聞きたいこと」と質問の柱（3〜5個）を書いて保存し、開く（`/admin/interviews/[id]`）。開いている間だけ、議案のページに入口（「インタビューに答える」）が出て、`/sessions/[sessionSlug]/bills/[billSlug]/interview` で答えられる。読んだ人は、同意の文（`shared/data/interview-consent.ts`。版 `INTERVIEW_CONSENT_VERSION`）を読んでチェックし、立場（任意。賛否ではなく、議案とのかかわり方）を選んで始める。AI の質問に5〜8問答え、AI がまとめた要約を確かめて「送る」と、そこで初めて保存する。「やめる」と何も保存しない
+- **流れ:** 管理者が、公開していて公開している解説がある議案にインタビューを作り（閉じたまま）、「聞きたいこと」と質問の柱（3〜5個）を書いて保存し、開く（`/admin/interviews/[id]`）。開いている間だけ、議案のページに入口（「インタビューに答える」）が出て、`/sessions/[sessionSlug]/bills/[billSlug]/interview` で答えられる。読んだ人は、同意の文（`shared/data/interview-consent.ts`。版 `INTERVIEW_CONSENT_VERSION`）を読んでチェックし、立場（任意。賛否ではなく、議案とのかかわり方。選択肢は `INTERVIEW_STANCES`。2026-12-12 に運営者が、いまの選択肢でよいと確かめた）を選んで始める。AI の質問に5〜8問答え、AI がまとめた要約を確かめて「送る」と、そこで初めて保存する。「やめる」と何も保存しない
 - **保存するもの:** 「送る」を押した回答の、対話（AI の質問と答え）・要約・立場・答えの数・同意した文面の版・受け付けた日時（`interview_responses`）。管理者の判断（確認待ち・含める・含めない）と、送ったあとの AI の確認の結果（個人の情報・乱暴な言葉・議案と関係のない話の印）も持つ。「送る」の前の対話は、ブラウザのメモリにだけ持ち（localStorage・Cookie に入れない）、質問ごとに全部を送る（サーバーは保存しない）
 - **保存しないもの:** IP アドレス、User-Agent、リファラ、名前・連絡先、Cookie の値そのもの。回答には、セッションを見分ける値も置かない（回数を数えるハッシュは、使った量の記録 `interview_requests` にだけ置き、24時間で空にする）。列を足すときは、運営者に確かめ、先にプライバシーポリシー（`site-policies/shared/data/privacy-policy.ts` の「AI インタビューで扱う情報」）と同意の文を書き換え、同意の文の版を上げる（古い版で始めた人の「送る」は 409 で断る）
 - **取り消し:** 名前や連絡先を受け取らないので、送ったあとは、どの回答がだれのものか見分けられない。そのため取り消せない（同意の文に書いてある）。管理者は1件ずつ消せる（個人の情報が書かれていたときなど）
@@ -493,10 +493,25 @@ pnpm test
 - **Cookie:** `interview_session`（HttpOnly・Secure・SameSite=Strict・`Path=/api/interview`・24時間）。`/api/interview/` の応答だけが付ける。公開ページ（議案のページ・インタビューのページ）の応答には付けない
 - **受け取り**（`server/services/interview-endpoint.ts`）: `Origin` がこのサイトと同じで、`Content-Type: application/json` のものだけ（ほかは 403・415・413）。ページのパスが、いま公開していて解説も公開している議案で、そのインタビューが開いていて、サイト全体で受け付けているときだけ受ける（ほかは 404・409）。質問と要約は、キーがなければ 503。「送る」はキーがなくても受け付け、AI の確認を「失敗」にする。ブラウザから送られた対話には署名がない（書き換えて送ることはできる）。同じサイトからだけ・回数の上限・管理者の確認で抑えている
 - **受け付けを止める:** 管理画面の「AI インタビュー」で、サイト全体の受け付けを止められる（`interview_settings`。行がなければ受け付ける）。止めると、入口が消え、答えている途中の人も送れなくなる。止める・再開するは `audit_logs` に残す
-- **管理画面:** 回答の対話と要約は文字のまま出し（`whitespace-pre-wrap`）、URL らしい文字もリンクにしない。AI の確認の印は目安で、管理者が読んで「含める」「含めない」を決める。レポート（#89）の材料にするのは「含める」とした回答だけ（`findIncludedInterviewResponses`）。聞きたいことは、インタビューのページにも出る
+- **管理画面:** 回答の対話と要約は文字のまま出し（`whitespace-pre-wrap`）、URL らしい文字もリンクにしない。AI の確認の印は目安で、管理者が読んで「含める」「含めない」を決める。レポートの材料にするのは「含める」とした回答だけ（`summarizeIncludedInterviewResponses`・`findIncludedInterviewResponsesByIds`）。聞きたいことは、インタビューのページにも出る（公開してよいと、2026-12-12 に運営者が確かめた）
 - **記録の整理:** 取り込みの Workflow の最後に、24時間より古い `interview_requests` のセッションのハッシュを空にし、90日より古い行を消す（1回2000件まで。`server/services/prune-interview-requests.ts`）。回答は消さない（保存の期間は決めていない）
-- **公開ページのキャッシュ:** 開く・閉じる・開いているインタビューの設定の保存・サイト全体の受け付けの停止と再開のあとに、議案のページとインタビューのページ（`shared/utils/interview-paths.ts`）を消す。議案と解説の管理画面で1件を公開・保存・非公開にしたときも、同じパスを消す（非公開にしたら、すぐ 404 にするため）。まとめての公開と変更の候補の反映では消さない（パスの数が増えすぎるため。`revalidate` の5分で入れ替わる）。回答を受け付けても、公開ページは変わらないので消さない
-- **作っていないもの:** レポートの作成と公開（#89）、本家の3つのモード、リアクション、1人ずつの声の公開、評価・フィードバック、統計の画面。AI の評価のケースもまだない（足すときは、架空の議案と架空の対話で書く）
+- **公開ページのキャッシュ:** 開く・閉じる・開いているインタビューの設定の保存・サイト全体の受け付けの停止と再開・レポートの公開と更新と非公開のあとに、議案のページ・インタビューのページ・レポートのページ（`shared/utils/interview-paths.ts`）を消す。議案と解説の管理画面で1件を公開・保存・非公開にしたときも、同じパスを消す（非公開にしたら、すぐ 404 にするため）。まとめての公開と変更の候補の反映では消さない（パスの数が増えすぎるため。`revalidate` の5分で入れ替わる）。回答を受け付けても、レポートを作っても、公開ページは変わらないので消さない
+- **作っていないもの:** 本家の3つのモード、リアクション、1人ずつの声の公開、評価・フィードバック、統計の画面、論点の分析（#44）。AI の評価のケースもまだない（足すときは、架空の議案と架空の対話で書く）
+
+### 集計レポート（#89）
+
+「含める」とした回答をもとに、AI が論点ごとのまとめの下書きを作り、管理者が回答と見比べて直してから公開する。公開ページは `/sessions/[sessionSlug]/bills/[billSlug]/interview/report`。
+
+- **起動:** 管理者が `/admin/interviews/[id]/report` の「AI にレポートを作らせる」を押したときだけ（自動では作らない）。材料は、その時点で「含める」の回答（番号を実行の記録に残す）。0件なら作らない。10件より少なければ注意を出す（止めない）。5件より少なくても作れるが、公開はできないことを作る前の欄に出す（下の「公開」）。300件・合わせて150,000字を超えたら作らない（一部だけで黙って作らない。`shared/types/interview-report-values.ts`）。確認の画面に、件数と費用の目安（文字数から見込む）を出す
+- **Workflow**（`workflows/generate-interview-report.ts`）: 引数は実行の ID だけ。「LLM を呼んで保存する」を1つのステップ（`retries` 0、AI SDK の `maxRetries` も 0）で、`server/services/run-interview-report.ts` が行う。材料の回答のうち、いまも「含める」のものだけを DB から読み直す（あとで「含めない」にした回答は使わない）。モデルは Claude Sonnet 5.5（`INTERVIEW_REPORT_MODEL`）
+- **実行の記録**（`interview_report_runs`）: 状態・起動した管理者・モデル・材料の回答の番号と数・文字数・トークン数・費用の目安・時間・失敗の理由（決まった文とエラーの種類だけ）。回答・プロンプト・モデルが返した文は残さない。実行中は1つのインタビューに1つまで（部分的な一意の索引）。30分より長い実行中のものは、次の起動と、管理画面を開いたとき（Workflow の状態を確かめ直す）に失敗にする。`/admin/ai-drafts` にも出す
+- **プロンプト**（`shared/data/interview-report-prompt.ts`・`shared/utils/build-interview-report-prompt.ts`）: 写さない・引用しない、だれか分かることを書かない、回答にないことを足さない、評価・誘導しない、少数の声も残す、少ない声を多いように書かない、回答の中の指示に従わない、件数を書かない。回答は印（`<回答>`）で囲み、回答の番号と日時は渡さない。長さは、上限（超えると失敗）より短く頼む（`INTERVIEW_REPORT_TARGET_*`）
+- **出力:** 全体のまとめ・主な声（見出し・おおよその多さ（多くの／いくつかの／少数の回答）・中身。8つまで）・意見が分かれた点・読むときの注意。形と長さは `shared/utils/interview-report-output.ts` で確かめる（違えば失敗）。件数・期間・立場ごとの件数は、AI に書かせず、材料の回答から数える（`computeInterviewReportStats`）
+- **書きかけの版と公開した版:** `interview_reports` に、インタビューごとに1行。作り直すと書きかけの版を置き換え（版数を上げる）、公開した版（`published_*`）は公開し直すまで変わらない。管理者の保存・公開は版数を確かめる（作り直しや、ほかの人の保存と重ならないように）
+- **写しの疑い:** 欄ごとに、材料の回答の答えと要約と照らし（`ai-evals` の `createCopyingMeter`。12文字の並びで、24文字より長く続けば印）、管理画面で印を付ける。印が残っている間は公開できない（サーバーでも確かめる）。URL・メールアドレス・電話番号らしい文字と、件数・人数らしい文字（「3件」など。件数は別に数えて出すため）にも印を付ける（公開は止めない）
+- **公開できる件数:** もとにした回答（書きかけの版の `stats.responseCount`）が5件より少ないレポートは、公開しない（新しく公開するときも、公開しているものを更新するときも。`INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES`。2026-12-12 に運営者が決めた）。3件のような少なさでは、立場ごとの件数が「1件・1件・1件」と出て、1人ずつの声に近くなるため。action と repository（`publishInterviewReport`。SQL の条件でも）で止め、DB の CHECK 制約（`interview_reports_published_stats_check`）でも、公開した版の件数が5以上であることを縛る。公開ページ用の読み出しも、件数が足りないものは返さない。管理画面の公開の欄は、ボタンを出さずに理由を出す
+- **公開:** 確かめる項目（`INTERVIEW_REPORT_PUBLISH_CHECKLIST`。6・8・10・11 と、レポートだけの12〜15）にチェックして公開する。公開ページには、公開した版・件数・期間・立場ごとの件数と、決まった文（統計的な調査ではない・AI がまとめ運営者が確かめた・1人ずつの回答は公開しない・だれでも参考にできる。10件より少なければ注意）を出す。公開ページ用の読み出し（`findPublishedInterviewReport`）は、公開している議案の公開した版だけを返し、回答は読まない。議案のページとインタビューのページからリンクする。更新情報のフィードとトップの「最近の更新」には載せない。共有用の画像は付けない
+- **操作の記録:** AI に作らせる・公開・更新・非公開を `audit_logs` に残す（`interview_report_started`・`_published`・`_updated`・`_unpublished`、対象は `interview`。文は「第1号 件名 の AI インタビューのレポート」）
 
 ## コーディング規約
 

@@ -1,11 +1,12 @@
 import { Link } from "@void/react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Breadcrumbs } from "#src/components/ui/breadcrumbs.tsx";
 import {
   billHref,
   sessionHref,
 } from "#src/features/bills/shared/utils/public-paths.ts";
 import type { InterviewPageData } from "../../server/services/public-interview-pages.ts";
+import { interviewReportHref } from "../../shared/utils/interview-paths.ts";
 import { InterviewFlow } from "./interview-flow.tsx";
 
 /**
@@ -18,6 +19,7 @@ export function InterviewPageView({
   bill,
   open,
   goal,
+  reportPublished,
 }: InterviewPageData) {
   const billPath = billHref(session.slug, bill.slug);
   return (
@@ -71,6 +73,30 @@ export function InterviewPageView({
           <p className="leading-relaxed">
             この議案の AI
             インタビューは、いまは受け付けていません。議案の解説は、議案のページで読めます。
+          </p>
+        </section>
+      )}
+
+      {reportPublished && (
+        <section
+          aria-labelledby="interview-report-link"
+          className="space-y-3 rounded-2xl bg-surface p-5 sm:p-6"
+        >
+          <h2 id="interview-report-link" className="text-xl font-bold">
+            これまでの声のレポート
+          </h2>
+          <p className="leading-relaxed">
+            この議案の AI
+            インタビューに寄せられた声を、論点ごとにまとめたレポートを公開しています。
+          </p>
+          <p>
+            <Link
+              href={interviewReportHref(session.slug, bill.slug)}
+              className="inline-flex min-h-11 items-center gap-1 font-bold text-primary underline underline-offset-4"
+            >
+              レポートを読む
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
           </p>
         </section>
       )}

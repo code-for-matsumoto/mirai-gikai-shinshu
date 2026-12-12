@@ -6,6 +6,9 @@ import {
   BILL_ONLY_PUBLISH_CHECKLIST,
   BUDGET_CHECKLIST_NUMBERS,
   BUDGET_PUBLISH_CHECKLIST,
+  INTERVIEW_REPORT_CHECKLIST_NUMBERS,
+  INTERVIEW_REPORT_ONLY_CHECKLIST,
+  INTERVIEW_REPORT_PUBLISH_CHECKLIST,
   PETITION_CHECKLIST_NUMBERS,
   PETITION_PUBLISH_CHECKLIST,
   PUBLISH_CHECKLIST,
@@ -140,5 +143,59 @@ describe("QUESTION_SUMMARY_PUBLISH_CHECKLIST", () => {
     expect(
       QUESTION_SUMMARY_PUBLISH_CHECKLIST.map((item) => item.number)
     ).toEqual([...QUESTION_SUMMARY_CHECKLIST_NUMBERS]);
+  });
+});
+
+/** 文書の「レポートだけで見る項目」の表から、番号・分類・項目の文を読む。 */
+function readDocumentInterviewReportOnlyItems(): {
+  number: number;
+  category: string;
+  text: string;
+}[] {
+  const markdown = readFileSync(DOC_PATH, "utf8");
+  const section =
+    markdown.split("#### レポートだけで見る項目")[1]?.split(/\n##+ /)[0] ?? "";
+  return section
+    .split("\n")
+    .map((line) => line.split("|").map((cell) => cell.trim()))
+    .filter((cells) => /^\d+$/.test(cells[1] ?? ""))
+    .map((cells) => ({
+      number: Number(cells[1]),
+      category: cells[2],
+      text: cells[3],
+    }));
+}
+
+describe("INTERVIEW_REPORT_PUBLISH_CHECKLIST", () => {
+  it("docs/shinshu/publish-checklist.md の「AI インタビューのレポートを公開するとき」と同じ項目", () => {
+    expect(
+      readDocumentSectionNumbers("AI インタビューのレポートを公開するとき")
+    ).toEqual([...INTERVIEW_REPORT_CHECKLIST_NUMBERS]);
+  });
+
+  it("レポートだけで見る項目は、文書の表と同じ文", () => {
+    expect(
+      INTERVIEW_REPORT_ONLY_CHECKLIST.map(({ number, category, text }) => ({
+        number,
+        category,
+        text,
+      }))
+    ).toEqual(readDocumentInterviewReportOnlyItems());
+  });
+
+  it("全体の一覧の項目のあとに、レポートだけの項目を続きの番号で並べる", () => {
+    expect(
+      INTERVIEW_REPORT_PUBLISH_CHECKLIST.map((item) => item.number)
+    ).toEqual([6, 8, 10, 11, 12, 13, 14, 15]);
+    expect(INTERVIEW_REPORT_ONLY_CHECKLIST[0].number).toBe(
+      PUBLISH_CHECKLIST.length + 1
+    );
+  });
+
+  it("レポートだけの項目は、全体の一覧（解説の公開に出すもの）に入っていない", () => {
+    const numbers = PUBLISH_CHECKLIST.map((item) => item.number as number);
+    for (const item of INTERVIEW_REPORT_ONLY_CHECKLIST) {
+      expect(numbers).not.toContain(item.number);
+    }
   });
 });

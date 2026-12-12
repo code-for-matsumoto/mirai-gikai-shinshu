@@ -25,6 +25,13 @@ import {
   MIN_INTERVIEW_PILLARS,
   MIN_INTERVIEW_QUESTIONS,
 } from "#src/features/bill-interviews/shared/utils/interview-settings.ts";
+import { AI_DRAFT_RUN_STATUSES } from "#src/features/ai-drafts/shared/types/ai-draft-values.ts";
+import {
+  INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES,
+  INTERVIEW_REPORT_PUBLISH_STATUSES,
+  type InterviewReportContent,
+  type InterviewReportStats,
+} from "#src/features/bill-interviews/shared/types/interview-report-values.ts";
 import { bills } from "./bills.ts";
 import { isOneOf } from "./sql-checks.ts";
 
@@ -260,5 +267,168 @@ export const interviewSettings = sqliteTable(
   },
   (table) => [
     check("interview_settings_single_row_check", sql`${table.id} = 1`),
+  ]
+);
+
+/**
+ * AI インタビューの集計レポート（#89）。インタビューに1つ。管理者が「レポートを作らせる」を
+ * 押して、AI がまとめたものが入る（自動では作らない）。公開する前に、管理者が読み、直し、
+ * 確かめる項目にチェックして公開する（自動で公開しない）。
+ *
+ * 書きかけの版（content・stats・material_response_ids）と、公開した版（published_ の列）を
+ * 分けて持つ（議案の解説・質問の要約と同じ）。作り直しても、公開した版は公開し直すまで変わらない。
+ * - stats: 材料にした回答の数・期間・立場ごとの数（DB から数える。AI に数えさせない）
+ * - material_response_ids: 材料にした回答の番号（管理画面で、写しの疑いを確かめるため。
+ *   回答の本文は持たない）
+ * 回答の文はそのまま入れない（写しの疑いは、管理画面と公開の操作で確かめる）。
+ */
+export const interviewReports = sqliteTable(
+  "interview_reports",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    interviewId: integer("interview_id")
+      .notNull()
+      .references(() => billInterviews.id, { onDelete: "cascade" }),
+    // 書きかけの版。
+    content: text("content", { mode: "json" })
+      .$type<InterviewReportContent>()
+      .notNull(),
+    stats: text("stats", { mode: "json" })
+      .$type<InterviewReportStats>()
+      .notNull(),
+    materialResponseIds: text("material_response_ids", { mode: "json" })
+      .$type<number[]>()
+      .notNull(),
+    // 書きかけの版を最後に AI が作った日時とモデル。
+    generatedAt: text("generated_at").notNull(),
+    modelId: text("model_id").notNull(),
+    publishStatus: text("publish_status", {
+      enum: INTERVIEW_REPORT_PUBLISH_STATUSES,
+    })
+      .notNull()
+      .default("draft"),
+    // 公開した版。公開しているときだけ入る。
+    publishedContent: text("published_content", {
+      mode: "json",
+    }).$type<InterviewReportContent>(),
+    publishedStats: text("published_stats", {
+      mode: "json",
+    }).$type<InterviewReportStats>(),
+    // 公開した版を最後に写した日時と、はじめて公開した日時。
+    publishedAt: text("published_at"),
+    firstPublishedAt: text("first_published_at"),
+    // 書きかけの版の版数。AI が作り直す・管理者が保存するたびに1増える。
+    // 公開するときに、確かめた版と同じかを見る。
+    revision: integer("revision").notNull().default(1),
+    // 最後に書きかけの版を保存した管理者（そのときの名前）。AI が作り直すと空に戻る。
+    editedByName: text("edited_by_name"),
+    createdAt: text("created_at").notNull().default(NOW),
+    updatedAt: text("updated_at").notNull().default(NOW),
+  },
+  (table) => [
+    uniqueIndex("interview_reports_interview_unique").on(table.interviewId),
+    check(
+      "interview_reports_publish_status_check",
+      isOneOf(table.publishStatus, INTERVIEW_REPORT_PUBLISH_STATUSES)
+    ),
+    check(
+      "interview_reports_content_check",
+      sql`json_valid(${table.content}) and json_type(${table.content}) = 'object'`
+    ),
+    check(
+      "interview_reports_stats_check",
+      sql`json_valid(${table.stats}) and json_type(${table.stats}) = 'object' and json_extract(${table.stats}, '$.responseCount') > 0`
+    ),
+    check(
+      "interview_reports_material_check",
+      sql`json_valid(${table.materialResponseIds}) and json_type(${table.materialResponseIds}) = 'array' and json_array_length(${table.materialResponseIds}) > 0`
+    ),
+    // 公開しているときは、公開した版がそろっている。下書きのときは、公開した版がない。
+    check(
+      "interview_reports_published_version_check",
+      sql`(${table.publishStatus} = 'published') = (${table.publishedContent} is not null and ${table.publishedStats} is not null and ${table.publishedAt} is not null and ${table.firstPublishedAt} is not null)`
+    ),
+    check(
+      "interview_reports_published_content_check",
+      sql`${table.publishedContent} is null or (json_valid(${table.publishedContent}) and json_type(${table.publishedContent}) = 'object')`
+    ),
+    // 公開した版は、材料にした回答が INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES 件以上
+    // （少ないと1人ずつの声に近くなるため。2026-12-12 に運営者が決めた）。
+    check(
+      "interview_reports_published_stats_check",
+      sql`${table.publishedStats} is null or (json_valid(${table.publishedStats}) and json_type(${table.publishedStats}) = 'object' and json_extract(${table.publishedStats}, '$.responseCount') >= ${sql.raw(String(INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES))})`
+    ),
+  ]
+);
+
+/**
+ * AI にレポートを作らせた実行（Workflow の1回分）の記録。question_summary_runs と同じ形。
+ * 状態・起動した管理者・モデル・材料にした回答の番号と数・材料の文字数・使った量・費用の目安・
+ * かかった時間を残す。回答の本文・プロンプト・モデルが返した本文は入れない。
+ * 失敗の内容（error_message）には、こちらで決めた文と、エラーの種類だけを入れる。
+ *
+ * 材料は、起動したときに「含める」だった回答の番号（response_ids）。Workflow は、その中で
+ * いまも「含める」の回答だけを DB から読む（回答の本文を Workflow の引数に入れない）。
+ */
+export const interviewReportRuns = sqliteTable(
+  "interview_report_runs",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    interviewId: integer("interview_id")
+      .notNull()
+      .references(() => billInterviews.id, { onDelete: "cascade" }),
+    workflowInstanceId: text("workflow_instance_id").notNull(),
+    status: text("status", { enum: AI_DRAFT_RUN_STATUSES })
+      .notNull()
+      .default("running"),
+    modelId: text("model_id").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    actorName: text("actor_name").notNull(),
+    responseIds: text("response_ids", { mode: "json" })
+      .$type<number[]>()
+      .notNull(),
+    // 材料にした回答の数と、要約と対話の文字数の合計（本文そのものは入れない）。
+    responseCount: integer("response_count").notNull(),
+    materialLength: integer("material_length").notNull(),
+    startedAt: text("started_at").notNull().default(NOW),
+    finishedAt: text("finished_at"),
+    durationMs: integer("duration_ms"),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    cacheReadTokens: integer("cache_read_tokens"),
+    cacheWriteTokens: integer("cache_write_tokens"),
+    reasoningTokens: integer("reasoning_tokens"),
+    estimatedCostMicroUsd: integer("estimated_cost_micro_usd"),
+    errorMessage: text("error_message"),
+  },
+  (table) => [
+    uniqueIndex("interview_report_runs_instance_unique").on(
+      table.workflowInstanceId
+    ),
+    // 実行中の実行は、1つのインタビューに1つまで。
+    uniqueIndex("interview_report_runs_running_unique")
+      .on(table.interviewId)
+      .where(sql`${table.status} = 'running'`),
+    index("interview_report_runs_interview_started_at_idx").on(
+      table.interviewId,
+      table.startedAt
+    ),
+    index("interview_report_runs_started_at_idx").on(table.startedAt),
+    check(
+      "interview_report_runs_status_check",
+      isOneOf(table.status, AI_DRAFT_RUN_STATUSES)
+    ),
+    check(
+      "interview_report_runs_finished_at_check",
+      sql`(${table.status} = 'running') = (${table.finishedAt} is null)`
+    ),
+    check(
+      "interview_report_runs_error_check",
+      sql`(${table.status} = 'failed') = (${table.errorMessage} is not null)`
+    ),
+    check(
+      "interview_report_runs_response_ids_check",
+      sql`json_valid(${table.responseIds}) and json_type(${table.responseIds}) = 'array'`
+    ),
   ]
 );

@@ -58,6 +58,7 @@ describe("public-interview-pages", () => {
       }),
       open: false,
       goal: null,
+      reportPublished: false,
     });
     await openInterview();
     expect(await loadInterviewEntrance(testDb.db, SESSION, "governor-1")).toBe(

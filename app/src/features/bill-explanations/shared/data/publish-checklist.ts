@@ -64,7 +64,15 @@ export const PUBLISH_CHECKLIST = [
   },
 ] as const;
 
-export type PublishChecklistItem = (typeof PUBLISH_CHECKLIST)[number];
+/**
+ * 確かめる項目の1つ。全体の一覧（PUBLISH_CHECKLIST）の項目と、AI インタビューのレポートだけで
+ * 見る項目（INTERVIEW_REPORT_ONLY_CHECKLIST）の両方を表す。
+ */
+export type PublishChecklistItem = {
+  readonly number: number;
+  readonly category: string;
+  readonly text: string;
+};
 
 /**
  * 解説のない議案（番号・件名・種類・結果・出典の基本情報だけ）を公開するときに見る項目の番号。
@@ -138,3 +146,49 @@ export const QUESTION_SUMMARY_PUBLISH_CHECKLIST: readonly PublishChecklistItem[]
       item.number
     )
   );
+
+/**
+ * AI インタビューの集計レポート（#89）を公開するときに、全体の一覧から見る項目の番号。
+ * 6（私人の名前・住所・連絡先）・8（中立）・10（表示）・11（別の人が確かめた）。
+ * 文書の「AI インタビューのレポートを公開するとき」と同じにする（publish-checklist.test.ts で照らし合わせる）。
+ */
+export const INTERVIEW_REPORT_CHECKLIST_NUMBERS = [6, 8, 10, 11] as const;
+
+/**
+ * AI インタビューのレポートだけで見る項目（全体の一覧の続きの番号）。解説などの公開には出さない。
+ * 文は docs/shinshu/publish-checklist.md の「レポートだけで見る項目」の表と同じにする
+ * （publish-checklist.test.ts で照らし合わせる）。
+ */
+export const INTERVIEW_REPORT_ONLY_CHECKLIST = [
+  {
+    number: 12,
+    category: "写し",
+    text: "回答の文をそのまま載せていない。どの声も言い換えてまとめた。",
+  },
+  {
+    number: 13,
+    category: "個人情報",
+    text: "回答した人や、回答に出てくる人・団体がだれか分かることが書かれていない。",
+  },
+  {
+    number: 14,
+    category: "件数",
+    text: "回答の件数・集めた期間・立場ごとの件数が、材料にした回答と合っている。",
+  },
+  {
+    number: 15,
+    category: "回答にないこと",
+    text: "回答にないことを足していない。少ない声を、多い声のように書いていない。",
+  },
+] as const satisfies readonly PublishChecklistItem[];
+
+/** AI インタビューのレポートを公開するとき（公開しているものを更新するときも）に確かめる項目。 */
+export const INTERVIEW_REPORT_PUBLISH_CHECKLIST: readonly PublishChecklistItem[] =
+  [
+    ...PUBLISH_CHECKLIST.filter((item) =>
+      (INTERVIEW_REPORT_CHECKLIST_NUMBERS as readonly number[]).includes(
+        item.number
+      )
+    ),
+    ...INTERVIEW_REPORT_ONLY_CHECKLIST,
+  ];

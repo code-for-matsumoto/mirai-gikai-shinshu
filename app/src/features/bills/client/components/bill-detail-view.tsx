@@ -5,6 +5,7 @@ import { Breadcrumbs } from "#src/components/ui/breadcrumbs.tsx";
 import { formatJapaneseDate } from "#src/features/assembly-sessions/shared/utils/japanese-date.ts";
 import { BillChatSection } from "#src/features/bill-chat/client/components/bill-chat-section.tsx";
 import { InterviewEntrance } from "#src/features/bill-interviews/client/components/interview-entrance.tsx";
+import { InterviewReportLink } from "#src/features/bill-interviews/client/components/interview-report-link.tsx";
 import { BillExplanationSection } from "#src/features/bill-explanations/client/components/bill-explanation-section.tsx";
 import { BillCorrectionList } from "#src/features/corrections/client/components/bill-correction-list.tsx";
 import { ErrorReportSection } from "#src/features/error-reports/client/components/error-report-section.tsx";
@@ -38,7 +39,8 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  * 解説のない議案は、基本情報だけで成り立つ。
  * 公開ページでは、最後に「AI に質問する」の欄（showChat。公開している解説があり、LLM の
  * キーがあるときだけ）、AI インタビューの入口（showInterview。管理者が開いていて、サイト
- * 全体で受け付けているときだけ）と「誤りを知らせる」のフォーム（showErrorReport）を出す。
+ * 全体で受け付けているときだけ）、AI インタビューのレポートへのリンク（showInterviewReport。
+ * レポートを公開しているときだけ）と「誤りを知らせる」のフォーム（showErrorReport）を出す。
  * プレビューは公開していない議案なので、どれも出さない（質問も声も報告も受け付けない）。
  *
  * 組み立ては本家の議案のページに寄せている。件名・状況・テーマを白い大きなカードに
@@ -54,10 +56,12 @@ export function BillDetailView({
   showErrorReport = false,
   showChat = false,
   showInterview = false,
+  showInterviewReport = false,
 }: BillPageData & {
   showErrorReport?: boolean;
   showChat?: boolean;
   showInterview?: boolean;
+  showInterviewReport?: boolean;
 }) {
   const kindTerm = glossaryTermForBillKind(bill.kind, bill.title);
   const hasUnrecordedStage = progress.some(
@@ -202,6 +206,10 @@ export function BillDetailView({
 
       {showInterview && explanations && (
         <InterviewEntrance sessionSlug={session.slug} billSlug={bill.slug} />
+      )}
+
+      {showInterviewReport && (
+        <InterviewReportLink sessionSlug={session.slug} billSlug={bill.slug} />
       )}
 
       {showErrorReport && (

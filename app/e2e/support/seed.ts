@@ -12,9 +12,13 @@ import type {
   billExplanations,
   billInterviews,
   bills,
+  interviewReports,
+  interviewResponses,
   petitionChangeCandidates,
   petitions,
 } from "../../db/schema.ts";
+import { computeInterviewReportStats } from "#src/features/bill-interviews/shared/utils/interview-report-material.ts";
+import { E2E_REPORT_COPIED_ANSWER } from "./interview-report-sample.ts";
 
 /**
  * 通しのテスト（`pnpm test:e2e`）の DB。ローカル用の初期データ（db/seed.ts）に、
@@ -34,6 +38,8 @@ type Schema = {
   billChangeCandidates: typeof billChangeCandidates;
   billExplanations: typeof billExplanations;
   billInterviews: typeof billInterviews;
+  interviewResponses: typeof interviewResponses;
+  interviewReports: typeof interviewReports;
   petitions: typeof petitions;
   petitionChangeCandidates: typeof petitionChangeCandidates;
   aiDraftRuns: typeof aiDraftRuns;
@@ -102,6 +108,10 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
         bill(914, "通しのテスト用の条例案（AI の下書き）", false),
         // AI インタビューを開くと、議案のページに入口が出るテストに使う（e2e/interviews.e2e.ts）。
         bill(915, "通しのテスト用の条例案（AI インタビュー）", true),
+        // AI インタビューのレポートを直して公開するテストに使う（e2e/interview-reports.e2e.ts）。
+        bill(916, "通しのテスト用の条例案（インタビューのレポート）", true),
+        // 回答が5件より少ないレポートは公開できないテストに使う（e2e/interview-reports.e2e.ts）。
+        bill(917, "通しのテスト用の条例案（回答の少ないレポート）", true),
       ])
       .returning();
     const byNumber = new Map(created.map((row) => [row.number, row.id]));
@@ -250,6 +260,11 @@ export default defineSeed<Schema & Parameters<typeof seedLocal>[0]["schema"]>(
         "通しのテスト用の柱2",
         "通しのテスト用の柱3",
       ],
+    });
+
+    await seedInterviewReports(db, schema, {
+      enough: byNumber.get(916) as number,
+      tooFew: byNumber.get(917) as number,
     });
 
     // 会期の議案の下書きを、AI にまとめて作らせる画面のテストに使う会期（e2e/ai-draft-batches.e2e.ts）。
@@ -410,5 +425,146 @@ async function seedAiDraft(
     body: "人が書いた本文です。",
     origin: "human",
     sources: [],
+  });
+}
+
+/** 答えは5つ（CHECK 制約）。1つめに目印の文を置き、ほかは短い決まった文にする。 */
+function reportTurns(answer: string) {
+  return [
+    answer,
+    "はい。",
+    "特にありません。",
+    "わかりません。",
+    "以上です。",
+  ].flatMap((text, index) => [
+    {
+      role: "interviewer" as const,
+      content: `通しのテストの質問${index + 1}です。`,
+    },
+    { role: "participant" as const, content: text },
+  ]);
+}
+
+/**
+ * 閉じたインタビューに、「含める」とした架空の回答と、AI が作った体の書きかけのレポート
+ * （公開していない）を入れる。回答は、2020-08-18 か 08-19 に受け付けた体にする（公開ページの
+ * 期間の表示を確かめるため）。
+ */
+async function seedReportWithResponses(
+  db: SqliteSeedContext<Schema>["db"],
+  schema: Schema,
+  input: {
+    billId: number;
+    goal: string;
+    answers: { text: string; summary: string; day: "18" | "19" }[];
+    overview: string;
+  }
+): Promise<void> {
+  const [interview] = await db
+    .insert(schema.billInterviews)
+    .values({
+      billId: input.billId,
+      goal: input.goal,
+      pillars: ["通しのテスト用の柱1", "通しのテスト用の柱2"],
+    })
+    .returning({ id: schema.billInterviews.id });
+  const responses = await db
+    .insert(schema.interviewResponses)
+    .values(
+      input.answers.map((answer, index) => ({
+        interviewId: interview.id,
+        transcript: reportTurns(answer.text),
+        summary: answer.summary,
+        stance: index % 2 === 0 ? ("resident" as const) : null,
+        consentVersion: "2026-12-11",
+        answerCount: 5,
+        submittedAt: `2020-08-${answer.day}T0${index}:00:00Z`,
+        reviewStatus: "included" as const,
+        reviewedAt: `2020-08-${answer.day}T09:00:00Z`,
+        reviewedByName: "通しのテスト",
+      }))
+    )
+    .returning({
+      id: schema.interviewResponses.id,
+      stance: schema.interviewResponses.stance,
+      submittedAt: schema.interviewResponses.submittedAt,
+    });
+  const stats = computeInterviewReportStats(responses);
+  if (!stats) {
+    throw new Error("通しのテストのレポートの材料がない");
+  }
+  await db.insert(schema.interviewReports).values({
+    interviewId: interview.id,
+    content: {
+      overview: input.overview,
+      themes: [
+        {
+          title: "通しのテスト用の主な声",
+          prevalence: "some",
+          body: "窓口や手続きを使いやすくしてほしいという声があった。",
+        },
+      ],
+      divergences: [],
+      notes: ["通しのテスト用の、読むときの注意。"],
+    },
+    stats,
+    materialResponseIds: responses.map((row) => row.id),
+    generatedAt: "2020-08-20T00:00:00Z",
+    modelId: "claude-sonnet-5-5",
+  });
+}
+
+/**
+ * AI インタビューのレポートのテストに使う（e2e/interview-reports.e2e.ts）。
+ * - 第916号: 「含める」とした架空の回答5件（公開できる最低の数）。レポートの全体のまとめは、
+ *   回答の文を長く写してある（写しの疑いの印が付き、直すまで公開できない）
+ * - 第917号: 「含める」とした架空の回答4件（公開できる数に足りない）
+ */
+async function seedInterviewReports(
+  db: SqliteSeedContext<Schema>["db"],
+  schema: Schema,
+  billIds: { enough: number; tooFew: number }
+): Promise<void> {
+  await seedReportWithResponses(db, schema, {
+    billId: billIds.enough,
+    goal: "通しのテスト用の、聞きたいこと（レポート）。",
+    answers: [
+      {
+        text: E2E_REPORT_COPIED_ANSWER,
+        summary: "参加者は、窓口の受付時間を延ばしてほしいと考えている。",
+        day: "18",
+      },
+      {
+        text: "通しのテストの回答で、手続きを短くしてほしいです。",
+        summary: "参加者は、手続きを短くしてほしいと考えている。",
+        day: "18",
+      },
+      {
+        text: "通しのテストの回答で、書類の書き方の見本がほしいです。",
+        summary: "参加者は、書類の書き方の見本がほしいと考えている。",
+        day: "18",
+      },
+      {
+        text: "通しのテストの回答で、土曜日にも窓口を開けてほしいです。",
+        summary: "参加者は、土曜日にも窓口を開けてほしいと考えている。",
+        day: "19",
+      },
+      {
+        text: "通しのテストの回答で、待ち時間を知らせてほしいです。",
+        summary: "参加者は、窓口の待ち時間を知らせてほしいと考えている。",
+        day: "19",
+      },
+    ],
+    overview: `窓口についての声があった。${E2E_REPORT_COPIED_ANSWER}。`,
+  });
+  await seedReportWithResponses(db, schema, {
+    billId: billIds.tooFew,
+    goal: "通しのテスト用の、聞きたいこと（回答の少ないレポート）。",
+    answers: [1, 2, 3, 4].map((n) => ({
+      text: `通しのテストの少ない回答${n}で、窓口を使いやすくしてほしいです。`,
+      summary: `参加者${n}は、窓口を使いやすくしてほしいと考えている。`,
+      day: n <= 2 ? ("18" as const) : ("19" as const),
+    })),
+    overview: "通しのテストの、回答の少ないレポートの全体のまとめ。",
   });
 }

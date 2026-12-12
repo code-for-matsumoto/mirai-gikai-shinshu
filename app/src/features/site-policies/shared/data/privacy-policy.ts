@@ -6,6 +6,7 @@ import {
   CHAT_SESSION_HOURLY_LIMIT,
   MAX_CHAT_HISTORY_EXCHANGES,
 } from "#src/features/bill-chat/shared/utils/chat-settings.ts";
+import { INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES } from "#src/features/bill-interviews/shared/types/interview-report-values.ts";
 import { INTERVIEW_STANCE_LABELS } from "#src/features/bill-interviews/shared/utils/interview-labels.ts";
 import {
   INTERVIEW_REQUEST_RETENTION_DAYS,
@@ -407,7 +408,15 @@ export const PRIVACY_POLICY: PolicyDocument = {
             },
             {
               type: "paragraph",
-              text: "レポートを作って公開するしくみは、これから作ります。レポートは、管理者がボタンを押したときだけ作り、公開する前に運営者が読んで確かめます。",
+              text: "レポートは、管理者がボタンを押したときだけ作ります。管理者が「含める」とした答えだけを材料に、AI が論点ごとにまとめた下書きを作り、運営者が答えと見比べて確かめ、直してから公開します。自動で公開することはありません。",
+            },
+            {
+              type: "paragraph",
+              text: `レポートには、もとにした答えの件数、答えが届いた期間、選ばれた立場ごとの件数を載せます（件数は、AI ではなく答えの記録から数えます）。答えの文章をそのまま載せたり、だれの答えか分かることを書いたりはしません。レポートは、もとにした答えが${INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES}件以上のときだけ公開します。レポートのページは、議案のページとインタビューのページからリンクします。`,
+            },
+            {
+              type: "paragraph",
+              text: "レポートを AI に作らせた記録（どの答えを材料にしたかの番号と件数、文字数、AI が使った量と費用の目安、結果）を残します。この記録に、答えの文章と、AI が書いた文章は入れません。",
             },
           ],
         },
@@ -417,6 +426,10 @@ export const PRIVACY_POLICY: PolicyDocument = {
             {
               type: "paragraph",
               text: "次の質問と要約を作るために、それまでの質問と答えを、Cloudflare の AI Gateway を通して、AI のサービスを提供する Anthropic, PBC に送ります。あわせて、その議案のこのサイトの解説と、運営者が決めた「聞きたいこと」と「質問の柱」を送ります。「送る」を押したあとは、上の確かめのために、質問・答え・要約を送ります。",
+            },
+            {
+              type: "paragraph",
+              text: "レポートを作るときは、管理者が「含める」とした答え（質問・答え・要約・選んだ立場）を、同じく AI Gateway を通して Anthropic に送ります。あわせて、議案の会期・番号・件名と、「聞きたいこと」と「質問の柱」を送ります。答えの番号や受け付けた日時は送りません。",
             },
             {
               type: "paragraph",

@@ -1,5 +1,11 @@
 import { Link } from "@void/react";
-import { ArrowLeft, CircleAlert, DoorClosed, DoorOpen } from "lucide-react";
+import {
+  ArrowLeft,
+  CircleAlert,
+  DoorClosed,
+  DoorOpen,
+  FileText,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import type { Href } from "void/routes";
 import {
@@ -206,6 +212,25 @@ export default function AdminInterviewPage({
         />
       </section>
 
+      <section aria-labelledby="interview-report-heading" className="space-y-2">
+        <h2 id="interview-report-heading" className="text-lg font-bold">
+          レポート
+        </h2>
+        <p className="text-sm">
+          「含める」とした回答（いま{counts.included}件）をもとに、AI
+          にレポートの下書きを作らせ、直して公開します。
+        </p>
+        <p>
+          <Link
+            href={`${base}/report` as Href}
+            className={buttonClassName("secondary")}
+          >
+            <FileText aria-hidden="true" className="size-4" />
+            レポートの画面を開く
+          </Link>
+        </p>
+      </section>
+
       <section aria-labelledby="responses" className="space-y-3">
         <h2 id="responses" className="text-lg font-bold">
           回答
@@ -213,7 +238,7 @@ export default function AdminInterviewPage({
         <p className="text-sm text-ink-muted">
           確認待ち {counts.pending}件・含める {counts.included}件・含めない{" "}
           {counts.excluded}
-          件。レポート（#89）の材料になるのは「含める」とした回答だけです。
+          件。レポートの材料になるのは「含める」とした回答だけです。
         </p>
         <nav aria-label="回答の絞り込み" className="flex flex-wrap gap-2">
           {REVIEW_TABS.map((tab) => (

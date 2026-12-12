@@ -57,6 +57,10 @@ export const AUDIT_LOG_ACTION_LABELS: Record<AuditLogAction, string> = {
   interview_response_deleted: "インタビューの回答を削除",
   interview_intake_stopped: "AI インタビューの受け付けを止める",
   interview_intake_resumed: "AI インタビューの受け付けを再開",
+  interview_report_started: "インタビューのレポートを AI に作らせる",
+  interview_report_published: "インタビューのレポートを公開",
+  interview_report_updated: "公開中のインタビューのレポートを更新",
+  interview_report_unpublished: "インタビューのレポートを非公開",
 };
 
 /** 対象の種類の表示名。 */

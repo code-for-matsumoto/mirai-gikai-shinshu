@@ -6,7 +6,10 @@ import type { PageParams } from "void/routes";
 import { toJapanDate } from "#src/features/assembly-sessions/shared/utils/japan-today.ts";
 import { checkAiAvailability } from "#src/features/ai/server/ai-availability.ts";
 import { CHAT_MODEL } from "#src/features/bill-chat/shared/types/chat-values.ts";
-import { loadInterviewEntrance } from "#src/features/bill-interviews/server/services/public-interview-pages.ts";
+import {
+  loadInterviewEntrance,
+  loadInterviewReportLink,
+} from "#src/features/bill-interviews/server/services/public-interview-pages.ts";
 import { loadBillPage } from "#src/features/bills/server/services/public-bill-pages.ts";
 import { billShareImageCard } from "#src/features/share-images/shared/utils/share-image-cards.ts";
 import {
@@ -44,7 +47,14 @@ export const loader = defineHandler(async (c) => {
   const interviewOpen =
     data.explanations !== null &&
     (await loadInterviewEntrance(db, sessionSlug, billSlug));
-  return { ...data, chatAvailable, interviewOpen };
+  // AI インタビューのレポートは、公開しているときだけリンクする（公開・非公開のときに、
+  // このページのキャッシュを消す）。
+  const interviewReportPublished = await loadInterviewReportLink(
+    db,
+    sessionSlug,
+    billSlug
+  );
+  return { ...data, chatAvailable, interviewOpen, interviewReportPublished };
 });
 
 export const head = defineHead<Props>((_c, { session, bill, explanations }) => {
