@@ -112,7 +112,6 @@ export const DISCLAIMER: PolicyDocument = {
         {
           type: "paragraph",
           text: "このサイトの情報を使ったことや、サイトが見られなかったことで損害が生じても、運営者は責任を負いません。ただし、運営者にわざと、または重い不注意（故意または重大な過失）があったときは、この限りではありません。",
-          tentative: true,
         },
       ],
     },

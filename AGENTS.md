@@ -185,13 +185,13 @@ pnpm test
 - **下書き／公開を持つデータは、読み出しを公開ページ用と管理画面用に分ける。** 公開ページ用（`findPublished…`）は公開したものだけを返し、管理画面用（`…ForAdmin`）は下書きも返す。公開ページ用が下書きを返さないことをテストする（例: `bills/server/repositories/bill-repository.ts`）
 - **モックは最小限にする。** テストしたいロジックを純粋関数に切り出してからテストする。LLM などの外部 API は、インターフェースを定義して差し替える
 - **画面をまたぐ流れと、ブラウザでしか起きない不具合は、通しのテスト（`app/e2e/`）で確かめる。** 次のときに足す
-  - 公開ページを足したら、`e2e/support/public-pages.ts` に足す。表示・タイトル・h1・`Set-Cookie` がないこと・`noindex`・本文へのスキップと、アクセシビリティの自動点検（axe、WCAG 2.1 の A・AA）が、PC とスマホの幅で走る。データで URL が決まるページは、初期データ（`db/seed/sample-bills.ts`）にあるものを選ぶ
+  - 公開ページを足したら、`e2e/support/public-pages.ts` に足す。表示・タイトル・h1・`Set-Cookie` がないこと・`noindex` が付いていないこと（検索の結果のように付けるページは `noindex: true` を指定する）・本文へのスキップと、アクセシビリティの自動点検（axe、WCAG 2.1 の A・AA）が、PC とスマホの幅で走る。データで URL が決まるページは、初期データ（`db/seed/sample-bills.ts`）にあるものを選ぶ
   - 管理画面で作ったものが公開ページに出る、ログインして操作する、のように画面をまたぐ流れを足したら、その流れを1本書く（ログインは `e2e/support/admin.ts` の `signInAsAdmin`）
   - フォーム、画面の JavaScript が動き出す前後で振る舞いが変わるもの、ブラウザの既定の動き（送信・アンカーへの移動・フォーカス）に頼るものを足したら、その振る舞いを書く
   - 純粋関数や repository で確かめられることは、通しのテストに書かない（遅く、壊れやすいため）
 - **通しのテストは `e2e/support/fixtures.ts` の `test` を使う。** `page.goto()` のあと、フォントが届いてページが出るまで待つ（隠れている間は Tab でフォーカスが移らないため。待たずに確かめるテストは `test.use({ waitForFonts: false })`）。ページの JavaScript のエラーと `console.error`（ハイドレーションの食い違いを含む）が出たら失敗にする。わざと起こすエラーは `test.use({ allowedConsoleErrors: [...] })` で許す。DB を作り直すのは起動のときの1回だけなので、テストが作るデータは、ほかのテストと重ならない値にする
 - **LLM は Vercel AI SDK（`ai`）で呼ぶ。** `void/ai` を主経路にしない（構造化出力とツール呼び出しの仕組みがないため）。呼び方は下の「LLM の呼び方」
-- **規約・方針のページ（利用規約・プライバシーポリシー・免責事項・編集方針・訂正の履歴）の文面は、`app/src/features/site-policies/shared/data/` に置く。** 情報を集める機能（AI チャット・インタビュー・誤りの報告・計測など）を作るときは、始める前にプライバシーポリシーを書き換える。いまは案で、`policy-status.ts` の `LEGAL_PAGES_ARE_DRAFT` が `true` の間は「このページは案です」と、決まっていない箇所（`tentative`）に「確認中」を出す。運営者の確認が済んだら、`tentative` をすべて外してから `false` にする（残っているとテストが失敗する）
+- **規約・方針のページ（利用規約・プライバシーポリシー・免責事項・編集方針・訂正の履歴）の文面は、`app/src/features/site-policies/shared/data/` に置く。** 情報を集める機能（AI チャット・インタビュー・誤りの報告・計測など）を作るときは、始める前にプライバシーポリシーを書き換える。2026-12-12 に運営者の了承を得て、案の表示を外した（`policy-status.ts` の `LEGAL_PAGES_ARE_DRAFT` は `false`）。また決まっていない箇所ができたら、その文に `tentative` を付け、`LEGAL_PAGES_ARE_DRAFT` を `true` に戻す（`false` のまま `tentative` が残っているとテストが失敗する）
 - **公開ページの応答に `Set-Cookie` を付けない。** エッジキャッシュが効かなくなる。匿名セッションは、チャットやインタビューを始めた時点で API から発行する
 
 ### LLM の呼び方
@@ -558,10 +558,12 @@ Cloudflare Workers に、Void から直接デプロイする（`void deploy --pl
 
 | デプロイ先 | ブランチ | Worker | URL |
 |---|---|---|---|
-| ステージング（`staging`） | `develop` | `mirai-gikai-shinshu-staging` | https://mirai-gikai-shinshu-staging.code4matsumoto.workers.dev |
+| ステージング（`staging`） | `develop` | `mirai-gikai-shinshu-staging` | https://mirai-gikai-shinshu-staging.code4matsumoto.workers.dev （当面の公開サイト） |
 | 本番（`production`） | `main` | `mirai-gikai-shinshu` | まだデプロイしていない |
 
 Worker・D1・キャッシュ・secret は、デプロイ先ごとに別のものを使う。
+
+2026-12-12 に運営者が、本番の環境を整えるまで、ステージングを当面の公開サイトとして使うと決めた。そのため、全ページ共通の `noindex` を外し、検索エンジンに載せている（検索の結果・プレビュー・管理画面は、これまでどおりページごとに `noindex` を付ける）。ステージングの DB は、公開しているデータとして扱う（試しのデータを入れない・消さない）。本番を整えたら、ステージングに `noindex` を戻す。
 
 ### デプロイ先の分け方
 

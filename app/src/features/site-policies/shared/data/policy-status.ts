@@ -6,4 +6,4 @@
  * 運営者が文面を確かめたら、文面の tentative の印をすべて外してから false にする。
  * 印が残ったまま false にすると、テスト（policy-documents.test.ts）が失敗する。
  */
-export const LEGAL_PAGES_ARE_DRAFT: boolean = true;
+export const LEGAL_PAGES_ARE_DRAFT: boolean = false;
