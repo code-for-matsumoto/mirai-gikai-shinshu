@@ -11,10 +11,11 @@ import type {
 const NOW = sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`;
 /**
  * D1 の1つのクエリに渡せる値は100個まで。請願・陳情1件の挿入は9個の値を使うので
- * 10件ずつ、候補1件の挿入は3個なので30件ずつに分ける。ID の一覧も80個ずつにする。
+ * 10件ずつに分ける。候補1件の挿入は、渡す3個に、状態の既定値（"pending"）も
+ * 値として加わって4個になるので、20件ずつに分ける。ID の一覧も80個ずつにする。
  */
 const PETITIONS_PER_INSERT = 10;
-const CANDIDATES_PER_INSERT = 30;
+const CANDIDATES_PER_INSERT = 20;
 const IDS_PER_STATEMENT = 80;
 
 /** 取り込みの判断に使うため、会期の請願・陳情を下書きも含めてすべて返す。 */

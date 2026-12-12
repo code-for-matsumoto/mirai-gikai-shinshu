@@ -122,4 +122,31 @@ describe("applyBillImportPlan", () => {
     );
     await expect(duplicate).rejects.toThrow();
   });
+
+  it("採決の日のように候補が多くても、D1 の値の数の上限を超えないよう分けて作る", async () => {
+    const all = await findBillsForImport(testDb.db, [sessionId]);
+    const before = await findChangeCandidatesForImport(testDb.db, [sessionId]);
+    const withCandidate = new Set(before.map((candidate) => candidate.billId));
+    const targets = all
+      .filter((bill) => !withCandidate.has(bill.id))
+      .slice(0, 40);
+    expect(targets).toHaveLength(40);
+
+    await applyBillImportPlan(
+      testDb.db,
+      {
+        ...EMPTY_PLAN,
+        candidateCreates: targets.map((bill) => ({
+          billId: bill.id,
+          changes: [
+            { field: "result" as const, from: bill.result, to: "rejected" },
+          ],
+        })),
+      },
+      PAGE
+    );
+
+    const after = await findChangeCandidatesForImport(testDb.db, [sessionId]);
+    expect(after).toHaveLength(before.length + 40);
+  });
 });
