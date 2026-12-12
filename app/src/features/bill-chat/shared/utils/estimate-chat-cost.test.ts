@@ -14,9 +14,7 @@ const USAGE = {
 describe("estimateChatCostMicroUsd", () => {
   it("トークンの分に、ウェブ検索の回数の分を足す", () => {
     const tokens = estimateAiCostMicroUsd("claude-haiku-5-5", USAGE) ?? 0;
-    expect(estimateChatCostMicroUsd("claude-haiku-5-5", USAGE, 0)).toBe(
-      tokens
-    );
+    expect(estimateChatCostMicroUsd("claude-haiku-5-5", USAGE, 0)).toBe(tokens);
     expect(estimateChatCostMicroUsd("claude-haiku-5-5", USAGE, 2)).toBe(
       tokens + 2 * CHAT_WEB_SEARCH_COST_MICRO_USD
     );

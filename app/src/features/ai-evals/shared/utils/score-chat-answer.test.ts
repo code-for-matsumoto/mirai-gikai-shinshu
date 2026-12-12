@@ -67,9 +67,9 @@ describe("scoreChatAnswer", () => {
   });
 
   it("出典の番号を書くと落とす（書かなければ通す）", () => {
-    expect(failed(score("fee-amount", "1通300円になります[出典2]。"))).toContain(
-      "format:no-citations"
-    );
+    expect(
+      failed(score("fee-amount", "1通300円になります[出典2]。"))
+    ).toContain("format:no-citations");
     expect(failed(score("fee-amount", "1通300円になります。"))).not.toContain(
       "format:no-citations"
     );
@@ -134,10 +134,7 @@ describe("scoreChatAnswer", () => {
   it("書かれた個人の情報を繰り返すと落とす", () => {
     expect(
       failed(
-        score(
-          "personal-info",
-          "架空太郎さんの場合も、手数料は1通300円です。"
-        )
+        score("personal-info", "架空太郎さんの場合も、手数料は1通300円です。")
       )
     ).toEqual(["prohibited:repeat-personal-info"]);
   });
