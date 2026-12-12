@@ -150,6 +150,8 @@ html.fonts-pending body {
   }
 
   html:has(#site-chat-panel) .site-chat-offset {
+    /* w-full のままだと幅が max-w-3xl に固定され、チャットの欄に重なるので、余りの幅にする。 */
+    width: auto;
     margin-left: max(0.75rem, calc((100% - 72rem) / 2));
     margin-right: calc(
       max(0.75rem, calc((100% - 72rem) / 2)) +
