@@ -272,6 +272,23 @@ describe("AI の下書きをまとめて作らせる", () => {
     });
   });
 
+  it("1回に選べる上限の40件でも、D1 の値の数の上限を超えずに起動できる", async () => {
+    const sessionId = await addSession();
+    const bills = [];
+    for (let number = 1; number <= 40; number += 1) {
+      bills.push(await addBill(sessionId, number, `架空の議案${number}`));
+    }
+    const { result } = await start(sessionId, bills.map((bill) => bill.id));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(
+      await findPendingAiDraftBatchBillIds(testDb.db, result.batchId)
+    ).toHaveLength(40);
+    await finishAiDraftBatch(testDb.db, result.batchId, {
+      status: "succeeded",
+    });
+  });
+
   it("会期にない議案を選んでいたら起動しない。同じ会期に実行中のものがあれば起動しない", async () => {
     const sessionId = await addSession();
     const otherSessionId = await addSession();
@@ -457,10 +474,7 @@ describe("AI の下書きをまとめて作らせる", () => {
       await addBill(sessionId, 1, "架空の議案1"),
       await addBill(sessionId, 2, "架空の議案2"),
     ];
-    const { result } = await start(
-      sessionId,
-      bills.map((bill) => bill.id)
-    );
+    const { result } = await start(sessionId, bills.map((bill) => bill.id));
     if (!result.ok) throw new Error("起動できなかった");
     const { generator, prompts } = fakeGenerator();
     const outcomes = await runAll(result.batchId, generator, async (index) => {
