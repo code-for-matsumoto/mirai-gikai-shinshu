@@ -68,7 +68,9 @@ export default function AdminChatConversationPage({
                 )}
               </>
             ) : (
-              <span className="text-ink-muted">見つかりません</span>
+              <span className="text-ink-muted">
+                なし（議案のページ以外からの質問）
+              </span>
             )}
           </dd>
         </div>
