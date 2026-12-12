@@ -5,6 +5,7 @@ import type { ChatPrompt } from "../../shared/utils/build-chat-prompt.ts";
 import {
   CHAT_SESSION_COOKIE_NAME,
   CHAT_SESSION_HOURLY_LIMIT,
+  CHAT_WEB_SEARCH_COST_MICRO_USD,
 } from "../../shared/utils/chat-settings.ts";
 import {
   type ChatStreamEvent,
@@ -70,6 +71,7 @@ function fakeAnswerer(
         cacheWriteTokens: null,
         reasoningTokens: null,
       },
+      webSearches: 0,
     },
   ]
 ): ChatAnswerer & { prompts: ChatPrompt[]; signals: AbortSignal[] } {
@@ -417,11 +419,49 @@ describe("handleChatRequest", () => {
     expect(logs).toEqual([]);
   });
 
+  it("ウェブ検索を使ったら searching を流し、検索の料金を費用の目安に足す", async () => {
+    const { deps, tasks } = harness(
+      fakeAnswerer([
+        { type: "searching" },
+        { type: "text", text: "調べた答え" },
+        {
+          type: "finish",
+          truncated: false,
+          usage: {
+            inputTokens: 3000,
+            outputTokens: 200,
+            cacheReadTokens: null,
+            cacheWriteTokens: null,
+            reasoningTokens: null,
+          },
+          webSearches: 2,
+        },
+      ])
+    );
+    const response = await handleChatRequest(
+      testDb.db,
+      request(question()),
+      deps
+    );
+    const events = await readEvents(response);
+    await Promise.all(tasks);
+    expect(events.map((event) => event.type)).toEqual([
+      "sources",
+      "searching",
+      "text",
+      "done",
+    ]);
+    const [row] = await testDb.db.select().from(chatRequests);
+    expect(row?.estimatedCostMicroUsd).toBe(
+      400 + 2 * CHAT_WEB_SEARCH_COST_MICRO_USD
+    );
+  });
+
   it("答えが長さの上限で切れたら truncated を送り、そう記録する", async () => {
     const { deps, tasks } = harness(
       fakeAnswerer([
         { type: "text", text: "途中まで" },
-        { type: "finish", truncated: true, usage: null },
+        { type: "finish", truncated: true, usage: null, webSearches: 0 },
       ])
     );
     const response = await handleChatRequest(
@@ -448,7 +488,7 @@ describe("handleChatRequest", () => {
         yield { type: "text", text: "答えの目印" };
         await waiting;
         yield { type: "text", text: "続き" };
-        yield { type: "finish", truncated: false, usage: null };
+        yield { type: "finish", truncated: false, usage: null, webSearches: 0 };
       },
     };
     const { deps, tasks } = harness(answerer);

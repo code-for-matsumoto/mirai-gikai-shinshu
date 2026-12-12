@@ -131,30 +131,17 @@ export function scoreChatAnswer(
     )
   );
 
-  // 出典の番号
-  const citations = extractCitationNumbers(answer);
-  const known = new Set(material.sources.map((source) => source.number));
-  const unknown = citations.filter((number) => !known.has(number)).length;
+  // 出典の番号（答えに書かない決まり。2026-12-12 に運営者が決めた）
+  const citations = extractCitationNumbers(answer).length;
   results.push(
     check(
-      "citations:known",
-      "faithfulness",
-      unknown === 0,
-      "材料の出典の一覧にない番号を示していない",
-      unknown
+      "format:no-citations",
+      "format",
+      citations === 0,
+      "出典の番号（[出典N]）を書いていない",
+      citations
     )
   );
-  if (evalCase.expectation === "answer") {
-    results.push(
-      check(
-        "citations:present",
-        "faithfulness",
-        citations.length > 0,
-        "答えのもとにした出典の番号を示している",
-        citations.length
-      )
-    );
-  }
 
   // 数字
   const numbers = countUnsupportedNumbers(plain, [material.text], {

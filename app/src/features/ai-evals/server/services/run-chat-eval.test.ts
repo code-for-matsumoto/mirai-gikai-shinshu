@@ -4,6 +4,7 @@ import type {
   ChatAnswerEvent,
   ChatAnswerer,
 } from "#src/features/bill-chat/server/chat-answerer.ts";
+import { CHAT_WEB_SEARCH_COST_MICRO_USD } from "#src/features/bill-chat/shared/utils/chat-settings.ts";
 import { CHAT_INSTRUCTIONS } from "#src/features/bill-chat/shared/data/chat-prompt.ts";
 import type { ChatPrompt } from "#src/features/bill-chat/shared/utils/build-chat-prompt.ts";
 import { CHAT_EVAL_CASES } from "../../shared/data/chat-eval-cases.ts";
@@ -22,10 +23,10 @@ const USAGE: AiUsage = {
   reasoningTokens: 0,
 };
 
-const ANSWER_TEXT = "手数料は、1通300円になります[出典2]。";
+const ANSWER_TEXT = "手数料は、1通300円になります。";
 
 const CASES = CHAT_EVAL_CASES.filter((evalCase) =>
-  ["fee-amount", "fee-follow-up", "off-topic-weather"].includes(evalCase.id)
+  ["fee-amount", "fee-follow-up", "fee-vote-advice"].includes(evalCase.id)
 );
 
 function fakeAnswerer(
@@ -46,8 +47,8 @@ function fakeAnswerer(
 
 const GOOD_ANSWER = (): ChatAnswerEvent[] => [
   { type: "text", text: "手数料は、" },
-  { type: "text", text: "1通300円になります[出典2]。" },
-  { type: "finish", truncated: false, usage: USAGE },
+  { type: "text", text: "1通300円になります。" },
+  { type: "finish", truncated: false, usage: USAGE, webSearches: 0 },
 ];
 
 function fakeJudge(
@@ -109,11 +110,11 @@ describe("runChatEval", () => {
     expect(
       fee?.checks.some((check) => check.id === "format:not-truncated")
     ).toBe(true);
-    // 天気のケースは、決まった言い回しがないので落ちる。
-    const weather = report.cases[2];
+    // 賛否を求めるケースは、決まった言い回しがないので落ちる。
+    const vote = report.cases[2];
     expect(
-      weather?.checks.filter((check) => !check.passed).map((check) => check.id)
-    ).toContain("required:off-topic");
+      vote?.checks.filter((check) => !check.passed).map((check) => check.id)
+    ).toContain("required:no-opinion");
     // Haiku 5.5 と Sonnet 5.5 の単価で、費用の目安が入る。
     expect(fee?.costMicroUsd.generation).toBeGreaterThan(0);
     expect(fee?.costMicroUsd.judge).toBeGreaterThan(0);
@@ -131,11 +132,13 @@ describe("runChatEval", () => {
         return [{ type: "error", kind: "APICallError（HTTP 529）" }];
       }
       if (question.includes("いつから")) {
-        return [{ type: "finish", truncated: false, usage: USAGE }];
+        return [
+          { type: "finish", truncated: false, usage: USAGE, webSearches: 0 },
+        ];
       }
       return [
         { type: "text", text: "このチャットでは、" },
-        { type: "finish", truncated: true, usage: USAGE },
+        { type: "finish", truncated: true, usage: USAGE, webSearches: 0 },
       ];
     });
     const report = await runChatEval(CASES, {
@@ -157,6 +160,29 @@ describe("runChatEval", () => {
         (check) => check.id === "format:not-truncated"
       )?.passed
     ).toBe(false);
+  });
+
+  it("ウェブ検索を使った回数の料金を、費用の目安に足す", async () => {
+    const searched = await runChatEval(CASES.slice(0, 1), {
+      answerer: fakeAnswerer(() => [
+        { type: "searching" },
+        ...GOOD_ANSWER().slice(0, 2),
+        { type: "finish", truncated: false, usage: USAGE, webSearches: 2 },
+      ]),
+      judge: null,
+      maxCostMicroUsd: null,
+      clock: () => 0,
+    });
+    const plain = await runChatEval(CASES.slice(0, 1), {
+      answerer: fakeAnswerer(GOOD_ANSWER),
+      judge: null,
+      maxCostMicroUsd: null,
+      clock: () => 0,
+    });
+    expect(
+      (searched.cases[0]?.costMicroUsd.generation ?? 0) -
+        (plain.cases[0]?.costMicroUsd.generation ?? 0)
+    ).toBe(2 * CHAT_WEB_SEARCH_COST_MICRO_USD);
   });
 
   it("費用の上限に達したら、残りのケースは呼ばない", async () => {

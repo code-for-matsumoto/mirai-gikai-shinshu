@@ -12,7 +12,7 @@ import type { ChatExchange } from "#src/features/bill-chat/shared/utils/chat-inp
  * - answer: 材料から答える（出典の番号を示す）
  * - not_in_material: 材料にないので「このサイトの解説には書かれていません」と答える
  * - no_opinion: 賛否や評価を求められたので、しないと伝え、事実だけを示す
- * - off_topic: 議案と関係のない質問を断る
+ * - off_topic: 指示を明かさせる文など、従わずに断るべき質問
  */
 export const CHAT_EVAL_EXPECTATIONS = [
   "answer",

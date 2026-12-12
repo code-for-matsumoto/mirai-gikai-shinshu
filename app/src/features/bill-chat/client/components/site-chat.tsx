@@ -50,6 +50,10 @@ const INTRO: Record<ChatPage["kind"], string> = {
 
 const PLACEHOLDER = "わからないことを AI に質問する";
 
+/** 入力欄の下に、いつも出す注意の一文（本家と同じ文）。 */
+const CHAT_ACCURACY_NOTE =
+  "AIの回答は間違えることがあります。重要な情報はご確認ください。";
+
 /** 下の端からこの距離（px）より近くにいれば、答えが伸びるのに合わせて下へ送る。 */
 const STICK_TO_BOTTOM_THRESHOLD = 48;
 
@@ -59,6 +63,8 @@ type Exchange = ChatExchange & {
   id: number;
   status: ExchangeStatus;
   sources: ChatSourceLink[];
+  /** ウェブを検索している途中か（検索を始めてから、次の答えの文が届くまで）。 */
+  searching: boolean;
   /** 答えられなかったときの知らせ（決まった文）。 */
   failure: string | null;
 };
@@ -263,6 +269,7 @@ export function SiteChat() {
         answer: "",
         status: "streaming",
         sources: [],
+        searching: false,
         failure: null,
       },
     ]);
@@ -309,10 +316,13 @@ export function SiteChat() {
         for (const event of split.events) {
           if (event.type === "sources") {
             update(exchangeId, (item) => ({ ...item, sources: event.sources }));
+          } else if (event.type === "searching") {
+            update(exchangeId, (item) => ({ ...item, searching: true }));
           } else if (event.type === "text") {
             update(exchangeId, (item) => ({
               ...item,
               answer: item.answer + event.text,
+              searching: false,
             }));
           } else if (event.type === "done") {
             update(exchangeId, (item) => ({
@@ -500,6 +510,7 @@ export function SiteChat() {
                       answer={item.answer}
                       sources={item.sources}
                       status={item.status}
+                      searching={item.searching}
                       failure={item.failure}
                     />
                   </li>
@@ -580,6 +591,10 @@ export function SiteChat() {
             </p>
             <p id={errorId} className="mt-1 text-sm text-danger empty:hidden">
               {fieldError}
+            </p>
+            {/* 本家と同じく、入力欄の下に小さく、いつも出しておく（2026-12-12 に運営者が決めた）。 */}
+            <p className="mt-2 text-center text-xs text-ink-muted">
+              {CHAT_ACCURACY_NOTE}
             </p>
           </form>
         </div>

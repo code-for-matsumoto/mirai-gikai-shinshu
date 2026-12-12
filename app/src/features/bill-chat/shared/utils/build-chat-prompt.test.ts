@@ -6,7 +6,6 @@ import {
   CHAT_INSTRUCTIONS,
   CHAT_NO_OPINION_PHRASE,
   CHAT_NOT_IN_MATERIAL_PHRASE,
-  CHAT_OFF_TOPIC_PHRASE,
 } from "../data/chat-prompt.ts";
 import {
   buildChatMaterial,
@@ -235,13 +234,12 @@ describe("buildChatPrompt", () => {
     expect(prompt.messages[0]).not.toBe(messages[0]);
   });
 
-  it("決まりに、答えられないとき・意見・関係のない質問の決まった文と、守ることを入れる", () => {
+  it("決まりに、答えられないとき・意見の決まった文と、ウェブ検索・守ることを入れる", () => {
     for (const phrase of [
       CHAT_NOT_IN_MATERIAL_PHRASE,
       CHAT_NO_OPINION_PHRASE,
-      CHAT_OFF_TOPIC_PHRASE,
       CHAT_GENERAL_KNOWLEDGE_PHRASE,
-      "[出典1]",
+      "web_search",
     ]) {
       expect(CHAT_INSTRUCTIONS).toContain(phrase);
     }

@@ -20,7 +20,7 @@ const PROMPT = {
   messages: [{ role: "user" as const, content: "質問の目印" }],
 };
 
-function sse(events: { event: string; data: unknown }[]): string {
+function sse(events: SseEvent[]): string {
   return events
     .map(
       ({ event, data }) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
@@ -28,7 +28,70 @@ function sse(events: { event: string; data: unknown }[]): string {
     .join("");
 }
 
-function anthropicStream(texts: string[], stopReason: string): string {
+type SseEvent = { event: string; data: unknown };
+
+/** ウェブ検索を1回使い、結果を受け取った、の2つの区画（index 0 と 1）。 */
+const WEB_SEARCH_BLOCKS: SseEvent[] = [
+  {
+    event: "content_block_start",
+    data: {
+      type: "content_block_start",
+      index: 0,
+      content_block: {
+        type: "server_tool_use",
+        id: "srvtoolu_1",
+        name: "web_search",
+        input: {},
+      },
+    },
+  },
+  {
+    event: "content_block_delta",
+    data: {
+      type: "content_block_delta",
+      index: 0,
+      delta: {
+        type: "input_json_delta",
+        partial_json: '{"query":"検索の語の目印"}',
+      },
+    },
+  },
+  {
+    event: "content_block_stop",
+    data: { type: "content_block_stop", index: 0 },
+  },
+  {
+    event: "content_block_start",
+    data: {
+      type: "content_block_start",
+      index: 1,
+      content_block: {
+        type: "web_search_tool_result",
+        tool_use_id: "srvtoolu_1",
+        content: [
+          {
+            type: "web_search_result",
+            url: "https://example.com/result",
+            title: "検索の結果の目印",
+            encrypted_content: "encrypted",
+            page_age: null,
+          },
+        ],
+      },
+    },
+  },
+  {
+    event: "content_block_stop",
+    data: { type: "content_block_stop", index: 1 },
+  },
+];
+
+function anthropicStream(
+  texts: string[],
+  stopReason: string,
+  before: SseEvent[] = []
+): string {
+  const index = before.length === 0 ? 0 : 2;
   return sse([
     {
       event: "message_start",
@@ -45,11 +108,12 @@ function anthropicStream(texts: string[], stopReason: string): string {
         },
       },
     },
+    ...before,
     {
       event: "content_block_start",
       data: {
         type: "content_block_start",
-        index: 0,
+        index,
         content_block: { type: "text", text: "" },
       },
     },
@@ -57,13 +121,13 @@ function anthropicStream(texts: string[], stopReason: string): string {
       event: "content_block_delta",
       data: {
         type: "content_block_delta",
-        index: 0,
+        index,
         delta: { type: "text_delta", text },
       },
     })),
     {
       event: "content_block_stop",
-      data: { type: "content_block_stop", index: 0 },
+      data: { type: "content_block_stop", index },
     },
     {
       event: "message_delta",
@@ -131,7 +195,9 @@ describe("createChatAnswerer", () => {
       type: "finish",
       truncated: false,
       usage: { inputTokens: 1200, outputTokens: 80 },
+      webSearches: 0,
     });
+    expect(events.some((event) => event.type === "searching")).toBe(false);
     expect(calls[0]?.url).toBe(
       "https://gateway.ai.cloudflare.com/v1/account/gateway/anthropic/v1/messages"
     );
@@ -141,6 +207,38 @@ describe("createChatAnswerer", () => {
     expect(body.model).toBe("claude-haiku-5-5");
     expect(body.max_tokens).toBe(800);
     expect(body.stream).toBe(true);
+    // ウェブ検索を、回数の上限つきで使えるようにしてある。
+    expect(body.tools).toEqual([
+      expect.objectContaining({
+        type: "web_search_20250305",
+        name: "web_search",
+        max_uses: 3,
+      }),
+    ]);
+  });
+
+  it("ウェブ検索を使うと、searching を知らせ、使った回数を返す", async () => {
+    const { fetch } = fetchReturning(() =>
+      streamResponse(
+        anthropicStream(["調べた答えの目印"], "end_turn", WEB_SEARCH_BLOCKS)
+      )
+    );
+    const events = await collect(
+      createChatAnswerer(CONFIG, { fetch }).answer(
+        PROMPT,
+        new AbortController().signal
+      )
+    );
+    expect(events.filter((event) => event.type === "searching")).toHaveLength(
+      1
+    );
+    expect(events.filter((event) => event.type === "text")).toEqual([
+      { type: "text", text: "調べた答えの目印" },
+    ]);
+    expect(events.at(-1)).toMatchObject({ type: "finish", webSearches: 1 });
+    // 検索の語や結果を、出来事に入れない。
+    expect(JSON.stringify(events)).not.toContain("検索の語の目印");
+    expect(JSON.stringify(events)).not.toContain("example.com");
   });
 
   it("長さの上限で止まったら truncated", async () => {

@@ -1,7 +1,6 @@
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import {
-  citedSourceNumbers,
   splitChatAnswer,
   toChatAnswerBlocks,
 } from "../../shared/utils/chat-citations.ts";
@@ -81,30 +80,27 @@ function AnswerText({
 
 /**
  * AI の答え1つ。段落と箇条書きだけにして、文字として出す（HTML として読ませない）。
- * 答え終わったら、答えが示した出典の一覧を下に出す。
+ * 答えに出典の番号は付けさせない（2026-12-12 に運営者が決めた）。番号が書かれたときだけ、
+ * 番号をリンクにする。
  */
 export function ChatAnswer({
   answer,
   sources,
   status,
+  searching,
   failure,
 }: {
   answer: string;
   sources: readonly ChatSourceLink[];
   status: "streaming" | "done" | "truncated" | "stopped" | "failed";
+  /** ウェブを検索している途中か。 */
+  searching: boolean;
   failure: string | null;
 }) {
-  const cited = citedSourceNumbers(answer).flatMap((number) => {
-    const source = sources.find((item) => item.number === number);
-    return source ? [source] : [];
-  });
-  const finished = status === "done" || status === "truncated";
+  const thinking = status === "streaming" && (answer === "" || searching);
   return (
     <div className="max-w-[95%] space-y-3 rounded-2xl border border-line bg-surface px-4 py-3">
       <p className="text-xs font-bold text-ink-muted">AI の答え</p>
-      {answer === "" && status === "streaming" && (
-        <p className="text-ink-muted">答えを作っています…</p>
-      )}
       <div className="space-y-2 leading-relaxed">
         {toChatAnswerBlocks(answer).map((block, index) =>
           block.type === "paragraph" ? (
@@ -125,6 +121,11 @@ export function ChatAnswer({
           )
         )}
       </div>
+      {thinking && (
+        <p className="text-ink-muted motion-safe:animate-pulse">
+          {searching ? "ウェブで調べています…" : "考え中…"}
+        </p>
+      )}
       {status === "truncated" && (
         <p className="text-sm text-ink-muted">
           答えが長くなったため、途中までです。聞きたいことをしぼって、もう一度質問してください。
@@ -136,24 +137,6 @@ export function ChatAnswer({
       {status === "failed" && failure && (
         <p className="text-sm text-danger">{failure}</p>
       )}
-      {finished &&
-        (cited.length > 0 ? (
-          <div className="space-y-1 border-t border-line pt-2 text-sm">
-            <p className="font-bold">この答えの出典</p>
-            <ul className="space-y-1">
-              {cited.map((source) => (
-                <li key={source.number}>
-                  [出典{source.number}]{" "}
-                  <SourceAnchor source={source}>{source.label}</SourceAnchor>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          <p className="border-t border-line pt-2 text-sm text-ink-muted">
-            この答えには、出典の番号がありません。上の解説と、その出典で確かめてください。
-          </p>
-        ))}
     </div>
   );
 }

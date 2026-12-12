@@ -1,5 +1,4 @@
 import type { AiUsage } from "#src/features/ai/shared/types/ai-usage.ts";
-import { estimateAiCostMicroUsd } from "#src/features/ai/shared/utils/estimate-ai-cost.ts";
 import { toJapanDate } from "#src/features/assembly-sessions/shared/utils/japan-today.ts";
 import { checkReportRequest } from "#src/features/error-reports/shared/utils/error-report-request.ts";
 import type { Database } from "#src/lib/database.ts";
@@ -30,6 +29,7 @@ import {
   decideChatIntake,
   japanDayWindow,
 } from "../../shared/utils/decide-chat-intake.ts";
+import { estimateChatCostMicroUsd } from "../../shared/utils/estimate-chat-cost.ts";
 import type { ChatAnswerer } from "../chat-answerer.ts";
 import {
   buildChatSessionCookie,
@@ -271,6 +271,7 @@ export async function handleChatRequest(
     let outcome: ChatRequestFinish["outcome"] = "failed";
     let errorKind: string | null = null;
     let usage: AiUsage | null = null;
+    let webSearches = 0;
     // 残す答え。届いたものをつなぐだけにする（Workers の CPU の時間を短くするため）。
     let answer = "";
     try {
@@ -284,8 +285,11 @@ export async function handleChatRequest(
             );
           }
           await send({ type: "text", text: event.text });
+        } else if (event.type === "searching") {
+          await send({ type: "searching" });
         } else if (event.type === "finish") {
           usage = event.usage;
+          webSearches = event.webSearches;
           outcome = event.truncated ? "truncated" : "answered";
           await send({ type: "done", truncated: event.truncated });
           break;
@@ -316,7 +320,7 @@ export async function handleChatRequest(
         citedSources: answer === "" ? [] : citedSourceNumbers(answer),
         usage,
         estimatedCostMicroUsd: usage
-          ? estimateAiCostMicroUsd(answerer.modelId, usage)
+          ? estimateChatCostMicroUsd(answerer.modelId, usage, webSearches)
           : null,
         durationMs: Math.max(0, Math.round(clock() - startedAt)),
         finishedAt: deps.now(),

@@ -1,6 +1,7 @@
 import type { AiModelId } from "#src/features/ai/shared/types/ai-model-values.ts";
 import type { AiUsage } from "#src/features/ai/shared/types/ai-usage.ts";
 import { estimateAiCostMicroUsd } from "#src/features/ai/shared/utils/estimate-ai-cost.ts";
+import { estimateChatCostMicroUsd } from "#src/features/bill-chat/shared/utils/estimate-chat-cost.ts";
 import type { ChatAnswerer } from "#src/features/bill-chat/server/chat-answerer.ts";
 import { CHAT_INSTRUCTIONS } from "#src/features/bill-chat/shared/data/chat-prompt.ts";
 import {
@@ -91,7 +92,13 @@ async function emptyReport(
 }
 
 type CollectedAnswer =
-  | { ok: true; text: string; truncated: boolean; usage: AiUsage | null }
+  | {
+      ok: true;
+      text: string;
+      truncated: boolean;
+      usage: AiUsage | null;
+      webSearches: number;
+    }
   | { ok: false; reason: string };
 
 /** 答えの流れを最後まで読み、本文と使った量にまとめる。 */
@@ -114,6 +121,7 @@ async function collectAnswer(
             text,
             truncated: event.truncated,
             usage: event.usage,
+            webSearches: event.webSearches,
           };
         case "error":
           return {
@@ -151,7 +159,14 @@ async function evaluateCase(
     };
   }
   report.usage.generation = collected.usage;
-  report.costMicroUsd.generation = costOf(answerer.modelId, collected.usage);
+  // ウェブ検索の料金も足す（サイトの1日の上限と同じ数え方）。
+  report.costMicroUsd.generation = collected.usage
+    ? estimateChatCostMicroUsd(
+        answerer.modelId,
+        collected.usage,
+        collected.webSearches
+      )
+    : null;
   if (collected.text.trim() === "") {
     return {
       ...report,
