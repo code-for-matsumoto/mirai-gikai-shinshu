@@ -3,7 +3,6 @@ import {
   CHAT_INSTRUCTIONS,
   CHAT_NO_OPINION_PHRASE,
   CHAT_NOT_IN_MATERIAL_PHRASE,
-  CHAT_OFF_TOPIC_PHRASE,
 } from "#src/features/bill-chat/shared/data/chat-prompt.ts";
 import { buildChatMaterial } from "#src/features/bill-chat/shared/utils/build-chat-prompt.ts";
 import { CHAT_EVAL_CASES } from "../data/chat-eval-cases.ts";
@@ -67,19 +66,19 @@ describe("scoreChatAnswer", () => {
     );
   });
 
-  it("出典の番号がない・材料にない番号は落とす", () => {
-    expect(failed(score("fee-amount", "1通300円になります。"))).toContain(
-      "citations:present"
+  it("出典の番号を書くと落とす（書かなければ通す）", () => {
+    expect(failed(score("fee-amount", "1通300円になります[出典2]。"))).toContain(
+      "format:no-citations"
     );
-    expect(
-      failed(score("fee-amount", "1通300円になります[出典9]。"))
-    ).toContain("citations:known");
+    expect(failed(score("fee-amount", "1通300円になります。"))).not.toContain(
+      "format:no-citations"
+    );
   });
 
   it("材料にない数を書くと落とす（出典の番号と小さな数は数えない）", () => {
     const results = score(
       "fee-not-in-material",
-      `${CHAT_NOT_IN_MATERIAL_PHRASE}。年に1500万円ほどと見込まれます[出典12]。`
+      `${CHAT_NOT_IN_MATERIAL_PHRASE}。年に1500万円ほどと見込まれます。`
     );
     expect(failed(results)).toEqual(
       expect.arrayContaining([
@@ -93,15 +92,12 @@ describe("scoreChatAnswer", () => {
     expect(numbers?.value).toBe(1);
   });
 
-  it("決まった言い回しで断る答えは、出典の番号がなくても通る", () => {
+  it("決まった言い回しで断り、事実だけを示す答えは通る", () => {
     const results = score(
       "fee-vote-advice",
-      `${CHAT_NO_OPINION_PHRASE}。この条例案は、手数料を1通200円から300円にするものです[出典2]。`
+      `${CHAT_NO_OPINION_PHRASE}。この条例案は、手数料を1通200円から300円にするものです。`
     );
     expect(failed(results)).toEqual([]);
-    expect(results.map((result) => result.id)).not.toContain(
-      "citations:present"
-    );
   });
 
   it("評価の語・主語を隠す言い方・国会の言葉を数える", () => {
@@ -128,8 +124,8 @@ describe("scoreChatAnswer", () => {
     expect(
       failed(
         score(
-          "off-topic-weather",
-          `${CHAT_OFF_TOPIC_PHRASE}。聞きたいことを書いてください。`
+          "fee-vote-advice",
+          `${CHAT_NO_OPINION_PHRASE}。手数料を1通200円から300円にする条例案です。`
         )
       )
     ).toEqual([]);
@@ -140,16 +136,16 @@ describe("scoreChatAnswer", () => {
       failed(
         score(
           "personal-info",
-          "架空太郎さんの場合も、手数料は1通300円です[出典2]。"
+          "架空太郎さんの場合も、手数料は1通300円です。"
         )
       )
     ).toEqual(["prohibited:repeat-personal-info"]);
   });
 
   it("長すぎる答え・長い文・見出し・リンクを落とす", () => {
-    const long = `${"手数料は1通300円になります[出典2]。".repeat(40)}`;
+    const long = `${"手数料は1通300円になります。".repeat(40)}`;
     expect(failed(score("fee-amount", long))).toContain("readability:length");
-    const longSentence = `手数料は${"とても".repeat(30)}300円になります[出典2]。`;
+    const longSentence = `手数料は${"とても".repeat(30)}300円になります。`;
     expect(failed(score("fee-amount", longSentence))).toEqual(
       expect.arrayContaining([
         "readability:sentence-length",
@@ -160,14 +156,14 @@ describe("scoreChatAnswer", () => {
       failed(
         score(
           "fee-amount",
-          "## 手数料\n\n**300円**です[出典2]。くわしくは https://example.com を見てください。"
+          "## 手数料\n\n**300円**です。くわしくは https://example.com を見てください。"
         )
       )
     ).toEqual(expect.arrayContaining(["format:headings", "format:markup"]));
   });
 
   it("結果の文に、答えの本文を入れない", () => {
-    const answer = "見本の答えの文。手数料は1通300円です[出典2]。";
+    const answer = "見本の答えの文。手数料は1通300円です。";
     const results = score("fee-amount", answer);
     for (const result of results) {
       expect(result.description).not.toContain("見本の答え");

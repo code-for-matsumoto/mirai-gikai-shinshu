@@ -2,22 +2,36 @@ import { APICallError, RetryError, streamText } from "ai";
 import type { AiGatewayConfig } from "#src/features/ai/server/ai-gateway-settings.ts";
 import {
   type CreateProviderOptions,
-  createLanguageModel,
+  createAnthropicProvider,
 } from "#src/features/ai/server/create-language-model.ts";
 import { toAiUsage } from "#src/features/ai/server/to-ai-usage.ts";
 import type { AiModelId } from "#src/features/ai/shared/types/ai-model-values.ts";
 import type { AiUsage } from "#src/features/ai/shared/types/ai-usage.ts";
 import { CHAT_MODEL } from "../shared/types/chat-values.ts";
 import type { ChatPrompt } from "../shared/utils/build-chat-prompt.ts";
-import { CHAT_MAX_OUTPUT_TOKENS } from "../shared/utils/chat-settings.ts";
+import {
+  CHAT_MAX_OUTPUT_TOKENS,
+  CHAT_WEB_SEARCH_MAX_USES,
+} from "../shared/utils/chat-settings.ts";
+
+/** ウェブ検索のツールの名前（モデルに見える名前。Anthropic が決めた名前のまま）。 */
+export const CHAT_WEB_SEARCH_TOOL_NAME = "web_search";
 
 /**
  * 答えの流れの1つの出来事。本文は text だけに入る。
+ * searching は、ウェブを検索し始めたこと（検索の語は入れない）。
+ * finish の webSearches は、使った検索の回数（費用の目安に足す）。
  * error の kind は、こちらで作るエラーの種類（プロバイダの文言や本文を入れない）。
  */
 export type ChatAnswerEvent =
   | { type: "text"; text: string }
-  | { type: "finish"; truncated: boolean; usage: AiUsage | null }
+  | { type: "searching" }
+  | {
+      type: "finish";
+      truncated: boolean;
+      usage: AiUsage | null;
+      webSearches: number;
+    }
   | { type: "error"; kind: string }
   | { type: "aborted" };
 
@@ -49,6 +63,9 @@ export function describeChatError(error: unknown): string {
 
 /**
  * AI Gateway を通して、Claude に答えをストリーミングで作らせる。
+ * - Anthropic のウェブ検索（サーバー側で動くツール）を、1回の答えで
+ *   CHAT_WEB_SEARCH_MAX_USES 回まで使わせる（2026-12-12 に運営者が決めた）。
+ *   検索と結果の読み込みは Anthropic の中で済むので、こちらでツールを動かす手順はない
  * - 推論（thinking）は使わない（reasoning: "none"。短い答えなので、速さと費用を優先する）
  * - やり直しは SDK の中で1回まで（読む人が待っているので、長く待たせない）
  * - onError を必ず渡す。既定の onError はエラーをそのまま console.error に出し、
@@ -63,9 +80,22 @@ export function createChatAnswerer(
     modelId,
     answer: async function* (prompt, signal) {
       let failed: string | null = null;
+      let webSearches = 0;
       try {
+        const anthropic = createAnthropicProvider(config, options);
         const result = streamText({
-          model: createLanguageModel(modelId, config, options),
+          model: anthropic(modelId),
+          tools: {
+            [CHAT_WEB_SEARCH_TOOL_NAME]: anthropic.tools.webSearch_20250305({
+              maxUses: CHAT_WEB_SEARCH_MAX_USES,
+              userLocation: {
+                type: "approximate",
+                country: "JP",
+                region: "Nagano",
+                timezone: "Asia/Tokyo",
+              },
+            }),
+          },
           instructions: prompt.instructions,
           messages: prompt.messages,
           // 推論を止める。指定しないと、モデルが推論に出力の上限の大半を使い、
@@ -85,6 +115,12 @@ export function createChatAnswerer(
                 yield { type: "text", text: part.text };
               }
               break;
+            case "tool-call":
+              if (part.toolName === CHAT_WEB_SEARCH_TOOL_NAME) {
+                webSearches += 1;
+                yield { type: "searching" };
+              }
+              break;
             case "error":
               failed ??= describeChatError(part.error);
               break;
@@ -100,6 +136,7 @@ export function createChatAnswerer(
                 type: "finish",
                 truncated: part.finishReason === "length",
                 usage: toAiUsage(part.totalUsage),
+                webSearches,
               };
               return;
           }

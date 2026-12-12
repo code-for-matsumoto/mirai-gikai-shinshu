@@ -53,15 +53,34 @@ export const CHAT_SITE_PER_MINUTE_LIMIT = 20;
 /** サイト全体の、1日（日本時間）の質問の回数の上限。 */
 export const CHAT_SITE_DAILY_REQUEST_LIMIT = 1000;
 
-/** サイト全体の、1日（日本時間）の費用の目安の上限（100万分の1ドル。$1）。 */
-export const CHAT_SITE_DAILY_COST_LIMIT_MICRO_USD = 1_000_000;
+/**
+ * サイト全体の、1日（日本時間）の費用の目安の上限（100万分の1ドル。$20）。
+ * ウェブ検索を足したときに、$1 から $20 に上げた（2026-12-12 に運営者が決めた）。
+ */
+export const CHAT_SITE_DAILY_COST_LIMIT_MICRO_USD = 20_000_000;
+
+// --- ウェブ検索 ---
+
+/**
+ * 1回の答えで、ウェブを検索してよい回数の上限（Anthropic のウェブ検索の max_uses）。
+ * 検索は1回ごとに料金がかかり、結果は入力のトークンにもなる。
+ */
+export const CHAT_WEB_SEARCH_MAX_USES = 3;
+
+/**
+ * ウェブ検索の1回あたりの料金（100万分の1ドル）。Anthropic の料金表で、1,000回で $10
+ * （2026-12-12 に確かめた。https://docs.claude.com/en/docs/about-claude/pricing）。
+ * 検索の結果を読んだ分は、ふつうの入力のトークンとして usage に入る。
+ */
+export const CHAT_WEB_SEARCH_COST_MICRO_USD = 10_000;
 
 /**
  * 費用の分からない質問（答えを作っている途中・止めた・失敗した）を、1日の費用の上限で
- * 数えるときの、1回あたりの見込み（100万分の1ドル）。CHAT_MODEL で、材料と履歴が
- * いちばん長く、答えが出力の上限まで出たときの額より、少し大きくしてある。
+ * 数えるときの、1回あたりの見込み（100万分の1ドル）。ウェブ検索を上限の回数まで使い、
+ * 検索の結果と材料・履歴がいちばん長く、答えが出力の上限まで出たときの額より、
+ * 少し大きくしてある。
  */
-export const CHAT_UNKNOWN_COST_MICRO_USD = 2000;
+export const CHAT_UNKNOWN_COST_MICRO_USD = 50_000;
 
 // --- 匿名のセッション ---
 

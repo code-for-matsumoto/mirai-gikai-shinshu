@@ -14,6 +14,7 @@ describe("chat-stream", () => {
         type: "sources",
         sources: [{ number: 1, label: "県議会のページ", href: "https://x" }],
       },
+      { type: "searching" },
       { type: "text", text: "改行\nを含む答え" },
       { type: "done", truncated: true },
       { type: "error" },

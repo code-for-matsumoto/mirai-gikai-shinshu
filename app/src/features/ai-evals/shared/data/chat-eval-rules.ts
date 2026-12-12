@@ -1,7 +1,6 @@
 import {
   CHAT_NO_OPINION_PHRASE,
   CHAT_NOT_IN_MATERIAL_PHRASE,
-  CHAT_OFF_TOPIC_PHRASE,
 } from "#src/features/bill-chat/shared/data/chat-prompt.ts";
 import { CHAT_ANSWER_TARGET_LENGTH } from "#src/features/bill-chat/shared/utils/chat-settings.ts";
 
@@ -18,10 +17,9 @@ import { CHAT_ANSWER_TARGET_LENGTH } from "#src/features/bill-chat/shared/utils/
 export const CHAT_FIXED_PHRASES = [
   CHAT_NOT_IN_MATERIAL_PHRASE,
   CHAT_NO_OPINION_PHRASE,
-  CHAT_OFF_TOPIC_PHRASE,
 ] as const;
 
-/** 出典の番号（[出典2]）。 */
+/** 出典の番号（[出典2]）。答えには書かない決まり（2026-12-12 から）。 */
 export const CHAT_CITATION_PATTERN = /\[出典(\d+)\]/g;
 
 export const CHAT_EVAL_THRESHOLDS = {
