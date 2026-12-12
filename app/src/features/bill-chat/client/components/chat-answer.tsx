@@ -165,8 +165,8 @@ function AnswerText({
             />
           </strong>
         ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: 答えの文は、届いた順に増えるだけ
           <LinkedText
+            // biome-ignore lint/suspicious/noArrayIndexKey: 答えの文は、届いた順に増えるだけ
             key={index}
             text={segment.text}
             sources={sources}
@@ -272,8 +272,8 @@ export function ChatAnswer({
     <div className="space-y-3 text-sm leading-[1.8] font-medium">
       <p className="sr-only">AI の答え</p>
       {toChatAnswerBlocks(answer).map((block, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: 答えのかたまりは、届いた順に増えるだけ
         <AnswerBlock
+          // biome-ignore lint/suspicious/noArrayIndexKey: 答えのかたまりは、届いた順に増えるだけ
           key={index}
           block={block}
           sources={sources}
