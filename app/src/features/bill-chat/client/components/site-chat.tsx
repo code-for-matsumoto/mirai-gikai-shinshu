@@ -1,4 +1,3 @@
-import { Link } from "@void/react";
 import { MessageCirclePlus, Send, Square, X } from "lucide-react";
 import {
   type FormEvent,
@@ -20,7 +19,6 @@ import {
 } from "../../shared/utils/chat-page.ts";
 import {
   CHAT_ENDPOINT,
-  CHAT_RETENTION_DAYS,
   MAX_CHAT_QUESTION_LENGTH,
 } from "../../shared/utils/chat-settings.ts";
 import {
@@ -56,7 +54,8 @@ const INTRO: Record<ChatPage["kind"], string> = {
 
 const PLACEHOLDER = "わからないことを AI に質問する";
 
-const linkClass = "text-primary underline underline-offset-4";
+/** 下の端からこの距離（px）より近くにいれば、答えが伸びるのに合わせて下へ送る。 */
+const STICK_TO_BOTTOM_THRESHOLD = 48;
 
 type ExchangeStatus = "streaming" | "done" | "truncated" | "stopped" | "failed";
 
@@ -140,12 +139,16 @@ function useCompactOnScroll(): boolean {
  *   sessionStorage・Cookie に本文を入れない。ページを移ると、新しい会話にする（材料が
  *   変わるため。本家と同じ）
  * - サーバーは、質問と答えを CHAT_RETENTION_DAYS 日保存する（2026-12-11 に運営者が
- *   決めた）。送る前に読めるところ（会話の画面の上）に、そう書く
+ *   決めた）。会話の画面には注意書きを出さず、プライバシーポリシーと免責事項に書く
+ *   （2026-12-12 に運営者が決めた。本家と同じ）
+ * - 答えが伸びるのに合わせて、会話を下の端へ送る。読む人が上へ戻して読んでいる間は
+ *   送らず、下の端の近くへ戻ると、また送る
  * - 答えは文字として出す（HTML として読ませない）。[出典N] は、サーバーが送った出典の
  *   一覧の URL にだけリンクする。答えの中の URL はリンクにしない
  * - ページはエッジキャッシュに載るので、利用者ごとの値を埋め込まない。匿名のセッションの
  *   Cookie は、最初に質問を送ったときに API が発行する
  * - 答えが流れている間は読み上げに出さず、出終わったら role="status" で知らせる
+ *   （「答えが出ました。」などの知らせは、読み上げにだけ出す）
  */
 export function SiteChat() {
   const id = useId();
@@ -156,6 +159,9 @@ export function SiteChat() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // 会話を下の端へ送り続けるか（読む人が上へ戻したら止める）。
+  const stickRef = useRef(true);
   const abortRef = useRef<AbortController | null>(null);
   const nextIdRef = useRef(1);
   const conversationIdRef = useRef<string | null>(null);
@@ -196,6 +202,15 @@ export function SiteChat() {
     setFieldError(null);
     conversationIdRef.current = null;
   }, [path]);
+
+  // 答えが伸びるたびに、下の端の近くにいれば、会話を下の端へ送る。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: exchanges が変わるたびに下へ送るため
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (element && stickRef.current) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [exchanges]);
 
   if (!available || page === null || path === null) {
     return null;
@@ -242,6 +257,8 @@ export function SiteChat() {
     conversationIdRef.current ??= createConversationId();
     const conversationId = conversationIdRef.current;
     const exchangeId = nextIdRef.current++;
+    // 新しく質問したら、答えを追って下の端へ送る。
+    stickRef.current = true;
     setExchanges((items) => [
       ...items,
       {
@@ -443,7 +460,16 @@ export function SiteChat() {
             </button>
           </div>
 
-          <div className="flex-1 space-y-5 overflow-y-auto px-6 pb-2">
+          <div
+            ref={scrollRef}
+            onScroll={(event) => {
+              const { scrollHeight, scrollTop, clientHeight } =
+                event.currentTarget;
+              const distance = scrollHeight - scrollTop - clientHeight;
+              stickRef.current = distance < STICK_TO_BOTTOM_THRESHOLD;
+            }}
+            className="flex-1 space-y-5 overflow-y-auto px-6 pb-2"
+          >
             <div className="space-y-3">
               <p className="text-sm leading-relaxed font-bold">{INTRO[kind]}</p>
               <ul aria-label="質問の候補" className="flex flex-wrap gap-2">
@@ -459,28 +485,6 @@ export function SiteChat() {
                     </button>
                   </li>
                 ))}
-              </ul>
-              <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-ink-muted">
-                <li>
-                  AI
-                  の答えは、まちがえることがあります。答えに付いた出典の番号から確かめてください。
-                  議案への賛否や、議員・会派・政党・知事への評価はしません。
-                </li>
-                <li>
-                  <strong>
-                    名前・住所・電話番号など、個人の情報は書かないでください。
-                  </strong>
-                </li>
-                <li>
-                  会話（質問と答え）は、答えの質を確かめるために
-                  {CHAT_RETENTION_DAYS}
-                  日間保存し、運営者が読むことがあります（公開はしません）。質問と前の質問・答えは、答えを作るために
-                  AI の会社（Anthropic）に送ります（
-                  <Link href="/privacy#ai-chat" className={linkClass}>
-                    プライバシーポリシー
-                  </Link>
-                  ）。
-                </li>
               </ul>
             </div>
 
@@ -508,7 +512,7 @@ export function SiteChat() {
             )}
 
             {/* 読み上げで伝わるように、知らせる場所は最初から置いておき、中身だけを入れ替える。 */}
-            <output className="block text-sm text-ink-muted empty:hidden">
+            <output className="sr-only">
               {statusText}
             </output>
             <div
