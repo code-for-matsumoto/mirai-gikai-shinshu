@@ -474,18 +474,18 @@ export function SiteChat() {
               const distance = scrollHeight - scrollTop - clientHeight;
               stickRef.current = distance < STICK_TO_BOTTOM_THRESHOLD;
             }}
-            className="flex-1 space-y-5 overflow-y-auto px-6 pb-2"
+            className="flex-1 space-y-4 overflow-y-auto px-6 pb-2"
           >
             <div className="space-y-3">
-              <p className="text-sm leading-relaxed font-bold">{INTRO[kind]}</p>
-              <ul aria-label="質問の候補" className="flex flex-wrap gap-2">
+              <p className="text-sm leading-[1.8] font-bold">{INTRO[kind]}</p>
+              <ul aria-label="質問の候補" className="flex flex-wrap gap-3">
                 {SUGGESTIONS[kind].map((suggestion) => (
                   <li key={suggestion}>
                     <button
                       type="button"
                       disabled={pending}
                       onClick={() => void ask(suggestion)}
-                      className="inline-flex min-h-11 items-center rounded-full border border-primary px-4 py-1.5 text-sm text-primary hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex min-h-8 items-center rounded-2xl border border-primary px-3 py-1 text-xs leading-[2] text-primary hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {suggestion}
                     </button>
@@ -495,14 +495,13 @@ export function SiteChat() {
             </div>
 
             {exchanges.length > 0 && (
-              <ol aria-label="これまでの質問と答え" className="space-y-5">
+              <ol aria-label="これまでの質問と答え" className="space-y-4">
                 {exchanges.map((item) => (
                   <li key={item.id} className="space-y-3">
-                    <div className="ml-auto max-w-[90%] rounded-2xl bg-surface-muted px-4 py-3">
-                      <p className="text-xs font-bold text-ink-muted">
-                        あなたの質問
-                      </p>
-                      <p className="whitespace-pre-wrap leading-relaxed">
+                    {/* 本家と同じく、質問は右寄せの淡い色の吹き出しにし、ラベルは読み上げにだけ出す。 */}
+                    <div className="ml-auto w-fit max-w-[85%] rounded-2xl bg-brand-soft-gradient px-4 py-1.5 text-sm leading-[2] font-medium">
+                      <p className="sr-only">あなたの質問</p>
+                      <p className="whitespace-pre-wrap break-words">
                         {item.question}
                       </p>
                     </div>

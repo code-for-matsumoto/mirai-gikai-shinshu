@@ -21,7 +21,6 @@ import {
 import {
   countBodyChars,
   countDisallowedMarkup,
-  extractHeadings,
   measureSentenceLengths,
 } from "./markdown-metrics.ts";
 
@@ -252,11 +251,12 @@ export function scoreChatAnswer(
       "HTML・リンク・URL を書いていない",
       countDisallowedMarkup(answer)
     ),
+    // 見出し・太字・箇条書きは使ってよい（2026-12-12 から）。表とコードは画面で読まない。
     check(
-      "format:headings",
+      "format:tables",
       "format",
-      extractHeadings(answer).length === 0 && !answer.includes("**"),
-      "見出しと強調の記号を使っていない"
+      !/^\s*(?:\|.*\||```)/m.test(answer),
+      "表とコードの書き方を使っていない"
     )
   );
   return results;

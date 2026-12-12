@@ -3,6 +3,7 @@ import {
   citedSourceNumbers,
   splitChatAnswer,
   toChatAnswerBlocks,
+  toChatInlineSegments,
 } from "./chat-citations.ts";
 
 describe("splitChatAnswer", () => {
@@ -38,21 +39,77 @@ describe("citedSourceNumbers", () => {
 });
 
 describe("toChatAnswerBlocks", () => {
-  it("空の行で段落を分け、「- 」「・ 」「1. 」の行を箇条書きにする", () => {
+  it("見出し・段落・番号つきと番号なしの箇条書きに分ける", () => {
     expect(
       toChatAnswerBlocks(
-        "## 見出し\n**大事**なことです。\n続きです。\n\n- 1つめ\n・ 2つめ\n1. 3つめ\nあとの段落"
+        "## 見出し\n**大事**なことです。\n続きです。\n\n- 1つめ\n・ 2つめ\n\n1. 番号1\n2. 番号2\nあとの段落"
       )
     ).toEqual([
-      { type: "paragraph", text: "見出し\n大事なことです。\n続きです。" },
-      { type: "list", items: ["1つめ", "2つめ", "3つめ"] },
+      { type: "heading", text: "見出し" },
+      { type: "paragraph", text: "**大事**なことです。\n続きです。" },
+      {
+        type: "list",
+        ordered: false,
+        start: 1,
+        items: [
+          { text: "1つめ", children: [] },
+          { text: "2つめ", children: [] },
+        ],
+      },
+      {
+        type: "list",
+        ordered: true,
+        start: 1,
+        items: [
+          { text: "番号1", children: [] },
+          { text: "番号2", children: [] },
+        ],
+      },
       { type: "paragraph", text: "あとの段落" },
+    ]);
+  });
+
+  it("字下げした項目は、1つ前の項目の下に入れる。空の行をはさんでも同じ箇条書きにする", () => {
+    expect(
+      toChatAnswerBlocks(
+        "1. **法案A**\n   - 中身A\n\n2. **法案B**\n   - 中身B\n     続き\n---\n3. 三つめ"
+      )
+    ).toEqual([
+      {
+        type: "list",
+        ordered: true,
+        start: 1,
+        items: [
+          { text: "**法案A**", children: ["中身A"] },
+          { text: "**法案B**", children: ["中身B 続き"] },
+        ],
+      },
+      {
+        type: "list",
+        ordered: true,
+        start: 3,
+        items: [{ text: "三つめ", children: [] }],
+      },
     ]);
   });
 
   it("HTML は文字のまま残す（画面は文字として出す）", () => {
     expect(toChatAnswerBlocks("<script>x</script>")).toEqual([
       { type: "paragraph", text: "<script>x</script>" },
+    ]);
+  });
+});
+
+describe("toChatInlineSegments", () => {
+  it("「**」で囲んだところを強調にし、閉じていなければ終わりまで強調にする", () => {
+    expect(toChatInlineSegments("人口は**約193万人**です")).toEqual([
+      { strong: false, text: "人口は" },
+      { strong: true, text: "約193万人" },
+      { strong: false, text: "です" },
+    ]);
+    expect(toChatInlineSegments("途中**まで")).toEqual([
+      { strong: false, text: "途中" },
+      { strong: true, text: "まで" },
     ]);
   });
 });
