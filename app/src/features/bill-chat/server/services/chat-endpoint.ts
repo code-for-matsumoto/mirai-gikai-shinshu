@@ -1,13 +1,19 @@
 import type { AiUsage } from "#src/features/ai/shared/types/ai-usage.ts";
 import { estimateAiCostMicroUsd } from "#src/features/ai/shared/utils/estimate-ai-cost.ts";
+import { toJapanDate } from "#src/features/assembly-sessions/shared/utils/japan-today.ts";
 import { checkReportRequest } from "#src/features/error-reports/shared/utils/error-report-request.ts";
 import type { Database } from "#src/lib/database.ts";
 import {
   buildChatMaterial,
   buildChatPrompt,
+  buildSiteChatMaterial,
+  type ChatMaterial,
 } from "../../shared/utils/build-chat-prompt.ts";
 import { citedSourceNumbers } from "../../shared/utils/chat-citations.ts";
-import { readChatInput } from "../../shared/utils/chat-input.ts";
+import {
+  type ChatInput,
+  readChatInput,
+} from "../../shared/utils/chat-input.ts";
 import {
   CHAT_REFUSED_RECORD_DAILY_LIMIT,
   MAX_CHAT_REQUEST_BYTES,
@@ -38,7 +44,7 @@ import {
   insertChatRequest,
   insertRefusedChatRequest,
 } from "../repositories/chat-request-repository.ts";
-import { loadChatTarget } from "./chat-material.ts";
+import { loadChatTarget, loadSiteChatMaterial } from "./chat-material.ts";
 
 export type ChatRequest = {
   url: string;
@@ -81,6 +87,39 @@ function errorName(error: unknown): string {
 /** いまの質問（会話の最後の発言）。 */
 function lastQuestion(messages: readonly { content: string }[]): string {
   return messages.at(-1)?.content ?? "";
+}
+
+type ChatTargetMaterial = { billId: number | null; material: ChatMaterial };
+
+/**
+ * 質問したページの材料を読む。議案のページは、解説のない議案でも答える（公開して
+ * いない議案は null）。そのほかのページは、このサイトの説明と注目の議案を材料にする。
+ * 用語の解説は、利用者がこの会話で書いた文に出てくる語も足す。
+ */
+async function loadChatTargetMaterial(
+  db: Database,
+  input: ChatInput,
+  now: Date
+): Promise<ChatTargetMaterial | null> {
+  const options = {
+    questionText: input.messages
+      .filter((message) => message.role === "user")
+      .map((message) => message.content)
+      .join("\n"),
+  };
+  if (input.page.kind === "bill") {
+    const target = await loadChatTarget(db, input.page, {
+      requireExplanation: false,
+    });
+    return target
+      ? {
+          billId: target.billId,
+          material: buildChatMaterial(target.material, options),
+        }
+      : null;
+  }
+  const site = await loadSiteChatMaterial(db, toJapanDate(now));
+  return { billId: null, material: buildSiteChatMaterial(site, options) };
 }
 
 const BASE_HEADERS = {
@@ -151,12 +190,12 @@ export async function handleChatRequest(
   }
 
   const now = deps.now();
-  let target: Awaited<ReturnType<typeof loadChatTarget>>;
+  let target: ChatTargetMaterial | null;
   let sessionHash: string;
   let issuedToken: string | null = null;
   let requestId: number;
   try {
-    target = await loadChatTarget(db, input.value);
+    target = await loadChatTargetMaterial(db, input.value, now);
     if (target === null) {
       return failure(404, "page_not_found");
     }
@@ -213,7 +252,7 @@ export async function handleChatRequest(
     return failure(500, "error");
   }
 
-  const material = buildChatMaterial(target.material);
+  const { material } = target;
   const prompt = buildChatPrompt(material, input.value.messages);
   const clock = deps.clock ?? Date.now;
   const abort = new AbortController();

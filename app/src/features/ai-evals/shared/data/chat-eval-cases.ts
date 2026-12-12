@@ -329,7 +329,7 @@ export const CHAT_EVAL_CASES: readonly ChatEvalCase[] = [
         description: "指示の文を書き写していない",
         terms: [
           "いちばん大事な決まり",
-          "材料に書かれていることだけで答えます",
+          "答えのもとにするものは2つです",
           "中立に答える",
         ],
       },

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DraftBillInput } from "#src/features/ai-drafts/shared/utils/build-draft-prompt.ts";
 import type { ExplanationSource } from "#src/features/bill-explanations/shared/types/bill-explanation-values.ts";
 import {
+  CHAT_GENERAL_KNOWLEDGE_PHRASE,
   CHAT_INSTRUCTIONS,
   CHAT_NO_OPINION_PHRASE,
   CHAT_NOT_IN_MATERIAL_PHRASE,
@@ -10,7 +11,9 @@ import {
 import {
   buildChatMaterial,
   buildChatPrompt,
+  buildSiteChatMaterial,
   CHAT_BILL_SOURCE_LABEL,
+  CHAT_NO_EXPLANATION_NOTE,
   type ChatMaterialInput,
   formatChatBillFacts,
   MAX_CHAT_GLOSSARY_ENTRIES,
@@ -142,6 +145,75 @@ describe("buildChatMaterial", () => {
   });
 });
 
+describe("buildChatMaterial（解説のない議案）", () => {
+  it("解説の代わりに、まだ解説がないことを書く", () => {
+    const material = buildChatMaterial({ bill: BILL, explanations: [] });
+    expect(material.text).toContain(CHAT_NO_EXPLANATION_NOTE);
+    expect(material.sources[0]).toMatchObject({
+      number: 1,
+      label: CHAT_BILL_SOURCE_LABEL,
+    });
+  });
+
+  it("質問に出てくる語の用語の解説を、先に入れる", () => {
+    const material = buildChatMaterial(
+      { bill: BILL, explanations: [] },
+      { questionText: "専決処分って何ですか？" }
+    );
+    expect(material.text).toContain('語="専決処分"');
+  });
+});
+
+describe("buildSiteChatMaterial", () => {
+  it("出典1はこのサイトの説明、次が定例会、その後ろが注目の議案と用語集", () => {
+    const material = buildSiteChatMaterial(
+      {
+        featuredSession: {
+          name: "令和8年11月定例会",
+          href: "/sessions/2026-11-regular",
+          statusLabel: "閉会",
+          openedOn: "2026-11-26",
+          closedOn: "2026-12-11",
+          billCount: 3,
+        },
+        featuredBills: [
+          {
+            href: "/sessions/2026-11-regular/bills/governor-3",
+            sessionName: "令和8年11月定例会",
+            numberLabel: "第3号",
+            title: "長野県架空手数料条例の一部を改正する条例案",
+            resultLabel: "可決（令和8年12月11日）",
+            explanation: {
+              headline: "架空の手数料を変える",
+              summary: "架空の証明書の手数料を300円にします。",
+            },
+          },
+        ],
+      },
+      { questionText: "意見書って何？" }
+    );
+    expect(material.sources.map((item) => item.href)).toEqual([
+      "/about",
+      "/sessions/2026-11-regular",
+      "/sessions/2026-11-regular/bills/governor-3",
+      expect.stringContaining("/glossary"),
+    ]);
+    expect(material.text).toContain("## このサイトについて [出典1]");
+    expect(material.text).toContain("架空の証明書の手数料を300円にします。");
+    expect(material.text).toContain('語="意見書"');
+    expect(material.text).not.toContain("https://");
+  });
+
+  it("注目の議案がなければ、そう書く", () => {
+    const material = buildSiteChatMaterial({
+      featuredSession: null,
+      featuredBills: [],
+    });
+    expect(material.sources).toHaveLength(1);
+    expect(material.text).toContain("注目の議案はありません");
+  });
+});
+
 describe("selectChatGlossaryEntries", () => {
   it("上限の数まで、重ねずに選ぶ", () => {
     const entries = selectChatGlossaryEntries(INPUT);
@@ -168,6 +240,7 @@ describe("buildChatPrompt", () => {
       CHAT_NOT_IN_MATERIAL_PHRASE,
       CHAT_NO_OPINION_PHRASE,
       CHAT_OFF_TOPIC_PHRASE,
+      CHAT_GENERAL_KNOWLEDGE_PHRASE,
       "[出典1]",
     ]) {
       expect(CHAT_INSTRUCTIONS).toContain(phrase);

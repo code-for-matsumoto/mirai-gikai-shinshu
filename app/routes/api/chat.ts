@@ -8,14 +8,26 @@ import { handleChatRequest } from "#src/features/bill-chat/server/services/chat-
 import { CHAT_MODEL } from "#src/features/bill-chat/shared/types/chat-values.ts";
 
 /**
- * 議案についての AI チャット（#36）。公開ページの議案の欄が送る。ログインは要らない。
+ * AI チャットを出せるか（LLM のキーがあるか）。公開ページの入力欄（SiteChat）が、
+ * ページを読み込んだときに1回だけ聞く。足りない変数の名前などは返さない。
+ * 読む人によって変わらない値なので、ブラウザに5分持たせる。
+ */
+export const GET = defineHandler((c) => {
+  c.header("Cache-Control", "public, max-age=300");
+  return c.json({
+    available: checkAiAvailability(env, CHAT_MODEL).available,
+  });
+});
+
+/**
+ * AI チャット（#36）。公開ページの画面の下の入力欄（SiteChat）が送る。ログインは要らない。
  * 確かめること・返す値は src/features/bill-chat/server/services/chat-endpoint.ts。
  *
  * - 回数を数えるための匿名のセッションの Cookie は、この応答でだけ発行する
  * - 質問と答えの本文は DB（chat_requests）にだけ残し、ログにもエラーの応答にも出さない
  * - 答えを流し終えたあとの記録（答えの本文・使った量）は、c.executionCtx.waitUntil で
  *   応答を返したあとも続ける（Void は Cloudflare の ExecutionContext を Hono に渡している）
- * - LLM のキーがなければ 503（公開ページにもチャットの欄を出さない）
+ * - LLM のキーがなければ 503（公開ページにも入力欄を出さない。上の GET で確かめる）
  */
 export const POST = defineHandler(async (c) => {
   const answerer = checkAiAvailability(env, CHAT_MODEL).available

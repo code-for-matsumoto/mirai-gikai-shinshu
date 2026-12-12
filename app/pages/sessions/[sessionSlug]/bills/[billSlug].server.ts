@@ -1,11 +1,8 @@
 import { HTTPException } from "hono/http-exception";
 import { defineHandler, defineHead, type InferProps } from "void";
 import { db } from "void/db";
-import { env } from "void/env";
 import type { PageParams } from "void/routes";
 import { toJapanDate } from "#src/features/assembly-sessions/shared/utils/japan-today.ts";
-import { checkAiAvailability } from "#src/features/ai/server/ai-availability.ts";
-import { CHAT_MODEL } from "#src/features/bill-chat/shared/types/chat-values.ts";
 import {
   loadInterviewEntrance,
   loadInterviewReportLink,
@@ -36,11 +33,6 @@ export const loader = defineHandler(async (c) => {
   if (!data) {
     throw new HTTPException(404);
   }
-  // AI チャットは、公開している解説があり、LLM のキーがあるときだけ出す。
-  // 読む人によって変わらない値なので、ページをエッジキャッシュに載せてよい。
-  const chatAvailable =
-    data.explanations !== null &&
-    checkAiAvailability(env, CHAT_MODEL).available;
   // AI インタビューの入口は、管理者が開いていて、サイト全体で受け付けているときだけ出す。
   // LLM のキーは問わない（キーがなければ、インタビューの画面で「いまは使えません」と出る）。
   // 開く・閉じる・受け付けを止めるときに、このページのキャッシュを消す。
@@ -54,7 +46,7 @@ export const loader = defineHandler(async (c) => {
     sessionSlug,
     billSlug
   );
-  return { ...data, chatAvailable, interviewOpen, interviewReportPublished };
+  return { ...data, interviewOpen, interviewReportPublished };
 });
 
 export const head = defineHead<Props>((_c, { session, bill, explanations }) => {

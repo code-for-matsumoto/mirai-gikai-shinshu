@@ -246,12 +246,58 @@ describe("handleChatRequest", () => {
     expect(unavailable.headers.get("set-cookie")).toBeNull();
   });
 
-  it("公開していない議案・解説のない議案は 404。形の違う本文は 400", async () => {
+  it("解説のない議案には、議案の情報だけを材料に答える（書きかけの解説は入れない）", async () => {
     for (const path of [
-      CHAT_TEST_PAGES.draftBill,
       CHAT_TEST_PAGES.noExplanation,
       CHAT_TEST_PAGES.draftExplanation,
-      "/about",
+    ]) {
+      const answerer = fakeAnswerer();
+      const { deps, tasks } = harness(answerer);
+      const response = await handleChatRequest(
+        testDb.db,
+        request(question(path)),
+        deps
+      );
+      expect(response.status).toBe(200);
+      await readEvents(response);
+      await Promise.all(tasks);
+      const instructions = answerer.prompts[0]?.instructions ?? "";
+      expect(instructions).toContain("まだこのサイトの解説がありません");
+      expect(instructions).not.toContain(DRAFT_MARKER);
+      expect(instructions).not.toContain(PUBLISHED_MARKER);
+    }
+  });
+
+  it("議案のページでない公開ページには、サイト全体の材料で答え、議案を記録しない", async () => {
+    const answerer = fakeAnswerer();
+    const { deps, tasks } = harness(answerer);
+    const response = await handleChatRequest(
+      testDb.db,
+      request({
+        ...question("/"),
+        messages: [{ role: "user", content: "専決処分って何？" }],
+      }),
+      deps
+    );
+    expect(response.status).toBe(200);
+    const events = await readEvents(response);
+    await Promise.all(tasks);
+    const sources = events[0]?.type === "sources" ? events[0].sources : [];
+    expect(sources[0]).toMatchObject({ number: 1, href: "/about" });
+    const instructions = answerer.prompts[0]?.instructions ?? "";
+    expect(instructions).toContain("## このサイトについて");
+    // 質問に出てくる語の用語の解説を、材料に足す。
+    expect(instructions).toContain('語="専決処分"');
+    expect(instructions).not.toContain(DRAFT_MARKER);
+    const rows = await testDb.db.select().from(chatRequests);
+    expect(rows.at(-1)?.billId).toBeNull();
+  });
+
+  it("公開していない議案・チャットを出さないページは 404。形の違う本文は 400", async () => {
+    for (const path of [
+      CHAT_TEST_PAGES.draftBill,
+      "/admin/bills",
+      "/sessions/2026-11-regular/bills/governor-1/interview",
     ]) {
       const answerer = fakeAnswerer();
       const response = await handleChatRequest(

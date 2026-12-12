@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/test-utils/create-test-db.ts";
-import { buildChatMaterial } from "../../shared/utils/build-chat-prompt.ts";
+import {
+  buildChatMaterial,
+  buildSiteChatMaterial,
+} from "../../shared/utils/build-chat-prompt.ts";
 import { parseReportablePagePath } from "#src/features/error-reports/shared/utils/report-page-path.ts";
-import { loadChatTarget } from "./chat-material.ts";
+import { loadChatTarget, loadSiteChatMaterial } from "./chat-material.ts";
 import {
   CHAT_TEST_PAGES,
   DRAFT_MARKER,
@@ -57,6 +60,31 @@ describe("loadChatTarget", () => {
     expect(
       await loadChatTarget(testDb.db, page(CHAT_TEST_PAGES.draftExplanation))
     ).toBeNull();
+  });
+
+  it("requireExplanation: false なら、解説のない議案も、議案の情報だけで返す（書きかけの版は入れない）", async () => {
+    for (const path of [
+      CHAT_TEST_PAGES.noExplanation,
+      CHAT_TEST_PAGES.draftExplanation,
+    ]) {
+      const target = await loadChatTarget(testDb.db, page(path), {
+        requireExplanation: false,
+      });
+      expect(target?.material.explanations).toEqual([]);
+      expect(JSON.stringify(target)).not.toContain(DRAFT_MARKER);
+    }
+    expect(
+      await loadChatTarget(testDb.db, page(CHAT_TEST_PAGES.draftBill), {
+        requireExplanation: false,
+      })
+    ).toBeNull();
+  });
+
+  it("サイト全体の材料には、下書きの議案と書きかけの解説を入れない", async () => {
+    const material = await loadSiteChatMaterial(testDb.db, "2026-12-12");
+    const text = buildSiteChatMaterial(material).text;
+    expect(text).toContain("## このサイトについて");
+    expect(text).not.toContain(DRAFT_MARKER);
   });
 
   it("ない会期・ない議案は null", async () => {
