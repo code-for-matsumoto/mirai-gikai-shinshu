@@ -512,9 +512,7 @@ export function SiteChat() {
             )}
 
             {/* 読み上げで伝わるように、知らせる場所は最初から置いておき、中身だけを入れ替える。 */}
-            <output className="sr-only">
-              {statusText}
-            </output>
+            <output className="sr-only">{statusText}</output>
             <div
               role="alert"
               className="rounded-xl border border-danger px-3 py-2 text-sm text-danger empty:hidden"
