@@ -19,6 +19,9 @@ export type InterviewReportPublishState = {
   hasUnpublishedChanges: boolean;
   /** 回答の文を写している疑いのある欄の数（1つでもあれば公開できない）。 */
   copiedFields: number;
+  /** 書きかけの版のもとにした回答の数と、公開できる最低の数（足りなければ公開できない）。 */
+  responseCount: number;
+  minPublishResponses: number;
   /** 議案が公開されているか（されていなければ、公開しても公開ページに出ない）。 */
   billPublished: boolean;
 };
@@ -89,7 +92,14 @@ export function InterviewReportPublishPanel({
           議案が公開されていません。公開しても、公開ページには出ません。
         </p>
       )}
-      {state.copiedFields > 0 ? (
+      {state.responseCount < state.minPublishResponses ? (
+        <p className="text-sm font-bold text-caution">
+          このレポートは、もとにした回答が{state.responseCount}
+          件で、公開できません（{state.minPublishResponses}
+          件より少ないレポートは公開しない決まりです。少ないと、1人ずつの声に近くなるため）。「含める」とした回答が
+          {state.minPublishResponses}件以上になってから、作り直してください。
+        </p>
+      ) : state.copiedFields > 0 ? (
         <p className="text-sm font-bold text-caution">
           回答の文を写している疑いのある欄が{state.copiedFields}
           つあります。下の「書く・直す」で言い換えて保存すると、公開できるようになります。

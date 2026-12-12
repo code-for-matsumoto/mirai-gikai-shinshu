@@ -1,5 +1,5 @@
 -- void:allow-destructive
--- AI インタビューの集計レポート（#89）のテーブルを足す。interview_reports（インタビューに1つ。書きかけの版と公開した版）・interview_report_runs（AI に作らせた実行の記録。回答の本文は持たない）。
+-- AI インタビューの集計レポート（#89）のテーブルを足す。interview_reports（インタビューに1つ。書きかけの版と公開した版。公開した版は、材料にした回答が5件以上）・interview_report_runs（AI に作らせた実行の記録。回答の本文は持たない）。
 -- audit_logs を作り直す（CHECK 制約の操作の値に、レポートの操作（interview_report_*）を足すため）。
 -- 8つの列をすべて写す。新しいテーブルに行を写してから、古いテーブルを消して名前を変える。行も列も失わない。
 CREATE TABLE `interview_report_runs` (
@@ -58,7 +58,7 @@ CREATE TABLE `interview_reports` (
 	CONSTRAINT "interview_reports_material_check" CHECK(json_valid("interview_reports"."material_response_ids") and json_type("interview_reports"."material_response_ids") = 'array' and json_array_length("interview_reports"."material_response_ids") > 0),
 	CONSTRAINT "interview_reports_published_version_check" CHECK(("interview_reports"."publish_status" = 'published') = ("interview_reports"."published_content" is not null and "interview_reports"."published_stats" is not null and "interview_reports"."published_at" is not null and "interview_reports"."first_published_at" is not null)),
 	CONSTRAINT "interview_reports_published_content_check" CHECK("interview_reports"."published_content" is null or (json_valid("interview_reports"."published_content") and json_type("interview_reports"."published_content") = 'object')),
-	CONSTRAINT "interview_reports_published_stats_check" CHECK("interview_reports"."published_stats" is null or (json_valid("interview_reports"."published_stats") and json_type("interview_reports"."published_stats") = 'object'))
+	CONSTRAINT "interview_reports_published_stats_check" CHECK("interview_reports"."published_stats" is null or (json_valid("interview_reports"."published_stats") and json_type("interview_reports"."published_stats") = 'object' and json_extract("interview_reports"."published_stats", '$.responseCount') >= 5))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `interview_reports_interview_unique` ON `interview_reports` (`interview_id`);--> statement-breakpoint

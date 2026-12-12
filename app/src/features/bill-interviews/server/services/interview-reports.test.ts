@@ -1,5 +1,10 @@
-import { auditLogs, interviewReportRuns, interviewResponses } from "@schema";
-import { eq } from "void/db";
+import {
+  auditLogs,
+  interviewReportRuns,
+  interviewReports,
+  interviewResponses,
+} from "@schema";
+import { eq, inArray } from "void/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { recordAuditLog } from "#src/features/audit-log/server/repositories/audit-log-repository.ts";
 import { seedChatBills } from "#src/features/bill-chat/server/services/fixtures/seed-chat-bills.ts";
@@ -56,6 +61,12 @@ const BILL_KEY = {
 /** 回答の目印。含めた回答はプロンプトに入り、含めない回答は入らない。どれも記録には残らない。 */
 const INCLUDED_A = "含めた回答Aの答え（見本の窓口を夕方まで開けてほしい）";
 const INCLUDED_B = "含めた回答Bの答え（見本の手続きの紙を減らしてほしい）";
+/** 公開できる数（5件）にそろえるために、あとから含める回答。 */
+const INCLUDED_MORE = [
+  "含めた回答Cの答え（見本のバスの本数を増やしてほしい）",
+  "含めた回答Dの答え（見本の説明会を夜にも開いてほしい）",
+  "含めた回答Eの答え（見本の申し込みをネットでもできるようにしてほしい）",
+];
 const PENDING = "確認待ちの回答の答え（材料に入らない）";
 const EXCLUDED = "含めない回答の答え（材料に入らない）";
 
@@ -124,6 +135,33 @@ describe("AI インタビューの集計レポート", () => {
       }
     );
     return { id, result, created };
+  }
+
+  /** 回答を足して「含める」にし、レポートを作り直す（LLM は差し替え）。 */
+  async function includeAndRegenerate(answers: string[], at: string) {
+    for (const answer of answers) {
+      const id = await insert(answer, null, at);
+      responseIds[answer] = id;
+      await reviewInterviewResponse(
+        testDb.db,
+        id,
+        "included",
+        ACTOR,
+        new Date()
+      );
+    }
+    const { id, created } = await start();
+    const { generator } = fakeGenerator({
+      ok: true,
+      output: OUTPUT,
+      usage: USAGE,
+    });
+    await runInterviewReport(
+      testDb.db,
+      { workflowInstanceId: id, runId: created[0].runId },
+      generator
+    );
+    return findInterviewReportForAdmin(testDb.db, interviewId);
   }
 
   async function insert(answer: string, stance: "resident" | null, at: string) {
@@ -299,7 +337,47 @@ describe("AI インタビューの集計レポート", () => {
     ).toBeNull();
   });
 
-  it("版数が違えば保存も公開もしない。公開すると、公開した版と件数だけを公開ページに出す", async () => {
+  it("もとにした回答が5件より少なければ公開しない（SQL の条件と CHECK 制約でも止める）", async () => {
+    // 含める回答を4件にして作り直す。
+    const report = await includeAndRegenerate(
+      INCLUDED_MORE.slice(0, 2),
+      "2026-12-10T12:00:00Z"
+    );
+    expect(report?.stats.responseCount).toBe(4);
+    expect(report?.revision).toBe(2);
+    expect(
+      await publishInterviewReport(testDb.db, {
+        interviewId,
+        checkedRevision: 2,
+      })
+    ).toEqual({ kind: "too_few_responses" });
+    expect(
+      (await findInterviewReportForAdmin(testDb.db, interviewId))?.publishStatus
+    ).toBe("draft");
+    // 判定をすり抜けて書いても、DB の CHECK 制約が、4件の公開した版を止める。
+    await expect(
+      testDb.db
+        .update(interviewReports)
+        .set({
+          publishStatus: "published",
+          publishedContent: OUTPUT,
+          publishedStats: report?.stats,
+          publishedAt: "2026-12-12T00:00:00Z",
+          firstPublishedAt: "2026-12-12T00:00:00Z",
+        })
+        .where(eq(interviewReports.interviewId, interviewId))
+    ).rejects.toThrow();
+    expect(await findPublishedInterviewReport(testDb.db, BILL_KEY)).toBeNull();
+    expect(await hasPublishedInterviewReport(testDb.db, BILL_KEY)).toBe(false);
+  });
+
+  it("版数が違えば保存も公開もしない。5件あれば公開でき、公開した版と件数だけを公開ページに出す", async () => {
+    const regenerated = await includeAndRegenerate(
+      INCLUDED_MORE.slice(2),
+      "2026-12-11T00:00:00Z"
+    );
+    expect(regenerated?.stats.responseCount).toBe(5);
+    expect(regenerated?.revision).toBe(3);
     const edited = { ...OUTPUT, overview: "直したまとめ。" };
     expect(
       await saveInterviewReportDraft(testDb.db, {
@@ -312,7 +390,7 @@ describe("AI インタビューの集計レポート", () => {
     expect(
       await saveInterviewReportDraft(testDb.db, {
         interviewId,
-        checkedRevision: 1,
+        checkedRevision: 3,
         content: edited,
         editorName: ACTOR.name,
       })
@@ -320,13 +398,13 @@ describe("AI インタビューの集計レポート", () => {
     expect(
       await publishInterviewReport(testDb.db, {
         interviewId,
-        checkedRevision: 1,
+        checkedRevision: 3,
       })
     ).toEqual({ kind: "stale" });
     expect(
       await publishInterviewReport(testDb.db, {
         interviewId,
-        checkedRevision: 2,
+        checkedRevision: 4,
       })
     ).toEqual({ kind: "published" });
 
@@ -339,14 +417,20 @@ describe("AI インタビューの集計レポート", () => {
       session: { name: "令和8年11月定例会", slug: SESSION_SLUG },
       bill: { numberLabel: "第1号", slug: BILL_SLUG },
       content: edited,
-      stats: { responseCount: 2 },
+      stats: { responseCount: 5 },
       period: "令和8年12月10日〜令和8年12月12日",
       fewResponses: true,
       interviewOpen: false,
     });
     // 回答の本文と、回答の番号は返さない。
     const json = JSON.stringify(page);
-    for (const marker of [INCLUDED_A, INCLUDED_B, PENDING, EXCLUDED]) {
+    for (const marker of [
+      INCLUDED_A,
+      INCLUDED_B,
+      ...INCLUDED_MORE,
+      PENDING,
+      EXCLUDED,
+    ]) {
       expect(json).not.toContain(marker);
     }
     expect(json).not.toContain("materialResponseIds");
@@ -374,7 +458,7 @@ describe("AI インタビューの集計レポート", () => {
     const report = await findInterviewReportForAdmin(testDb.db, interviewId);
     expect(report?.content.overview).toBe("作り直したまとめ。");
     expect(report?.editedByName).toBeNull();
-    expect(report?.revision).toBe(3);
+    expect(report?.revision).toBe(5);
     expect(
       (await findPublishedInterviewReport(testDb.db, BILL_KEY))?.content
         .overview
@@ -382,7 +466,7 @@ describe("AI インタビューの集計レポート", () => {
     expect(
       await publishInterviewReport(testDb.db, {
         interviewId,
-        checkedRevision: 3,
+        checkedRevision: 5,
       })
     ).toEqual({ kind: "updated" });
     expect(
@@ -423,13 +507,29 @@ describe("AI インタビューの集計レポート", () => {
     expect(
       (await findInterviewReportForAdmin(testDb.db, interviewId))?.stats
         .responseCount
-    ).toBe(1);
+    ).toBe(4);
+    // 4件に減った書きかけの版は公開できない（公開している5件の版は、そのまま出る）。
+    const shrunk = await findInterviewReportForAdmin(testDb.db, interviewId);
+    expect(
+      await publishInterviewReport(testDb.db, {
+        interviewId,
+        checkedRevision: shrunk?.revision ?? 0,
+      })
+    ).toEqual({ kind: "too_few_responses" });
+    expect(
+      (await findPublishedInterviewReport(testDb.db, BILL_KEY))?.stats
+        .responseCount
+    ).toBe(5);
 
     const next = await start();
+    const remaining = [
+      responseIds.a,
+      ...INCLUDED_MORE.map((answer) => responseIds[answer]),
+    ];
     await testDb.db
       .update(interviewResponses)
       .set({ reviewStatus: "excluded" })
-      .where(eq(interviewResponses.id, responseIds.a));
+      .where(inArray(interviewResponses.id, remaining));
     const second = fakeGenerator({ ok: true, output: OUTPUT, usage: USAGE });
     expect(
       (
@@ -448,13 +548,15 @@ describe("AI インタビューの集計レポート", () => {
     expect(latest.errorMessage).toBe(
       "材料にする「含める」の回答が残っていなかった"
     );
-    await reviewInterviewResponse(
-      testDb.db,
-      responseIds.a,
-      "included",
-      ACTOR,
-      new Date()
-    );
+    for (const id of remaining) {
+      await reviewInterviewResponse(
+        testDb.db,
+        id,
+        "included",
+        ACTOR,
+        new Date()
+      );
+    }
   });
 
   it("出力の形が違えば失敗にし、決まった文だけを残す。レポートは変えない", async () => {
@@ -500,7 +602,7 @@ describe("AI インタビューの集計レポート", () => {
     );
     // 本文の検査で止まったもの（LLM を呼ばなかった）は数えない分、トークンは呼んだ回だけ。
     expect(usage.runs).toBe(runs.length);
-    expect(usage.inputTokens).toBe(5_000 * 4);
+    expect(usage.inputTokens).toBe(5_000 * 6);
   });
 
   it("終わらない実行は失敗にする", async () => {

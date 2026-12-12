@@ -103,6 +103,8 @@ export default function AdminInterviewReportPage({
                 revision: report.revision,
                 hasUnpublishedChanges: report.hasUnpublishedChanges,
                 copiedFields: warnings.copied.length,
+                responseCount: report.stats.responseCount,
+                minPublishResponses: material.limits.minPublishResponses,
                 billPublished: bill.published,
               }}
             />

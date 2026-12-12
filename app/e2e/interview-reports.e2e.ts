@@ -5,9 +5,10 @@ import { checkAccessibility, waitForHydration } from "./support/page-checks.ts";
 import { E2E_REPORT_COPIED_ANSWER } from "./support/interview-report-sample.ts";
 
 // AI インタビューのレポート（#89）。LLM は呼ばない。
-// e2e/support/seed.ts が、第916号に「含める」とした架空の回答2件と、AI が作った体の
+// e2e/support/seed.ts が、第916号に「含める」とした架空の回答5件と、AI が作った体の
 // 書きかけのレポート（全体のまとめが回答の文を写している）を入れてある。
 // 管理者が写しの印を見て直し、確かめる項目にチェックして公開すると、公開ページに出る。
+// 第917号は、「含める」とした回答が4件で、公開できない（公開できるのは5件から）。
 
 const BILL_PAGE = "/sessions/2020-08-extraordinary/bills/governor-916";
 const REPORT_PAGE = `${BILL_PAGE}/interview/report`;
@@ -38,10 +39,10 @@ test.describe("公開する前と非公開に戻したあとは 404", () => {
     );
     await waitForHydration(page);
 
-    // 材料の数は、回答の記録から数えたもの（含める 2件）。
+    // 材料の数は、回答の記録から数えたもの（含める 5件）。
     await expect(
       page.getByRole("region", { name: "材料にした回答" })
-    ).toContainText("2件");
+    ).toContainText("5件");
 
     // 全体のまとめに、写しの疑いの印が付き、公開の操作は出ない。
     await expect(
@@ -108,7 +109,7 @@ test.describe("公開する前と非公開に戻したあとは 404", () => {
     await expect(
       page.getByText("もとにした回答", { exact: true })
     ).toBeVisible();
-    await expect(page.getByText("2件", { exact: true })).toBeVisible();
+    await expect(page.getByText("5件", { exact: true })).toBeVisible();
     await expect(
       page.getByText("令和2年8月18日〜令和2年8月19日")
     ).toBeVisible();
@@ -137,6 +138,42 @@ test.describe("公開する前と非公開に戻したあとは 404", () => {
     );
     const after = await page.goto(REPORT_PAGE);
     expect(after?.status()).toBe(404);
+  });
+});
+
+test.describe("回答が5件より少ないレポート", () => {
+  // 公開できないレポートのページが 404 になることを確かめる。
+  test.use({ allowedConsoleErrors: [/404/] });
+
+  test("公開の操作を出さずに理由を出し、作る前の欄でも公開できないことを知らせる", async ({
+    page,
+  }) => {
+    await signInAsAdmin(page);
+    await page.goto("/admin/interviews");
+    await page.getByRole("link", { name: /第917号/ }).click();
+    await page.getByRole("link", { name: "レポートの画面を開く" }).click();
+    await waitForHydration(page);
+
+    await expect(
+      page.getByText(
+        /「含める」とした回答が5件より少ないので、作れても公開はできません/
+      )
+    ).toBeVisible();
+    await expect(
+      page.getByText(/もとにした回答が4件で、公開できません/)
+    ).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "公開の前に確かめる項目" })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "レポートを公開する" })
+    ).toHaveCount(0);
+    await checkAccessibility(page);
+
+    const response = await page.goto(
+      "/sessions/2020-08-extraordinary/bills/governor-917/interview/report"
+    );
+    expect(response?.status()).toBe(404);
   });
 });
 

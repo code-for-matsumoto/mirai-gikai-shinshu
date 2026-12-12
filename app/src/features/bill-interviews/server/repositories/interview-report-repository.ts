@@ -6,9 +6,10 @@ import {
 } from "@schema";
 import { and, eq, sql } from "void/db";
 import type { Database } from "#src/lib/database.ts";
-import type {
-  InterviewReportContent,
-  InterviewReportStats,
+import {
+  INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES,
+  type InterviewReportContent,
+  type InterviewReportStats,
 } from "../../shared/types/interview-report-values.ts";
 
 /*
@@ -23,6 +24,10 @@ export type InterviewReport = typeof interviewReports.$inferSelect;
 
 const NOW = sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`;
 const isPublished = eq(interviewReports.publishStatus, "published");
+// 材料にした回答が、公開できる最低の数に足りているか（書きかけの版・公開した版）。
+const MIN_RESPONSES = sql.raw(String(INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES));
+const draftHasEnoughResponses = sql`json_extract(${interviewReports.stats}, '$.responseCount') >= ${MIN_RESPONSES}`;
+const publishedHasEnoughResponses = sql`json_extract(${interviewReports.publishedStats}, '$.responseCount') >= ${MIN_RESPONSES}`;
 
 /** 管理画面用。インタビューのレポート（書きかけの版も）。まだ作っていなければ null。 */
 export async function findInterviewReportForAdmin(
@@ -70,11 +75,13 @@ export async function saveInterviewReportDraft(
 
 export type PublishInterviewReportOutcome =
   | { kind: "published" | "updated" }
-  | { kind: "stale" | "not_found" };
+  | { kind: "stale" | "not_found" | "too_few_responses" };
 
 /**
  * 書きかけの版を公開する（公開中なら、公開した版を置き換える）。
  * 確かめた版数と、いまの版数が違えば公開しない（stale。SQL の条件でも確かめる）。
+ * 材料にした回答が INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES 件より少なければ公開しない
+ * （too_few_responses。SQL の条件と、DB の CHECK 制約でも確かめる）。
  * 写しの疑いがないかは、呼ぶ側が確かめてから呼ぶ。
  */
 export async function publishInterviewReport(
@@ -87,6 +94,9 @@ export async function publishInterviewReport(
   }
   if (current.revision !== input.checkedRevision) {
     return { kind: "stale" };
+  }
+  if (current.stats.responseCount < INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES) {
+    return { kind: "too_few_responses" };
   }
   const action =
     current.publishStatus === "published" ? "updated" : "published";
@@ -102,7 +112,8 @@ export async function publishInterviewReport(
     .where(
       and(
         eq(interviewReports.interviewId, input.interviewId),
-        eq(interviewReports.revision, input.checkedRevision)
+        eq(interviewReports.revision, input.checkedRevision),
+        draftHasEnoughResponses
       )
     )
     .returning({ id: interviewReports.id });
@@ -173,7 +184,7 @@ export type PublishedInterviewReport = {
 
 /**
  * 公開ページ用。議案の、公開したレポート。議案が公開されていない・レポートを公開して
- * いなければ null。返すのは公開した版と件数だけで、書きかけの版と回答は返さない。
+ * いない・材料にした回答が公開できる数に足りなければ null（CHECK 制約と二重に守る）。返すのは公開した版と件数だけで、書きかけの版と回答は返さない。
  */
 export async function findPublishedInterviewReport(
   db: Database,
@@ -205,7 +216,12 @@ export async function findPublishedInterviewReport(
     .innerJoin(bills, eq(bills.id, billInterviews.billId))
     .innerJoin(assemblySessions, eq(assemblySessions.id, bills.sessionId))
     .where(
-      and(isPublished, eq(bills.publishStatus, "published"), byBillKey(key))
+      and(
+        isPublished,
+        publishedHasEnoughResponses,
+        eq(bills.publishStatus, "published"),
+        byBillKey(key)
+      )
     )
     .limit(1);
   if (
@@ -229,7 +245,7 @@ export async function findPublishedInterviewReport(
 
 /**
  * 公開ページ用。議案に、公開したレポートがあるか（議案のページとインタビューのページから
- * リンクするため）。議案が公開されていなければ false。
+ * リンクするため）。議案が公開されていない・材料にした回答が公開できる数に足りなければ false。
  */
 export async function hasPublishedInterviewReport(
   db: Database,
@@ -245,7 +261,12 @@ export async function hasPublishedInterviewReport(
     .innerJoin(bills, eq(bills.id, billInterviews.billId))
     .innerJoin(assemblySessions, eq(assemblySessions.id, bills.sessionId))
     .where(
-      and(isPublished, eq(bills.publishStatus, "published"), byBillKey(key))
+      and(
+        isPublished,
+        publishedHasEnoughResponses,
+        eq(bills.publishStatus, "published"),
+        byBillKey(key)
+      )
     )
     .limit(1);
   return row !== undefined;

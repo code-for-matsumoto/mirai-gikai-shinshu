@@ -15,11 +15,12 @@ import {
  * ローカルで AI インタビューを確かめるための見本（#88）。
  * - 令和8年11月定例会の第1号（db/seed/sample-bills.ts。解説の見本がある）に、開いた
  *   インタビュー（聞きたいことと質問の柱）
- * - 回答の見本が5件（確認待ちで AI の印つき・レポートに含めるもの3件・AI の確認に失敗）。
+ * - 回答の見本が8件（確認待ちで AI の印つき・レポートに含めるもの6件・AI の確認に失敗）。
  *   対話と要約は画面を確かめるために書いた架空のもので、実際の回答ではない（個人の情報も
  *   入れていない。1件は、HTML らしい文字と URL らしい文字が文字のまま出ることを確かめる）
- * - 集計レポートの見本（#89）。「含める」とした3件をもとに、公開した版。文は、回答を写さずに
- *   ここで書いた架空のもの（AI が作ったものではない）。件数は回答から数える
+ * - 集計レポートの見本（#89）。「含める」とした6件をもとに、公開した版（公開できるのは、
+ *   もとにした回答が5件以上のとき）。文は、回答を写さずにここで書いた架空のもの（AI が作った
+ *   ものではない）。件数は回答から数える
  */
 
 const SAMPLE_REPORT: InterviewReportContent = {
@@ -39,7 +40,7 @@ const SAMPLE_REPORT: InterviewReportContent = {
     {
       title: "【見本】工事の時期と人手のつり合い",
       prevalence: "few",
-      body: "【見本】年度の途中に発注がまとまると、現場の人手が足りなくなるおそれがあるという声が1つの立場からあった。",
+      body: "【見本】年度の途中に発注がまとまると、現場の人手が足りなくなるおそれがあるという声が、仕事で関わる立場からあった。",
     },
   ],
   divergences: [
@@ -213,9 +214,78 @@ export async function seedSampleInterviews<
         reviewedByUserId: actor.id,
         reviewedByName: actor.name,
       },
+      {
+        interviewId: interview.id,
+        transcript: transcript([
+          "【見本】バスで通学していて、道路の工事の影響を受けそうです。",
+          "【見本】工事で道が狭くなると、バスが遅れることがあります。",
+          "【見本】歩道が狭くて、雪の日は車道を歩くことになります。",
+          "【見本】歩く人のことも考えて直してほしいです。",
+          "【見本】ありません。",
+        ]),
+        summary:
+          "参加者は、バスでの通学で工事の影響を受けそうだと考えている。歩道が狭く、雪の日に車道を歩くことがあり、歩く人のことも考えて直してほしいと考えている。",
+        stance: "resident",
+        consentVersion: "2026-12-11",
+        answerCount: 5,
+        submittedAt: "2026-12-11T03:15:00Z",
+        aiCheckStatus: "done",
+        aiFlags: [],
+        aiCheckedAt: "2026-12-11T03:15:04Z",
+        reviewStatus: "included",
+        reviewedAt: "2026-12-11T04:00:00Z",
+        reviewedByUserId: actor.id,
+        reviewedByName: actor.name,
+      },
+      {
+        interviewId: interview.id,
+        transcript: transcript([
+          "【見本】農作物を運ぶのに、県道を使います。",
+          "【見本】収穫の時期に工事が重なると困ります。",
+          "【見本】大きな車がすれ違えない場所があります。",
+          "【見本】工事の時期を、地元と相談して決めてほしいです。",
+          "【見本】特にありません。",
+        ]),
+        summary:
+          "参加者は、農作物を運ぶのに県道を使い、収穫の時期に工事が重なると困ると考えている。工事の時期を地元と相談して決めてほしいと考えている。",
+        stance: "directly_affected",
+        consentVersion: "2026-12-11",
+        answerCount: 5,
+        submittedAt: "2026-12-11T05:20:00Z",
+        aiCheckStatus: "done",
+        aiFlags: [],
+        aiCheckedAt: "2026-12-11T05:20:03Z",
+        reviewStatus: "included",
+        reviewedAt: "2026-12-11T06:00:00Z",
+        reviewedByUserId: actor.id,
+        reviewedByName: actor.name,
+      },
+      {
+        interviewId: interview.id,
+        transcript: transcript([
+          "【見本】直接の関わりはあまりないと思います。",
+          "【見本】たまに車で県の中を移動します。",
+          "【見本】どの道がいつ工事なのか、調べにくいです。",
+          "【見本】工事の予定を一か所で見られるようにしてほしいです。",
+          "【見本】ありません。",
+        ]),
+        summary:
+          "参加者は、どの道がいつ工事なのか調べにくいと感じている。工事の予定を一か所で見られるようにしてほしいと考えている。",
+        stance: null,
+        consentVersion: "2026-12-11",
+        answerCount: 5,
+        submittedAt: "2026-12-11T06:30:00Z",
+        aiCheckStatus: "done",
+        aiFlags: [],
+        aiCheckedAt: "2026-12-11T06:30:04Z",
+        reviewStatus: "included",
+        reviewedAt: "2026-12-11T07:00:00Z",
+        reviewedByUserId: actor.id,
+        reviewedByName: actor.name,
+      },
     ])
     .returning({ id: interviewResponses.id });
-  // レポートの材料は「含める」とした回答（上の2件と、はじめの見本の2件目）。
+  // レポートの材料は「含める」とした回答（上の5件と、はじめの見本の2件目）。
   const material = await db
     .select({
       id: interviewResponses.id,
@@ -230,7 +300,7 @@ export async function seedSampleInterviews<
       )
     );
   const stats = computeInterviewReportStats(material);
-  if (!stats || included.length !== 2) {
+  if (!stats || included.length !== 5) {
     throw new Error("見本のレポートの材料がない");
   }
   await db.insert(interviewReports).values({

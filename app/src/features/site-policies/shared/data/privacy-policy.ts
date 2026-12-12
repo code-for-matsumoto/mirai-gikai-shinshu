@@ -6,6 +6,7 @@ import {
   CHAT_SESSION_HOURLY_LIMIT,
   MAX_CHAT_HISTORY_EXCHANGES,
 } from "#src/features/bill-chat/shared/utils/chat-settings.ts";
+import { INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES } from "#src/features/bill-interviews/shared/types/interview-report-values.ts";
 import { INTERVIEW_STANCE_LABELS } from "#src/features/bill-interviews/shared/utils/interview-labels.ts";
 import {
   INTERVIEW_REQUEST_RETENTION_DAYS,
@@ -411,7 +412,7 @@ export const PRIVACY_POLICY: PolicyDocument = {
             },
             {
               type: "paragraph",
-              text: "レポートには、もとにした答えの件数、答えが届いた期間、選ばれた立場ごとの件数を載せます（件数は、AI ではなく答えの記録から数えます）。答えの文章をそのまま載せたり、だれの答えか分かることを書いたりはしません。レポートのページは、議案のページとインタビューのページからリンクします。",
+              text: `レポートには、もとにした答えの件数、答えが届いた期間、選ばれた立場ごとの件数を載せます（件数は、AI ではなく答えの記録から数えます）。答えの文章をそのまま載せたり、だれの答えか分かることを書いたりはしません。レポートは、もとにした答えが${INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES}件以上のときだけ公開します。レポートのページは、議案のページとインタビューのページからリンクします。`,
             },
             {
               type: "paragraph",

@@ -27,6 +27,7 @@ import {
 } from "#src/features/bill-interviews/shared/utils/interview-settings.ts";
 import { AI_DRAFT_RUN_STATUSES } from "#src/features/ai-drafts/shared/types/ai-draft-values.ts";
 import {
+  INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES,
   INTERVIEW_REPORT_PUBLISH_STATUSES,
   type InterviewReportContent,
   type InterviewReportStats,
@@ -351,9 +352,11 @@ export const interviewReports = sqliteTable(
       "interview_reports_published_content_check",
       sql`${table.publishedContent} is null or (json_valid(${table.publishedContent}) and json_type(${table.publishedContent}) = 'object')`
     ),
+    // 公開した版は、材料にした回答が INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES 件以上
+    // （少ないと1人ずつの声に近くなるため。2026-12-12 に運営者が決めた）。
     check(
       "interview_reports_published_stats_check",
-      sql`${table.publishedStats} is null or (json_valid(${table.publishedStats}) and json_type(${table.publishedStats}) = 'object')`
+      sql`${table.publishedStats} is null or (json_valid(${table.publishedStats}) and json_type(${table.publishedStats}) = 'object' and json_extract(${table.publishedStats}, '$.responseCount') >= ${sql.raw(String(INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES))})`
     ),
   ]
 );

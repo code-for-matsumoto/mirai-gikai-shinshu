@@ -39,6 +39,7 @@ import {
 } from "#src/features/bill-interviews/server/services/interview-report-runs.ts";
 import {
   INTERVIEW_REPORT_FEW_RESPONSES,
+  INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES,
   INTERVIEW_REPORT_MODEL,
   MAX_INTERVIEW_REPORT_MATERIAL_LENGTH,
   MAX_INTERVIEW_REPORT_RESPONSES,
@@ -181,6 +182,7 @@ export const loader = defineHandler(async (c) => {
       ),
       limits: {
         fewResponses: INTERVIEW_REPORT_FEW_RESPONSES,
+        minPublishResponses: INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES,
         maxResponses: MAX_INTERVIEW_REPORT_RESPONSES,
         maxLength: MAX_INTERVIEW_REPORT_MATERIAL_LENGTH,
       },
@@ -299,7 +301,8 @@ export const actions = {
   ),
 
   // 公開の前に確かめる項目のすべてにチェックしたうえで、書きかけの版を公開する。
-  // 回答の文を長く写している疑いのある欄が残っていれば、公開しない。
+  // 回答の文を長く写している疑いのある欄が残っている・もとにした回答が公開できる数に
+  // 足りなければ、公開しない。
   publish: defineHandler.withValidator({
     body: interviewReportPublishFormSchema,
   })(async (c, { body }) => {
@@ -316,6 +319,11 @@ export const actions = {
     if (report.revision !== body.checkedRevision) {
       return redirectWithNotice(c, path, { kind: "interview_report_stale" });
     }
+    if (report.stats.responseCount < INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES) {
+      return redirectWithNotice(c, path, {
+        kind: "interview_report_too_few_responses",
+      });
+    }
     const { warnings } = await checkReport(found.interview.id, report);
     if (warnings.copied.length > 0) {
       return redirectWithNotice(c, path, { kind: "interview_report_copied" });
@@ -329,6 +337,10 @@ export const actions = {
         return redirectWithNotice(c, path, { kind: "not_found" });
       case "stale":
         return redirectWithNotice(c, path, { kind: "interview_report_stale" });
+      case "too_few_responses":
+        return redirectWithNotice(c, path, {
+          kind: "interview_report_too_few_responses",
+        });
       case "published":
       case "updated": {
         const action =

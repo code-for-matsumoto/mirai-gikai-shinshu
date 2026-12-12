@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES } from "#src/features/bill-interviews/shared/types/interview-report-values.ts";
 
 /**
  * 管理画面の操作のあとに見せる知らせ。action は、知らせの種類と件数を URL の
@@ -69,6 +70,7 @@ export const ADMIN_NOTICE_KINDS = [
   "interview_report_saved",
   "interview_report_stale",
   "interview_report_copied",
+  "interview_report_too_few_responses",
   "interview_report_published",
   "interview_report_updated",
   "interview_report_unpublished",
@@ -725,6 +727,13 @@ export function describeNotice(
         tone: "caution",
         lines: [
           "公開しませんでした。回答の文を長く写している疑いのある欄があります。印の付いた欄を言い換えて保存してから、公開してください。",
+        ],
+      };
+    case "interview_report_too_few_responses":
+      return {
+        tone: "caution",
+        lines: [
+          `公開しませんでした。もとにした回答が${INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES}件より少ないレポートは、公開できません（少ないと、1人ずつの声に近くなるため）。「含める」とした回答が${INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES}件以上になってから、作り直してください。`,
         ],
       };
     case "interview_report_published":

@@ -18,7 +18,13 @@ export type InterviewReportStartData = {
     decision: InterviewReportStartDecision;
     /** 1回の費用の目安（「$0.12」）。単価が分からなければ「不明」。 */
     estimatedCost: string;
-    limits: { fewResponses: number; maxResponses: number; maxLength: number };
+    limits: {
+      fewResponses: number;
+      /** レポートを公開できる、もとにした回答の最低の数。 */
+      minPublishResponses: number;
+      maxResponses: number;
+      maxLength: number;
+    };
   };
 };
 
@@ -64,6 +70,19 @@ export function InterviewReportStartPanel({
         {material.materialLength.toLocaleString("ja-JP")}
         字）です。1回の費用の目安は {material.estimatedCost} です。
       </p>
+      {material.decision.ok &&
+        material.responseCount < material.limits.minPublishResponses && (
+          <p className="flex gap-2 rounded border border-caution-line bg-caution-surface px-3 py-2 text-sm font-bold text-caution">
+            <CircleAlert
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0"
+            />
+            「含める」とした回答が{material.limits.minPublishResponses}
+            件より少ないので、作れても公開はできません（もとにした回答が
+            {material.limits.minPublishResponses}
+            件より少ないレポートは公開しない決まりです）。
+          </p>
+        )}
       {material.decision.ok && material.decision.fewResponses && (
         <p className="flex gap-2 rounded border border-caution-line bg-caution-surface px-3 py-2 text-sm text-caution">
           <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

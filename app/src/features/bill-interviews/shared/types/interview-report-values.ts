@@ -72,6 +72,14 @@ export type InterviewReportStats = {
 export const INTERVIEW_REPORT_FEW_RESPONSES = 10;
 
 /**
+ * レポートを公開できる、材料にした回答の最低の数（2026-12-12 に運営者が決めた）。
+ * これより少ないと、立場ごとの件数が「1件・1件・1件」のように出て、1人ずつの声に近くなるため。
+ * これより少なくても下書きは作れる（公開だけを止める）。DB の CHECK 制約でも、公開した版の
+ * 件数がこれ以上であることを縛る（db/schema/interviews.ts）。
+ */
+export const INTERVIEW_REPORT_MIN_PUBLISH_RESPONSES = 5;
+
+/**
  * 1回のレポートの材料にできる回答の数と、文字数（要約と対話の文字の合計）の上限。
  * 超えるときは作らない（黙って一部だけで作らないため）。管理画面に、超えていることを出す。
  * 文字数の上限は、Claude の入力に十分に入り、1回の費用の目安が $0.5 ほどに収まる量にした。
