@@ -15,6 +15,16 @@ function panel(page: Page, level: "standard" | "detailed") {
   return page.locator(`[data-explanation-level="${level}"]`);
 }
 
+/** ヘッダーの「くわしく」のスイッチ。 */
+function detailedSwitch(page: Page) {
+  return page.getByRole("banner").getByRole("switch", { name: "くわしく" });
+}
+
+/** スイッチの文字（ラベル）を押して、切り替える。 */
+async function toggleDetailed(page: Page) {
+  await page.getByRole("banner").getByText("くわしく", { exact: true }).click();
+}
+
 async function openAdminBill(page: Page, title: string): Promise<string> {
   await page.goto("/admin/bills");
   await page.getByRole("link", { name: title }).click();
@@ -31,8 +41,9 @@ test("公開ページで、解説の「ふつう」と「くわしく」を切�
   const section = page.getByRole("region", { name: "解説" });
   await expect(section).toBeVisible();
 
-  // はじめは「ふつう」。
-  await expect(page.getByRole("radio", { name: "ふつう" })).toBeChecked();
+  // はじめは「ふつう」（ヘッダーの「くわしく」のスイッチはオフ）。
+  await expect(detailedSwitch(page)).toBeVisible();
+  await expect(detailedSwitch(page)).not.toBeChecked();
   await expect(panel(page, "standard")).toBeVisible();
   await expect(panel(page, "detailed")).toBeHidden();
   await expect(panel(page, "standard")).toContainText("この解説の出典");
@@ -40,14 +51,26 @@ test("公開ページで、解説の「ふつう」と「くわしく」を切�
     "AI が県・県議会の資料をもとに下書きし"
   );
 
-  await page.getByText("くわしく", { exact: true }).click();
-  await expect(page.getByRole("radio", { name: "くわしく" })).toBeChecked();
+  await toggleDetailed(page);
+  await expect(detailedSwitch(page)).toBeChecked();
   await expect(panel(page, "detailed")).toBeVisible();
   await expect(panel(page, "standard")).toBeHidden();
   await expect(panel(page, "detailed").getByRole("table")).toBeVisible();
 
   // 選んだ状態でも、アクセシビリティの点検を通る。
   await checkAccessibility(page);
+
+  // もう一度押すと「ふつう」に戻る。
+  await toggleDetailed(page);
+  await expect(panel(page, "standard")).toBeVisible();
+  await expect(panel(page, "detailed")).toBeHidden();
+});
+
+test("解説のないページでは、ヘッダーに「くわしく」のスイッチを出さない", async ({
+  page,
+}) => {
+  await page.goto("/glossary");
+  await expect(page.getByRole("banner").getByRole("switch")).toHaveCount(0);
 });
 
 test.describe("画面の JavaScript が動かないとき", () => {
@@ -55,7 +78,7 @@ test.describe("画面の JavaScript が動かないとき", () => {
 
   test("「ふつう」と「くわしく」を切り替えられる", async ({ page }) => {
     await page.goto(BILL_WITH_BOTH);
-    await page.getByText("くわしく", { exact: true }).click();
+    await toggleDetailed(page);
     await expect(panel(page, "detailed")).toBeVisible();
     await expect(panel(page, "standard")).toBeHidden();
   });
@@ -64,7 +87,7 @@ test.describe("画面の JavaScript が動かないとき", () => {
 test("「くわしく」がまだない解説は、そのことを出す", async ({ page }) => {
   await page.goto(BILL_WITHOUT_DETAILED);
   await waitForHydration(page);
-  await page.getByText("くわしく", { exact: true }).click();
+  await toggleDetailed(page);
   await expect(panel(page, "detailed")).toHaveText(
     /「くわしく」の解説は、まだありません。/
   );

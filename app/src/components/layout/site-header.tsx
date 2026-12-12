@@ -1,7 +1,8 @@
 import { Link } from "@void/react";
 import { Menu, X } from "lucide-react";
 import { type FocusEvent, type KeyboardEvent, useEffect, useRef } from "react";
-import { LOGO_MARK_PATH, SITE_NAME } from "#src/lib/site.ts";
+import { ExplanationLevelSwitch } from "#src/features/bill-explanations/client/components/explanation-level-switch.tsx";
+import { SITE_NAME } from "#src/lib/site.ts";
 
 const NAV_ITEMS = [
   { href: "/sessions", label: "定例会" },
@@ -67,25 +68,27 @@ export function SiteHeader() {
      */
     <header className="top-0 z-40 px-2 pt-3 min-[360px]:px-3 [@media(min-height:30rem)]:sticky">
       {/*
-       * スマホとタブレットの幅では、サイト名の右に「メニュー」のボタンを置き、押すと案内が
-       * ヘッダーの下に、本文に重なって開く。<details> で開閉するので、画面の
+       * 1行に、サイト名・解説の「くわしく」のスイッチ（解説のあるページだけ）・案内を並べる。
+       * スマホとタブレットの幅では、案内は右端のメニューのボタン（アイコンだけ）で開き、
+       * ヘッダーの下に、本文に重なって出る。<details> で開閉するので、画面の
        * JavaScript が動く前でも開ける。
-       * 幅 lg 以上では、サイト名の右に、文字のリンクとして並べる。
+       * 幅 lg 以上では、案内を文字のリンクとして並べる。
        * 案内のリンクは2つの並び（スマホ・タブレット用・lg 以上用）に書くが、幅に合わない方は
        * display: none で、読み上げとキーボードの操作からも外れる。
+       * スイッチを置く場所を空けるため、サイト名の前のロゴのマークは出さない（2026-12-12 に
+       * 運営者が決めた。マークはファビコンとフッターに残す）。
        */}
-      <div className="relative mx-auto max-w-6xl rounded-2xl bg-surface px-3 py-2.5 shadow-sm min-[360px]:px-4 lg:flex lg:min-h-16 lg:items-center lg:justify-between lg:gap-4 lg:px-6">
+      <div className="relative mx-auto flex max-w-6xl items-center gap-1 rounded-2xl bg-surface px-3 py-2.5 shadow-sm min-[360px]:gap-2 min-[360px]:px-4 lg:min-h-16 lg:gap-4 lg:px-6">
         <Link
           href="/"
-          className="flex min-h-11 w-fit shrink-0 items-center gap-1.5 whitespace-nowrap text-base font-bold min-[360px]:gap-2 min-[400px]:text-lg"
+          className="mr-auto flex min-h-11 w-fit shrink-0 items-center whitespace-nowrap text-sm font-bold min-[400px]:text-lg"
         >
-          {/* サイト名を文字で並べているので、マークは読み上げない。 */}
-          <img src={LOGO_MARK_PATH} alt="" width={32} height={32} />
           {SITE_NAME}
         </Link>
+        <ExplanationLevelSwitch />
         <nav aria-label="サイト内の案内">
           {/*
-           * 開閉のボタン（summary）は、サイト名の行の右端に重ねて置く。
+           * 開閉のボタン（summary）は、サイト名の行の右端に置く。
            * 案内は、ヘッダーのすぐ下に、白いカードとして本文に重ねて出す
            * （本文を下に押し出さない）。画面を覆うダイアログではないので、
            * フォーカスを中に留めない。代わりに、外を押したとき・Tab で外へ
@@ -99,16 +102,11 @@ export function SiteHeader() {
             onKeyDown={closeMenuOnEscape}
             onBlur={closeMenuOnFocusLeave}
           >
-            <summary className="absolute top-2.5 right-3 flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full border border-line-strong px-2.5 text-sm font-bold text-ink min-[360px]:px-3.5 hover:bg-surface-muted [&::-webkit-details-marker]:hidden">
-              {/* 幅 360 より狭い画面では、サイト名と重ならないよう、文字だけにする。 */}
-              <span className="hidden min-[360px]:inline-flex">
-                <Menu aria-hidden="true" className="size-5 group-open:hidden" />
-                <X
-                  aria-hidden="true"
-                  className="hidden size-5 group-open:block"
-                />
-              </span>
-              メニュー
+            {/* アイコンだけのボタン。名前（「メニュー」）は読み上げにだけ出す。 */}
+            <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-line-strong text-ink hover:bg-surface-muted [&::-webkit-details-marker]:hidden">
+              <Menu aria-hidden="true" className="size-5 group-open:hidden" />
+              <X aria-hidden="true" className="hidden size-5 group-open:block" />
+              <span className="sr-only">メニュー</span>
             </summary>
             <ul className="absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-6rem)] divide-y divide-line overflow-y-auto rounded-2xl border border-line bg-surface px-4 py-1 shadow-lg">
               {NAV_ITEMS.map((item) => (

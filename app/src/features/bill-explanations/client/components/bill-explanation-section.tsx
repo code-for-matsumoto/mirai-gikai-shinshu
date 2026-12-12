@@ -5,7 +5,6 @@ import {
   EXPLANATION_LEVELS,
   type ExplanationLevel,
 } from "../../shared/types/bill-explanation-values.ts";
-import { EXPLANATION_LEVEL_LABELS } from "../../shared/utils/explanation-labels.ts";
 import type {
   ExplanationPanels,
   ExplanationView,
@@ -14,39 +13,14 @@ import { MarkdownContent } from "./markdown-content.tsx";
 
 /*
  * 議案のページの解説。「ふつう」と「くわしく」の両方を HTML に入れておき、
- * ラジオボタンの選択で、CSS（:has(:checked)）で出し分ける。
+ * ヘッダーの「くわしく」のスイッチ（ExplanationLevelSwitch。本家と同じくヘッダーに置く）の
+ * 状態で、CSS（html:has(#explanation-detailed:checked)）で出し分ける。
  * - サーバーの出力は、読む人によって変わらない（Cookie を使わない）。キャッシュしたページでも切り替えられる
  * - 画面の JavaScript が動く前でも、動かなくても切り替えられる
  * - 選んでいないほうは display: none にするので、読み上げにも出ない
  */
 
 const linkClass = "text-primary underline underline-offset-4";
-
-function LevelSwitch() {
-  return (
-    <fieldset>
-      <legend className="sr-only">解説の詳しさ</legend>
-      <div className="inline-flex gap-1 rounded-full border border-line-strong bg-surface p-1">
-        {EXPLANATION_LEVELS.map((level) => (
-          <label
-            key={level}
-            className="inline-flex min-h-11 min-w-24 cursor-pointer items-center justify-center rounded-full px-4 text-sm font-bold text-primary has-[:checked]:bg-brand-gradient has-[:checked]:text-primary-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
-          >
-            <input
-              type="radio"
-              name="explanation-level"
-              id={`explanation-level-${level}`}
-              value={level}
-              defaultChecked={level === "standard"}
-              className="sr-only"
-            />
-            {EXPLANATION_LEVEL_LABELS[level]}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 function SourceList({ view }: { view: ExplanationView }) {
   if (view.sources.length === 0) {
@@ -140,8 +114,8 @@ function Panel({
   // 「くわしく」を選んだときだけ、くわしい解説を出し、ふつうの解説を隠す。
   const visibility =
     level === "standard"
-      ? "group-has-[#explanation-level-detailed:checked]/explanation:hidden"
-      : "hidden group-has-[#explanation-level-detailed:checked]/explanation:block";
+      ? "[html:has(#explanation-detailed:checked)_&]:hidden"
+      : "hidden [html:has(#explanation-detailed:checked)_&]:block";
   return (
     <div data-explanation-level={level} className={visibility}>
       {view ? (
@@ -164,13 +138,16 @@ export function BillExplanationSection({
   return (
     <section
       aria-labelledby="bill-explanation-heading"
-      className="group/explanation space-y-5 rounded-2xl bg-surface p-5 sm:p-7"
+      className="space-y-5 rounded-2xl bg-surface p-5 sm:p-7"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-1">
+        {/* この見出しがあるページで、ヘッダーのスイッチを出す。 */}
         <h2 id="bill-explanation-heading" className="text-xl font-bold">
           解説
         </h2>
-        <LevelSwitch />
+        <p className="text-sm text-ink-muted">
+          画面の上の「くわしく」をオンにすると、くわしい解説に切り替わります。
+        </p>
       </div>
       {EXPLANATION_LEVELS.map((level) => (
         <Panel key={level} level={level} view={panels[level]} />

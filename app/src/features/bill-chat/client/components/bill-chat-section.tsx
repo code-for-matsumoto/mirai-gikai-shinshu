@@ -4,6 +4,7 @@ import {
   MessageCircleQuestion,
   Send,
   Square,
+  X,
 } from "lucide-react";
 import {
   type FormEvent,
@@ -75,7 +76,9 @@ export function BillChatSection({ pagePath }: { pagePath: string }) {
   const questionId = `${id}-question`;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
+  const dialogTitleId = `${id}-dialog-title`;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const nextIdRef = useRef(1);
   const conversationIdRef = useRef<string | null>(null);
@@ -259,6 +262,18 @@ export function BillChatSection({ pagePath }: { pagePath: string }) {
 
   const describedBy = fieldError ? `${hintId} ${errorId}` : hintId;
 
+  // 会話は、画面に重ねて開くダイアログ（<dialog> の showModal）に出す。閉じても
+  // 会話は消えない（この部品の状態に残る）。Esc でも閉じ、閉じると開いたボタンに
+  // フォーカスが戻る（ブラウザの既定の動き）。
+  function openChat() {
+    dialogRef.current?.showModal();
+    textareaRef.current?.focus();
+  }
+
+  function closeChat() {
+    dialogRef.current?.close();
+  }
+
   return (
     <section aria-labelledby="bill-chat-heading" className="space-y-4">
       <h2 id="bill-chat-heading" className="text-xl font-bold">
@@ -268,176 +283,226 @@ export function BillChatSection({ pagePath }: { pagePath: string }) {
         上の解説を読んで分からなかったことを、AI に質問できます。AI
         は、このページの解説と、その出典の一覧をもとに答えます。
       </p>
-      <details className="rounded-2xl border border-line-strong bg-surface">
-        <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 py-2 font-bold text-primary">
+      {ready ? (
+        <button
+          type="button"
+          onClick={openChat}
+          aria-haspopup="dialog"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-transparent bg-brand-gradient px-5 py-2 font-bold text-primary-ink"
+        >
           <MessageCircleQuestion aria-hidden="true" className="size-5" />
-          AI チャットを開く
-        </summary>
-        <div className="space-y-5 border-t border-line p-4">
-          <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
-            <li>
-              <strong>AI の答えは、まちがえることがあります。</strong>
-              答えに付いた出典の番号から資料を開き、確かめてください。
-            </li>
-            <li>
-              AI は、議案への賛否や、議員・会派・政党・知事への評価をしません。
-            </li>
-            <li>
-              <strong>
-                名前・住所・電話番号など、個人の情報は書かないでください。
-              </strong>
-            </li>
-            <li>
-              <strong>
-                会話（質問と答え）は、答えの質を確かめるために
-                {CHAT_RETENTION_DAYS}
-                日間保存し、運営者が読むことがあります。
-              </strong>
-              公開はしません。
-            </li>
-            <li>
-              質問と前の質問・答えは、答えを作るために AI
-              の会社（Anthropic）に送ります（
-              <Link href="/privacy#ai-chat" className={linkClass}>
-                プライバシーポリシー
-              </Link>
-              ）。
-            </li>
-          </ul>
+          AI に質問する
+        </button>
+      ) : (
+        <p className="rounded-xl bg-surface-muted p-3 text-sm">
+          AI への質問は、画面の JavaScript が動いてから使えます。
+        </p>
+      )}
 
-          {!ready && (
-            <p className="rounded-xl bg-surface-muted p-3 text-sm">
-              この欄は、画面の JavaScript が動いてから使えます。
-            </p>
-          )}
-
-          {exchanges.length > 0 && (
-            <ol aria-label="これまでの質問と答え" className="space-y-5">
-              {exchanges.map((item) => (
-                <li key={item.id} className="space-y-3">
-                  <div className="ml-auto max-w-[90%] rounded-2xl bg-surface-muted px-4 py-3">
-                    <p className="text-xs font-bold text-ink-muted">
-                      あなたの質問
-                    </p>
-                    <p className="whitespace-pre-wrap leading-relaxed">
-                      {item.question}
-                    </p>
-                  </div>
-                  <ChatAnswer
-                    answer={item.answer}
-                    sources={item.sources}
-                    status={item.status}
-                    failure={item.failure}
-                  />
-                </li>
-              ))}
-            </ol>
-          )}
-
-          {/* 読み上げで伝わるように、知らせる場所は最初から置いておき、中身だけを入れ替える。 */}
-          <output className="block text-sm text-ink-muted empty:hidden">
-            {statusText}
-          </output>
-          <div
-            role="alert"
-            className="rounded-xl border border-danger px-3 py-2 text-sm text-danger empty:hidden"
+      {/*
+       * 本家と同じく、画面の下に、いつも押せる質問のボタンを浮かせておく。
+       * 画面の JavaScript が動いてから出す（動く前は押しても開けないため）。
+       */}
+      {ready && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4 min-[360px]:px-6">
+          <button
+            type="button"
+            onClick={openChat}
+            aria-haspopup="dialog"
+            className="pointer-events-auto flex min-h-14 w-full max-w-md items-center gap-3 rounded-full border-2 border-primary bg-surface py-2 pr-2 pl-5 text-left shadow-lg hover:bg-surface-muted"
           >
-            {alertText}
-          </div>
-
-          <form
-            // JavaScript が動かないまま送られても、質問が URL に載らないよう POST にする
-            // （API は JSON でないものを断る）。送るボタンは、動くまで押せない。
-            method="post"
-            action={CHAT_ENDPOINT}
-            noValidate
-            onSubmit={handleSubmit}
-            aria-busy={pending}
-            className="space-y-3"
-          >
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-bold text-ink-muted">
-                質問の例（押すと欄に入ります）
-              </legend>
-              <div className="flex flex-wrap gap-2">
-                {EXAMPLE_QUESTIONS.map((example) => (
-                  <button
-                    key={example}
-                    type="button"
-                    disabled={!ready}
-                    onClick={() => fillExample(example)}
-                    className="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-surface px-4 py-1.5 text-sm text-primary disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {example}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-
-            <div className="space-y-1">
-              <label htmlFor={questionId} className="block font-bold">
-                質問
-              </label>
-              <p id={hintId} className="text-sm text-ink-muted">
-                {MAX_CHAT_QUESTION_LENGTH}文字まで。Ctrl（Mac は Command）と
-                Enter でも送れます。前の質問と答えも、
-                {MAX_CHAT_HISTORY_EXCHANGES}つまで一緒に送ります。
-              </p>
-              <textarea
-                ref={textareaRef}
-                id={questionId}
-                name="question"
-                rows={3}
-                value={question}
-                onChange={(event) => setQuestion(event.target.value)}
-                onKeyDown={handleKeyDown}
-                maxLength={MAX_CHAT_QUESTION_LENGTH}
-                disabled={!ready}
-                aria-invalid={fieldError ? true : undefined}
-                aria-describedby={describedBy}
-                className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 aria-[invalid=true]:border-danger disabled:cursor-not-allowed disabled:opacity-60"
-              />
-              <p id={errorId} className="text-sm text-danger empty:hidden">
-                {fieldError}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                disabled={!ready || pending}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-transparent bg-brand-gradient px-5 py-2 font-bold text-primary-ink disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Send aria-hidden="true" className="size-4" />
-                {pending ? "答えを作っています…" : "質問する"}
-              </button>
-              {pending && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    abortRef.current?.abort();
-                    textareaRef.current?.focus();
-                  }}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line-strong bg-surface px-5 py-2 font-bold text-primary"
-                >
-                  <Square aria-hidden="true" className="size-4" />
-                  止める
-                </button>
-              )}
-              {!pending && exchanges.length > 0 && (
-                <button
-                  type="button"
-                  onClick={startNewConversation}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line-strong bg-surface px-5 py-2 font-bold text-primary"
-                >
-                  <MessageCirclePlus aria-hidden="true" className="size-4" />
-                  新しい会話にする
-                </button>
-              )}
-            </div>
-          </form>
+            <span className="flex-1 text-sm font-bold text-ink-muted">
+              わからないことを AI に質問する
+            </span>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-gradient text-primary-ink">
+              <MessageCircleQuestion aria-hidden="true" className="size-5" />
+            </span>
+          </button>
         </div>
-      </details>
+      )}
+      {/* 浮かせたボタンが、ページの終わり（フッター）を隠さないための余白。 */}
+      {ready && <div aria-hidden="true" className="h-16" />}
+
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={dialogTitleId}
+        className="m-0 h-dvh max-h-none w-full max-w-none bg-surface p-0 text-ink backdrop:bg-ink/50 sm:m-auto sm:h-[min(90dvh,48rem)] sm:max-w-2xl sm:rounded-2xl"
+      >
+        <div className="flex h-full flex-col">
+          <div className="flex items-center justify-between gap-2 border-b border-line py-2 pr-2 pl-4">
+            <p id={dialogTitleId} className="font-bold">
+              この議案について AI に質問する
+            </p>
+            <button
+              type="button"
+              onClick={closeChat}
+              className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink hover:bg-surface-muted"
+            >
+              <X aria-hidden="true" className="size-5" />
+              <span className="sr-only">閉じる</span>
+            </button>
+          </div>
+          <div className="flex-1 space-y-5 overflow-y-auto p-4">
+            <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
+              <li>
+                <strong>AI の答えは、まちがえることがあります。</strong>
+                答えに付いた出典の番号から資料を開き、確かめてください。
+              </li>
+              <li>
+                AI
+                は、議案への賛否や、議員・会派・政党・知事への評価をしません。
+              </li>
+              <li>
+                <strong>
+                  名前・住所・電話番号など、個人の情報は書かないでください。
+                </strong>
+              </li>
+              <li>
+                <strong>
+                  会話（質問と答え）は、答えの質を確かめるために
+                  {CHAT_RETENTION_DAYS}
+                  日間保存し、運営者が読むことがあります。
+                </strong>
+                公開はしません。
+              </li>
+              <li>
+                質問と前の質問・答えは、答えを作るために AI
+                の会社（Anthropic）に送ります（
+                <Link href="/privacy#ai-chat" className={linkClass}>
+                  プライバシーポリシー
+                </Link>
+                ）。
+              </li>
+            </ul>
+
+            {exchanges.length > 0 && (
+              <ol aria-label="これまでの質問と答え" className="space-y-5">
+                {exchanges.map((item) => (
+                  <li key={item.id} className="space-y-3">
+                    <div className="ml-auto max-w-[90%] rounded-2xl bg-surface-muted px-4 py-3">
+                      <p className="text-xs font-bold text-ink-muted">
+                        あなたの質問
+                      </p>
+                      <p className="whitespace-pre-wrap leading-relaxed">
+                        {item.question}
+                      </p>
+                    </div>
+                    <ChatAnswer
+                      answer={item.answer}
+                      sources={item.sources}
+                      status={item.status}
+                      failure={item.failure}
+                    />
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            {/* 読み上げで伝わるように、知らせる場所は最初から置いておき、中身だけを入れ替える。 */}
+            <output className="block text-sm text-ink-muted empty:hidden">
+              {statusText}
+            </output>
+            <div
+              role="alert"
+              className="rounded-xl border border-danger px-3 py-2 text-sm text-danger empty:hidden"
+            >
+              {alertText}
+            </div>
+
+            <form
+              // JavaScript が動かないまま送られても、質問が URL に載らないよう POST にする
+              // （API は JSON でないものを断る）。送るボタンは、動くまで押せない。
+              method="post"
+              action={CHAT_ENDPOINT}
+              noValidate
+              onSubmit={handleSubmit}
+              aria-busy={pending}
+              className="space-y-3"
+            >
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-bold text-ink-muted">
+                  質問の例（押すと欄に入ります）
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {EXAMPLE_QUESTIONS.map((example) => (
+                    <button
+                      key={example}
+                      type="button"
+                      disabled={!ready}
+                      onClick={() => fillExample(example)}
+                      className="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-surface px-4 py-1.5 text-sm text-primary disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {example}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
+              <div className="space-y-1">
+                <label htmlFor={questionId} className="block font-bold">
+                  質問
+                </label>
+                <p id={hintId} className="text-sm text-ink-muted">
+                  {MAX_CHAT_QUESTION_LENGTH}文字まで。Ctrl（Mac は Command）と
+                  Enter でも送れます。前の質問と答えも、
+                  {MAX_CHAT_HISTORY_EXCHANGES}つまで一緒に送ります。
+                </p>
+                <textarea
+                  ref={textareaRef}
+                  id={questionId}
+                  name="question"
+                  rows={3}
+                  value={question}
+                  onChange={(event) => setQuestion(event.target.value)}
+                  onKeyDown={handleKeyDown}
+                  maxLength={MAX_CHAT_QUESTION_LENGTH}
+                  disabled={!ready}
+                  aria-invalid={fieldError ? true : undefined}
+                  aria-describedby={describedBy}
+                  className="w-full rounded-xl border border-line-strong bg-surface px-3 py-2 aria-[invalid=true]:border-danger disabled:cursor-not-allowed disabled:opacity-60"
+                />
+                <p id={errorId} className="text-sm text-danger empty:hidden">
+                  {fieldError}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  disabled={!ready || pending}
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-transparent bg-brand-gradient px-5 py-2 font-bold text-primary-ink disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Send aria-hidden="true" className="size-4" />
+                  {pending ? "答えを作っています…" : "質問する"}
+                </button>
+                {pending && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      abortRef.current?.abort();
+                      textareaRef.current?.focus();
+                    }}
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line-strong bg-surface px-5 py-2 font-bold text-primary"
+                  >
+                    <Square aria-hidden="true" className="size-4" />
+                    止める
+                  </button>
+                )}
+                {!pending && exchanges.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={startNewConversation}
+                    className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line-strong bg-surface px-5 py-2 font-bold text-primary"
+                  >
+                    <MessageCirclePlus aria-hidden="true" className="size-4" />
+                    新しい会話にする
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>
+      </dialog>
     </section>
   );
 }

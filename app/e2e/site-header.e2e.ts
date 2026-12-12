@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./support/fixtures.ts";
 import { waitForHydration } from "./support/page-checks.ts";
 
-// ヘッダーの案内。スマホの幅では「メニュー」のボタンで開閉し、PC の幅では並べて出す。
+// ヘッダーの案内。スマホの幅ではメニューのボタン（アイコンだけ）で開閉し、PC の幅では並べて出す。
 
 const NAV_LABELS = [
   "定例会",
@@ -119,6 +119,37 @@ test.describe("スマホの幅", () => {
       expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(width);
       // 押しやすい大きさ（44px 以上）にしてある。
       expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+      const scrollWidth = await page.evaluate(
+        () => document.documentElement.scrollWidth
+      );
+      expect(scrollWidth).toBeLessThanOrEqual(width);
+    });
+  }
+
+  // 解説のある議案のページでは、サイト名とボタンの間に「くわしく」のスイッチが入る。
+  for (const width of [320, 390]) {
+    test(`幅 ${width} の解説のあるページで、サイト名・スイッチ・ボタンが1行に並ぶ`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto("/sessions/2026-11-regular/bills/governor-1");
+      const banner = page.getByRole("banner");
+      const home = banner.getByRole("link").first();
+      const label = banner.getByText("くわしく", { exact: true });
+      const boxes = await Promise.all([
+        home.boundingBox(),
+        label.boundingBox(),
+        menuButton(page).boundingBox(),
+      ]);
+      const [homeBox, labelBox, buttonBox] = boxes;
+      if (!homeBox || !labelBox || !buttonBox) {
+        throw new Error("ヘッダーの部品の位置を取れませんでした。");
+      }
+      expect(labelBox.x).toBeGreaterThan(homeBox.x + homeBox.width);
+      expect(buttonBox.x).toBeGreaterThan(labelBox.x + labelBox.width);
+      expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(width);
+      // 1行に並んでいる（縦の位置が重なっている）。
+      expect(Math.abs(labelBox.y - homeBox.y)).toBeLessThan(homeBox.height);
       const scrollWidth = await page.evaluate(
         () => document.documentElement.scrollWidth
       );

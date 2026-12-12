@@ -41,7 +41,7 @@
 | `auth.ts` | Better Auth の設定。ログインできるのは管理者だけ |
 | `env.ts` | サーバーで読む環境変数の宣言（名前だけ。値は `.env` と Worker の secret） |
 | `src/features/<feature>/` | 機能ごとのコード（下の表） |
-| `src/components/` | 複数の feature で使う部品。`layout/`（ヘッダー・フッター）と `ui/`（ボタンなどの汎用の部品）。ヘッダーの案内は `layout/site-header.tsx` の `NAV_ITEMS`。スマホとタブレットの幅では「メニュー」のボタン（`<details>`。画面の JavaScript が動く前でも開く）で開閉し、幅 lg 以上では並べて出す。開いた案内は、本文に重ねて出す（本文を下に押し出さない。2026-12-11 に運営者が決めた）。外を押す・Tab で外へ出る・Esc・案内を選ぶ、で閉じる。通しのテストは `e2e/site-header.e2e.ts` |
+| `src/components/` | 複数の feature で使う部品。`layout/`（ヘッダー・フッター）と `ui/`（ボタンなどの汎用の部品）。ヘッダーの案内は `layout/site-header.tsx` の `NAV_ITEMS`。スマホとタブレットの幅では、アイコンだけのメニューのボタン（`<details>`。名前の「メニュー」は読み上げにだけ出す。画面の JavaScript が動く前でも開く）で開閉し、幅 lg 以上では並べて出す。サイト名の前のロゴのマークは出さない（解説の「くわしく」のスイッチを置く場所を空けるため。2026-12-12 に運営者が決めた。マークはファビコンとフッターに残す）。開いた案内は、本文に重ねて出す（本文を下に押し出さない。2026-12-11 に運営者が決めた）。外を押す・Tab で外へ出る・Esc・案内を選ぶ、で閉じる。通しのテストは `e2e/site-header.e2e.ts` |
 | `src/lib/` | 共通の定数と型（`site.ts`、`database.ts`、`cloudflare-account.ts`） |
 | `src/styles/` | `globals.css`（カラートークン） |
 | `public/` | そのまま配信するファイル。ロゴのマーク（`logo-mark.svg`）、`apple-touch-icon.png`、共有用の画像（`ogp.png`）、配信しているフォントのライセンス（`licenses/`） |
@@ -426,7 +426,7 @@ pnpm test
 - **公開の決まり:** 「公開する」は、確かめる項目（`shared/data/publish-checklist.ts`。`docs/shinshu/publish-checklist.md` の一覧と同じ文にする。食い違うとテストが失敗する）のすべてにチェックしないと押せない。サーバーでも、すべての項目の印が送られたかを確かめる。チェックの状態は保存しない。確かめた版（`revision`）より後に保存されていたら公開せず、知らせる（確かめていない内容を公開しないため）。自動で公開する仕組みを作らない
 - **公開の履歴:** 公開・公開中の解説の更新・非公開に戻すたびに、だれが・いつ・どの内容を公開したかを `bill_explanation_publish_events` に1行足す。書き換えない
 - **作り手:** `origin` に、人が書いた（`human`）か、AI の下書きをもとにした（`ai_draft`）かを持つ。公開ページの解説の終わりに、出典の一覧と一緒に出す
-- **ふつう／くわしくの切り替え:** 公開ページでは、両方の段階をサーバーで描き、ラジオボタンと CSS（`has-[:checked]`）で見せ分ける。Cookie やクエリでサーバーの出力を変えない（キャッシュしたページでも切り替えられるようにするため）。画面の JavaScript がなくても切り替えられる
+- **ふつう／くわしくの切り替え:** 本家と同じく、ヘッダーに置いた「くわしく」のスイッチ（`client/components/explanation-level-switch.tsx`。`role="switch"` のチェックボックス）で切り替える（2026-12-12 に運営者が決めた）。公開ページでは、両方の段階をサーバーで描き、CSS（`html:has(#explanation-detailed:checked)`）で見せ分ける。スイッチは、解説の見出し（`#bill-explanation-heading`）があるページでだけ出す（これも CSS の `:has()`）。Cookie やクエリでサーバーの出力を変えない（キャッシュしたページでも切り替えられるようにするため）。画面の JavaScript がなくても切り替えられる。ヘッダーはページを移っても描き直されないので、選んだ状態は、読み込み直すまでほかの議案のページでも続く
 - **Markdown:** 本文は Markdown で書き、サーバーで `mdast-util-from-markdown`（GFM の表だけを足す）で読み、決まった形の木（`shared/utils/explanation-markdown.ts`）にしてから React で描く。HTML はそのまま出さず文字として出す。`dangerouslySetInnerHTML` を使わない。リンクは `shared/utils/safe-href.ts` が許すもの（`https:`・`http:`・`mailto:`・サイトの中のパス・`#`）だけをリンクにする。画像は代わりの文字だけを出す
 - **プレビュー:** `/preview/bills/<トークン>` で、公開していない議案と解説を、公開ページと同じ形で見せる。トークンは推測できない値（32バイトの乱数）で、管理画面から作り直す（前の URL は使えなくなる）・消すことができる。期限はない。ページは `revalidate = 0` で、`middleware/02.preview-headers.ts` が `Cache-Control: private, no-store`・`X-Robots-Tag: noindex, nofollow`・`Referrer-Policy: no-referrer` を付ける。URL を知っている人はログインせずに見られるので、人に渡すときは気をつける
 - **AI の下書き（#34、`app/src/features/ai-drafts/`）:** 解説の管理画面から起動し、Workflow（`workflows/generate-explanation-draft.ts`）で、Claude Sonnet 5.5（`AI_DRAFT_MODEL`）が「ふつう」と「くわしく」の両方の下書きと、出典との対応（`claims`：記述・出典の番号・出典から抜き出した箇所）・出典で確かめられなかったこと（`gaps`）を作る。プロンプトは `shared/data/explanation-draft-prompt.ts`
@@ -474,7 +474,7 @@ pnpm test
 - **上限**（`shared/utils/chat-settings.ts`。超えたら 429 と決まった文）: 質問500文字、それまでのやりとりは3往復・答え1つ1500文字・全体6000文字、リクエスト32KB。人ごと（セッションの Cookie）に1時間10回・24時間に30回、サイト全体で1分20回・1日（日本時間）1000回・1日の費用の目安 $1。数えるのは `chat_requests` の行（`shared/utils/decide-chat-intake.ts`）。Cookie を送らない人は人ごとの上限をすり抜けるが、サイト全体の上限は効く
 - **Cookie:** `chat_session`（HttpOnly・Secure・SameSite=Strict・`Path=/api/chat`・24時間）。`/api/chat` の応答だけが付ける。公開ページの応答には付けない
 - **受け取り**（`server/services/chat-endpoint.ts`）: `Origin` がこのサイトと同じで、`Content-Type: application/json` のものだけ（ほかは 403・415）。32KB より大きいものは読まない。ページのパスが、いま公開していて解説も公開している議案のときだけ答える。答えは NDJSON で流す（`Cache-Control: no-store`）。答えを流し終えたあとの記録は `c.executionCtx.waitUntil` で続ける（Void は Cloudflare の ExecutionContext を Hono に渡している。Void のドキュメントには書かれていないので、`node_modules/void/dist/runtime/routing/index.mjs` で確かめた）
-- **画面**（`client/components/bill-chat-section.tsx`）: 議案の公開ページの、解説の下。キーがないとき（`checkAiAvailability`）とプレビューでは出さない。送る前に、保存すること・運営者が読むことがあること・公開しないこと・個人の情報を書かないこと・AI はまちがえることがあることを出す。会話はブラウザのメモリにだけ持つ（「新しい会話にする」で空にする）。答えは文字として描き（`dangerouslySetInnerHTML` を使わない）、[出典N] だけをリンクにする。画面の JavaScript が動き出すまで送信のボタンを押せない
+- **画面**（`client/components/bill-chat-section.tsx`）: 議案の公開ページの、解説の下に欄（見出しと「AI に質問する」のボタン）を置き、本家と同じく、画面の下にもいつも押せる「わからないことを AI に質問する」のボタンを浮かせる（2026-12-12 に運営者が決めた）。どちらも、会話を画面に重ねて開くダイアログ（`<dialog>` の `showModal`）を開く。閉じても会話は消えない。ボタンは画面の JavaScript が動いてから出す。キーがないとき（`checkAiAvailability`）とプレビューでは出さない。送る前に、保存すること・運営者が読むことがあること・公開しないこと・個人の情報を書かないこと・AI はまちがえることがあることを出す。会話はブラウザのメモリにだけ持つ（「新しい会話にする」で空にする）。答えは文字として描き（`dangerouslySetInnerHTML` を使わない）、[出典N] だけをリンクにする。画面の JavaScript が動き出すまで送信のボタンを押せない
 - **管理画面**（`/admin/chats`・`/admin/chats/[conversationId]`）: 会話の一覧（議案と日付で絞る）と、1つの会話のやりとり。本文は文字のまま出し（`whitespace-pre-wrap`）、URL らしい文字もリンクにしない。読んだことは記録しない。会話は確認の画面をはさんで消せ、消したことは `audit_logs` に残す（`chat_conversation_deleted`、対象は議案、名前は議案と会話の始まった日時だけ）。使った量（回数・断った数・トークン数・費用の目安）は「AI の下書き」（`/admin/ai-drafts`）に出す
 - **評価:** `pnpm ai:eval --suite chat-answer`（上の「AI の評価」）
 
@@ -529,7 +529,7 @@ pnpm test
   - **角丸:** ページの頭のカード（件名・会期の名前）は `rounded-3xl`、節のカードは `rounded-2xl`、一覧の小さいカードは `rounded-xl`。ボタン・テーマ・絞り込みの札・検索の欄は `rounded-full`。議案の状況の札は `rounded-md`
   - **議案のカード:** 押して議案に移るカード（注目の議案・検索の結果の `BillCard`、議案の一覧の `BillListRow`、会期の一覧の `SessionList`）は、白い面に濃い枠（`border-ink`。会期の一覧は枠なし）を付け、見出しのリンクに `link-stretched` を付けてカードの全体を押せるようにする。カードの中のほかのリンク（テーマの札など）には `relative z-10` を付ける。リンクは1つのままにする（入れ子のリンクを作らない）
   - **節:** 見出し（h2）は地の上に置き、中身を白いカードに入れる（議案のページ）。トップの欄の見出しは `text-xl sm:text-2xl`、ページの h1 は `text-2xl sm:text-title`
-  - **ヘッダー:** 角丸の白いカードを、画面の上に残す（`position: sticky`。画面の高さが 30rem 以上のときだけ）。ページ内のリンクで移った先が隠れないよう、`globals.css` で `scroll-padding-top` を付けている。ヘッダーの高さを変えたら合わせる。案内を並べるのは幅 lg 以上で、それより狭いと「メニュー」のボタンにする
+  - **ヘッダー:** 角丸の白いカードを、画面の上に残す（`position: sticky`。画面の高さが 30rem 以上のときだけ）。ページ内のリンクで移った先が隠れないよう、`globals.css` で `scroll-padding-top` を付けている。ヘッダーの高さを変えたら合わせる。1行に、サイト名・解説の「くわしく」のスイッチ（解説のあるページだけ）・案内を並べる。案内を並べるのは幅 lg 以上で、それより狭いとアイコンだけのメニューのボタンにする。幅 320 でも1行に収まるよう、狭い幅ではサイト名とスイッチの文字を小さくしている（`e2e/site-header.e2e.ts`）
   - 色を足すときは、文字と地のコントラストを WCAG 2.1 AA（4.5:1。大きい文字と、入力欄の枠などは 3:1）で確かめる。いまのトークンの組み合わせはすべて満たしている（`text-ink-muted` は、どの地の上でも 6:1 以上）
 - DB のテーブルと列は `snake_case`。例外は Better Auth のテーブル（`user`・`session`・`account`・`verification`）で、Better Auth が決めた列名（camelCase）のまま使う
 
