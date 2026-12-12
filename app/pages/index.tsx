@@ -262,14 +262,12 @@ export default function HomePage({
   return (
     <div className="space-y-14">
       {/*
-       * サイトの名前と説明、検索の入口。AI チャット（#36）を足すときは、
-       * この欄の検索の近くに入口を置く。
+       * サイトの説明と、検索の入口。サイトの名前はヘッダーに出ているので、
+       * h1 は読み上げにだけ出す（2026-12-12 に運営者が決めた）。
        */}
       <section className="space-y-5">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold sm:text-3xl">{SITE_NAME}</h1>
-          <p className="leading-relaxed text-ink-muted">{SITE_DESCRIPTION}</p>
-        </div>
+        <h1 className="sr-only">{SITE_NAME}</h1>
+        <p className="leading-relaxed text-ink-muted">{SITE_DESCRIPTION}</p>
         <div className="space-y-4 rounded-2xl bg-surface p-5 sm:p-6">
           <SearchForm />
           <p>
