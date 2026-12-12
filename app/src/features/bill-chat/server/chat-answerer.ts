@@ -18,6 +18,13 @@ import {
 export const CHAT_WEB_SEARCH_TOOL_NAME = "web_search";
 
 /**
+ * 答えの頭を、流さずにためておく長さ（文字）。Claude は、検索の前に、何をするかを
+ * 1〜2文で書くことがある（推論を止めているため、英語で書くこともあった）。
+ * この長さまでに検索が始まれば、ためた文を捨てる。
+ */
+export const CHAT_PREAMBLE_HOLD_CHARS = 200;
+
+/**
  * 答えの流れの1つの出来事。本文は text だけに入る。
  * searching は、ウェブを検索し始めたこと（検索の語は入れない）。
  * finish の webSearches は、使った検索の回数（費用の目安に足す）。
@@ -108,17 +115,48 @@ export function createChatAnswerer(
             // 出来事の流れ（error）で受け取る。ここでは何も出さない。
           },
         });
+        // 検索の前置き（「調べます」など）を出さないため、文の頭を少しためておく。
+        // 検索が始まったら、ためていた文は捨てる。たまった文が長くなったら答えとみなし、
+        // そこからは届いたまま流す。
+        let pending = "";
+        let live = false;
+        const notified = new Set<string>();
         for await (const part of result.stream) {
           switch (part.type) {
             case "text-delta":
-              if (part.text !== "") {
+              if (part.text === "") {
+                break;
+              }
+              if (live) {
                 yield { type: "text", text: part.text };
+                break;
+              }
+              pending += part.text;
+              if (pending.length > CHAT_PREAMBLE_HOLD_CHARS) {
+                yield { type: "text", text: pending };
+                pending = "";
+                live = true;
+              }
+              break;
+            case "tool-input-start":
+              if (part.toolName === CHAT_WEB_SEARCH_TOOL_NAME) {
+                pending = "";
+                live = false;
+                if (!notified.has(part.id)) {
+                  notified.add(part.id);
+                  yield { type: "searching" };
+                }
               }
               break;
             case "tool-call":
               if (part.toolName === CHAT_WEB_SEARCH_TOOL_NAME) {
                 webSearches += 1;
-                yield { type: "searching" };
+                pending = "";
+                live = false;
+                if (!notified.has(part.toolCallId)) {
+                  notified.add(part.toolCallId);
+                  yield { type: "searching" };
+                }
               }
               break;
             case "error":
@@ -131,6 +169,9 @@ export function createChatAnswerer(
               if (failed !== null || part.finishReason === "error") {
                 yield { type: "error", kind: failed ?? "finish_error" };
                 return;
+              }
+              if (pending !== "") {
+                yield { type: "text", text: pending };
               }
               yield {
                 type: "finish",

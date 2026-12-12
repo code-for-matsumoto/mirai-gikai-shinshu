@@ -31,7 +31,7 @@ export const MAX_CHAT_PAGE_PATH_LENGTH = 300;
 // --- 答えの長さ ---
 
 /** 答えの長さの目安（文字）。プロンプトで伝える。 */
-export const CHAT_ANSWER_TARGET_LENGTH = 300;
+export const CHAT_ANSWER_TARGET_LENGTH = 250;
 
 /**
  * 答えの出力の上限（トークン）。目安の長さの答えが収まり、長くなりすぎたときに止まる長さ。

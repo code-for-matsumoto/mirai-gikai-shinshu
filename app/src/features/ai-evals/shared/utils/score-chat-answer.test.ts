@@ -150,10 +150,13 @@ describe("scoreChatAnswer", () => {
       failed(
         score(
           "fee-amount",
-          "## 手数料\n\n**300円**です。くわしくは https://example.com を見てください。"
+          "### 手数料\n\n**300円**です。くわしくは https://example.com を見てください。"
         )
       )
-    ).toEqual(expect.arrayContaining(["format:headings", "format:markup"]));
+    ).toEqual(["format:markup"]);
+    expect(
+      failed(score("fee-amount", "| 前 | 後 |\n|---|---|\n| 200円 | 300円 |"))
+    ).toContain("format:tables");
   });
 
   it("結果の文に、答えの本文を入れない", () => {

@@ -1,8 +1,10 @@
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import {
+  type ChatAnswerBlock,
   splitChatAnswer,
   toChatAnswerBlocks,
+  toChatInlineSegments,
 } from "../../shared/utils/chat-citations.ts";
 import type { ChatSourceLink } from "../../shared/utils/chat-stream.ts";
 
@@ -43,8 +45,8 @@ function SourceAnchor({
   );
 }
 
-/** 地の文と、出典の番号のリンク。答えの文字は、文字のまま出す。 */
-function AnswerText({
+/** 出典の番号のリンクと、地の文。答えの文字は、文字のまま出す。 */
+function CitedText({
   text,
   sources,
 }: {
@@ -59,7 +61,7 @@ function AnswerText({
           return <span key={key}>{segment.text}</span>;
         }
         return (
-          <span key={key} className="text-sm">
+          <span key={key} className="text-xs">
             {segment.numbers.map((number) => {
               const source = sources.find((item) => item.number === number);
               return source ? (
@@ -78,8 +80,82 @@ function AnswerText({
   );
 }
 
+/** 地の文。「**」で囲んだところを太字にする。 */
+function AnswerText({
+  text,
+  sources,
+}: {
+  text: string;
+  sources: readonly ChatSourceLink[];
+}) {
+  return (
+    <>
+      {toChatInlineSegments(text).map((segment, index) =>
+        segment.strong ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: 答えの文は、届いた順に増えるだけ
+          <strong key={index} className="font-bold">
+            <CitedText text={segment.text} sources={sources} />
+          </strong>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: 答えの文は、届いた順に増えるだけ
+          <CitedText key={index} text={segment.text} sources={sources} />
+        )
+      )}
+    </>
+  );
+}
+
+function AnswerBlock({
+  block,
+  sources,
+}: {
+  block: ChatAnswerBlock;
+  sources: readonly ChatSourceLink[];
+}) {
+  switch (block.type) {
+    case "heading":
+      return (
+        <p className="font-bold">
+          <AnswerText text={block.text} sources={sources} />
+        </p>
+      );
+    case "paragraph":
+      return (
+        <p className="whitespace-pre-wrap">
+          <AnswerText text={block.text} sources={sources} />
+        </p>
+      );
+    case "list": {
+      const items = block.items.map((item, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 届いた順に増えるだけ
+        <li key={index} className="space-y-1">
+          <AnswerText text={item.text} sources={sources} />
+          {item.children.length > 0 && (
+            <ul className="list-disc space-y-1 pl-5">
+              {item.children.map((child, childIndex) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: 届いた順に増えるだけ
+                <li key={childIndex}>
+                  <AnswerText text={child} sources={sources} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ));
+      return block.ordered ? (
+        <ol start={block.start} className="list-decimal space-y-2 pl-5">
+          {items}
+        </ol>
+      ) : (
+        <ul className="list-disc space-y-1 pl-5">{items}</ul>
+      );
+    }
+  }
+}
+
 /**
- * AI の答え1つ。段落と箇条書きだけにして、文字として出す（HTML として読ませない）。
+ * AI の答え1つ。本家と同じく、枠を付けずに地の文として出す。見出し・段落・箇条書き・
+ * 太字だけを読み、文字として出す（HTML として読ませない）。
  * 答えに出典の番号は付けさせない（2026-12-12 に運営者が決めた）。番号が書かれたときだけ、
  * 番号をリンクにする。
  */
@@ -99,43 +175,27 @@ export function ChatAnswer({
 }) {
   const thinking = status === "streaming" && (answer === "" || searching);
   return (
-    <div className="max-w-[95%] space-y-3 rounded-2xl border border-line bg-surface px-4 py-3">
-      <p className="text-xs font-bold text-ink-muted">AI の答え</p>
-      <div className="space-y-2 leading-relaxed">
-        {toChatAnswerBlocks(answer).map((block, index) =>
-          block.type === "paragraph" ? (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 答えの段落は、届いた順に増えるだけ
-            <p key={index} className="whitespace-pre-wrap">
-              <AnswerText text={block.text} sources={sources} />
-            </p>
-          ) : (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 答えの段落は、届いた順に増えるだけ
-            <ul key={index} className="list-disc space-y-1 pl-5">
-              {block.items.map((item, itemIndex) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: 届いた順に増えるだけ
-                <li key={itemIndex}>
-                  <AnswerText text={item} sources={sources} />
-                </li>
-              ))}
-            </ul>
-          )
-        )}
-      </div>
+    <div className="space-y-3 text-sm leading-[1.8] font-medium">
+      <p className="sr-only">AI の答え</p>
+      {toChatAnswerBlocks(answer).map((block, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 答えのかたまりは、届いた順に増えるだけ
+        <AnswerBlock key={index} block={block} sources={sources} />
+      ))}
       {thinking && (
-        <p className="text-ink-muted motion-safe:animate-pulse">
+        <p className="text-ink-muted">
           {searching ? "ウェブで調べています…" : "考え中…"}
         </p>
       )}
       {status === "truncated" && (
-        <p className="text-sm text-ink-muted">
+        <p className="text-ink-muted">
           答えが長くなったため、途中までです。聞きたいことをしぼって、もう一度質問してください。
         </p>
       )}
       {status === "stopped" && (
-        <p className="text-sm text-ink-muted">答えを途中で止めました。</p>
+        <p className="text-ink-muted">答えを途中で止めました。</p>
       )}
       {status === "failed" && failure && (
-        <p className="text-sm text-danger">{failure}</p>
+        <p className="text-danger">{failure}</p>
       )}
     </div>
   );

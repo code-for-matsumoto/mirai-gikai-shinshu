@@ -1,7 +1,11 @@
 import { simulateReadableStream } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AiGatewayConfig } from "#src/features/ai/server/ai-gateway-settings.ts";
-import { type ChatAnswerEvent, createChatAnswerer } from "./chat-answerer.ts";
+import {
+  CHAT_PREAMBLE_HOLD_CHARS,
+  type ChatAnswerEvent,
+  createChatAnswerer,
+} from "./chat-answerer.ts";
 
 /*
  * 答え手を、外に出るリクエストを差し替えて確かめる（LLM は呼ばない）。
@@ -30,68 +34,96 @@ function sse(events: SseEvent[]): string {
 
 type SseEvent = { event: string; data: unknown };
 
-/** ウェブ検索を1回使い、結果を受け取った、の2つの区画（index 0 と 1）。 */
-const WEB_SEARCH_BLOCKS: SseEvent[] = [
-  {
-    event: "content_block_start",
-    data: {
-      type: "content_block_start",
-      index: 0,
-      content_block: {
-        type: "server_tool_use",
-        id: "srvtoolu_1",
-        name: "web_search",
-        input: {},
+/** ウェブ検索を1回使い、結果を受け取った、の2つの区画（index は start と start + 1）。 */
+function webSearchBlocks(start: number): SseEvent[] {
+  return [
+    {
+      event: "content_block_start",
+      data: {
+        type: "content_block_start",
+        index: start,
+        content_block: {
+          type: "server_tool_use",
+          id: "srvtoolu_1",
+          name: "web_search",
+          input: {},
+        },
       },
     },
-  },
-  {
-    event: "content_block_delta",
-    data: {
-      type: "content_block_delta",
-      index: 0,
-      delta: {
-        type: "input_json_delta",
-        partial_json: '{"query":"検索の語の目印"}',
+    {
+      event: "content_block_delta",
+      data: {
+        type: "content_block_delta",
+        index: start,
+        delta: {
+          type: "input_json_delta",
+          partial_json: '{"query":"検索の語の目印"}',
+        },
       },
     },
-  },
-  {
-    event: "content_block_stop",
-    data: { type: "content_block_stop", index: 0 },
-  },
-  {
-    event: "content_block_start",
-    data: {
-      type: "content_block_start",
-      index: 1,
-      content_block: {
-        type: "web_search_tool_result",
-        tool_use_id: "srvtoolu_1",
-        content: [
-          {
-            type: "web_search_result",
-            url: "https://example.com/result",
-            title: "検索の結果の目印",
-            encrypted_content: "encrypted",
-            page_age: null,
-          },
-        ],
+    {
+      event: "content_block_stop",
+      data: { type: "content_block_stop", index: start },
+    },
+    {
+      event: "content_block_start",
+      data: {
+        type: "content_block_start",
+        index: start + 1,
+        content_block: {
+          type: "web_search_tool_result",
+          tool_use_id: "srvtoolu_1",
+          content: [
+            {
+              type: "web_search_result",
+              url: "https://example.com/result",
+              title: "検索の結果の目印",
+              encrypted_content: "encrypted",
+              page_age: null,
+            },
+          ],
+        },
       },
     },
-  },
-  {
-    event: "content_block_stop",
-    data: { type: "content_block_stop", index: 1 },
-  },
-];
+    {
+      event: "content_block_stop",
+      data: { type: "content_block_stop", index: start + 1 },
+    },
+  ];
+}
+
+/** 文の区画1つ。 */
+function textBlock(index: number, texts: string[]): SseEvent[] {
+  return [
+    {
+      event: "content_block_start",
+      data: {
+        type: "content_block_start",
+        index,
+        content_block: { type: "text", text: "" },
+      },
+    },
+    ...texts.map((text) => ({
+      event: "content_block_delta",
+      data: {
+        type: "content_block_delta",
+        index,
+        delta: { type: "text_delta", text },
+      },
+    })),
+    {
+      event: "content_block_stop",
+      data: { type: "content_block_stop", index },
+    },
+  ];
+}
 
 function anthropicStream(
   texts: string[],
   stopReason: string,
-  before: SseEvent[] = []
+  before: SseEvent[] = [],
+  index = 0
 ): string {
-  const index = before.length === 0 ? 0 : 2;
   return sse([
     {
       event: "message_start",
@@ -187,9 +219,9 @@ describe("createChatAnswerer", () => {
     const events = await collect(
       answerer.answer(PROMPT, new AbortController().signal)
     );
+    // 短い答えは、検索の前置きでないと分かるまでためてから、まとめて返す。
     expect(events.filter((event) => event.type === "text")).toEqual([
-      { type: "text", text: "答えの" },
-      { type: "text", text: "目印" },
+      { type: "text", text: "答えの目印" },
     ]);
     expect(events.at(-1)).toMatchObject({
       type: "finish",
@@ -220,7 +252,18 @@ describe("createChatAnswerer", () => {
   it("ウェブ検索を使うと、searching を知らせ、使った回数を返す", async () => {
     const { fetch } = fetchReturning(() =>
       streamResponse(
-        anthropicStream(["調べた答えの目印"], "end_turn", WEB_SEARCH_BLOCKS)
+        anthropicStream(
+          ["調べた答えの目印"],
+          "end_turn",
+          [
+            ...textBlock(0, [
+              "This question needs a search, ",
+              "so I'll search.",
+            ]),
+            ...webSearchBlocks(1),
+          ],
+          3
+        )
       )
     );
     const events = await collect(
@@ -236,9 +279,29 @@ describe("createChatAnswerer", () => {
       { type: "text", text: "調べた答えの目印" },
     ]);
     expect(events.at(-1)).toMatchObject({ type: "finish", webSearches: 1 });
+    // 検索の前に書いた前置きは捨てる。
+    expect(JSON.stringify(events)).not.toContain("I'll search");
     // 検索の語や結果を、出来事に入れない。
     expect(JSON.stringify(events)).not.toContain("検索の語の目印");
     expect(JSON.stringify(events)).not.toContain("example.com");
+  });
+
+  it("ためておく長さを超えた答えは、そこから届いたまま流す", async () => {
+    const head = "あ".repeat(CHAT_PREAMBLE_HOLD_CHARS + 1);
+    const { fetch } = fetchReturning(() =>
+      streamResponse(anthropicStream([head, "続き1", "続き2"], "end_turn"))
+    );
+    const events = await collect(
+      createChatAnswerer(CONFIG, { fetch }).answer(
+        PROMPT,
+        new AbortController().signal
+      )
+    );
+    expect(events.filter((event) => event.type === "text")).toEqual([
+      { type: "text", text: head },
+      { type: "text", text: "続き1" },
+      { type: "text", text: "続き2" },
+    ]);
   });
 
   it("長さの上限で止まったら truncated", async () => {
