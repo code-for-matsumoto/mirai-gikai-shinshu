@@ -21,7 +21,11 @@ export function ExplanationLevelSwitch() {
         id={EXPLANATION_DETAILED_SWITCH_ID}
         className="peer sr-only"
       />
-      くわしく
+      {/* 本家と同じく、幅の広い画面では長い名前にする。 */}
+      <span>
+        <span className="hidden lg:inline">解説をもっと</span>
+        <span>くわしく</span>
+      </span>
       {/* スイッチの見た目。状態は input が読み上げに伝えるので、ここは読み上げない。 */}
       <span
         aria-hidden="true"

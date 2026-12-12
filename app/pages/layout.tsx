@@ -22,7 +22,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <SkipLink />
       <SiteHeader />
       {/* site-chat-offset: 幅の広い画面で AI チャットの欄があるとき、右を空けて左に寄せる（globals.css）。 */}
-      <div className="site-chat-offset mx-auto flex w-full max-w-3xl flex-1 flex-col bg-canvas lg:mt-3 lg:rounded-t-3xl lg:shadow-lg">
+      <div className="site-chat-offset mx-auto flex w-full max-w-3xl flex-1 flex-col bg-canvas lg:mt-4 lg:shadow-lg">
         {/* tabIndex={-1} は、スキップリンクで移ったときにフォーカスを受けるため。 */}
         <main
           id={MAIN_CONTENT_ID}
@@ -31,8 +31,9 @@ export default function Layout({ children }: { children: ReactNode }) {
         >
           {children}
         </main>
+        {/* 本家と同じく、フッターも本文の列の中に置く。 */}
+        <SiteFooter />
       </div>
-      <SiteFooter />
       {/*
        * AI チャット。本家と同じく、公開ページの画面の下に入力欄を浮かせる（管理画面・
        * プレビュー・AI インタビューのページと、LLM のキーがないときは出さない）。

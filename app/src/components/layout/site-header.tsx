@@ -75,7 +75,7 @@ export function SiteHeader() {
        * スイッチを置く場所を空けるため、サイト名の前のロゴのマークは出さない（2026-12-12 に
        * 運営者が決めた。マークはファビコンとフッターに残す）。
        */}
-      <div className="relative mx-auto flex max-w-6xl items-center gap-1 rounded-2xl bg-surface px-3 py-2.5 shadow-sm min-[360px]:gap-2 min-[360px]:px-4 lg:min-h-16 lg:gap-4 lg:px-6">
+      <div className="relative mx-auto flex max-w-[1440px] items-center gap-1 rounded-2xl bg-surface px-3 py-2.5 shadow-sm min-[360px]:gap-2 min-[360px]:px-4 lg:min-h-16 lg:gap-4 lg:px-6">
         <Link
           href="/"
           className="mr-auto flex min-h-11 w-fit shrink-0 items-center whitespace-nowrap text-sm font-bold min-[400px]:text-lg"
@@ -100,7 +100,7 @@ export function SiteHeader() {
             onBlur={closeMenuOnFocusLeave}
           >
             {/* アイコンだけのボタン。名前（「メニュー」）は読み上げにだけ出す。 */}
-            <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-line-strong text-ink hover:bg-surface-muted [&::-webkit-details-marker]:hidden">
+            <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full text-ink hover:bg-surface-muted [&::-webkit-details-marker]:hidden">
               <Menu aria-hidden="true" className="size-5 group-open:hidden" />
               <X
                 aria-hidden="true"

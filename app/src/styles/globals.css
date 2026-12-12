@@ -132,32 +132,35 @@ html.fonts-pending body {
 
 /*
  * 幅の広い画面（lg 以上）では、本家と同じく、本文と AI チャットを2列に並べる。
- * チャットの欄（#site-chat-panel。site-chat.tsx）は画面の右に固定し、右端はヘッダーの
- * カード（max-w-6xl）の右端にそろえる。本文の列とフッターの中身は、チャットの欄の分だけ
- * 右を空け、左端をヘッダーのカードの左端にそろえる。欄がないページ（管理画面・プレビュー・
- * キーがないとき）は、これまでどおり真ん中の1列。
- * 幅の % は、本文の列では親の幅、固定した欄では画面の幅（スクロールバーを除く）なので、
- * どちらもヘッダーと同じ位置になる。
+ * 寸法は本家（web/ の main-layout.tsx・chat-window.tsx）に合わせてある。
+ * - 本文の列（.site-chat-offset）は幅 700px まで。右を 500px 空ける
+ * - チャットの欄（#site-chat-panel。site-chat.tsx）は幅 450px・高さ 70dvh で、画面の
+ *   右下に固定する
+ * - 幅 xl 以上では、2列を合わせた 1180px を画面の真ん中に置く（本文の左と、欄の右を
+ *   (100% - 1180px) / 2 にする）。それより狭いと、欄は右端から 1rem、本文は欄の左に寄せる
+ * 欄がないページ（管理画面・プレビュー・キーがないとき）は、これまでどおり真ん中の1列。
  */
-:root {
-  --site-chat-panel-width: 26rem;
-  --site-chat-gap: 1.5rem;
-}
-
 @media (min-width: 64rem) {
   #site-chat-panel {
-    right: max(0.75rem, calc((100% - 72rem) / 2));
+    right: 1rem;
   }
 
   html:has(#site-chat-panel) .site-chat-offset {
-    /* w-full のままだと幅が max-w-3xl に固定され、チャットの欄に重なるので、余りの幅にする。 */
+    /* w-full のままだと幅が固定され、チャットの欄に重なるので、余りの幅にする。 */
     width: auto;
-    margin-left: max(0.75rem, calc((100% - 72rem) / 2));
-    margin-right: calc(
-      max(0.75rem, calc((100% - 72rem) / 2)) +
-      var(--site-chat-panel-width) +
-      var(--site-chat-gap)
-    );
+    max-width: 700px;
+    margin-left: auto;
+    margin-right: 500px;
+  }
+}
+
+@media (min-width: 80rem) {
+  #site-chat-panel {
+    right: calc((100% - 1180px) / 2);
+  }
+
+  html:has(#site-chat-panel) .site-chat-offset {
+    margin-left: calc((100% - 1180px) / 2);
   }
 }
 

@@ -609,13 +609,14 @@ export function SiteChat() {
     </div>
   );
 
-  // 幅の広い画面では、本家と同じく、会話を右の欄に常に出す（本文とは別の補助の領域）。
+  // 幅の広い画面では、本家と同じく、会話を右下の欄に常に出す（本文とは別の補助の領域）。
+  // 幅 450px・高さ 70dvh は本家と同じ。右の位置は globals.css で決める。
   if (wide) {
     return (
       <section
         id={SITE_CHAT_PANEL_ID}
         aria-labelledby={dialogTitleId}
-        className="fixed top-24 bottom-4 z-30 flex w-(--site-chat-panel-width) flex-col overflow-hidden rounded-2xl bg-surface text-ink shadow-lg"
+        className="fixed bottom-4 z-30 flex h-[70dvh] w-[450px] flex-col overflow-hidden rounded-2xl bg-surface text-ink shadow-md"
       >
         {panel}
       </section>
