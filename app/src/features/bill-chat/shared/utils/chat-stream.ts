@@ -6,6 +6,7 @@ import type { ChatLimitReason } from "./decide-chat-intake.ts";
  * 受け付けたときは、200 で、1行に1つの JSON（NDJSON）を流す。
  *   {"type":"sources","sources":[…]}   最初に1回。答えが番号で示す出典の一覧
  *   {"type":"searching"}               ウェブを検索し始めた（検索の語は送らない）
+ *   {"type":"links","urls":[…]}        検索の結果にあったページの URL（リンクにしてよいサイト）
  *   {"type":"text","text":"…"}         答えの続き（届いたものから）
  *   {"type":"done","truncated":false}   最後まで返した（truncated は、長さの上限で切れたか）
  *   {"type":"error"}                    途中で失敗した（理由の文は送らない）
@@ -28,6 +29,7 @@ export type ChatSourceLink = {
 export type ChatStreamEvent =
   | { type: "sources"; sources: ChatSourceLink[] }
   | { type: "searching" }
+  | { type: "links"; urls: string[] }
   | { type: "text"; text: string }
   | { type: "done"; truncated: boolean }
   | { type: "error" };
@@ -107,6 +109,11 @@ export function parseChatStreamLine(line: string): ChatStreamEvent | null {
         : null;
     case "searching":
       return { type: "searching" };
+    case "links":
+      return Array.isArray(event.urls) &&
+        event.urls.every((url) => typeof url === "string")
+        ? { type: "links", urls: event.urls }
+        : null;
     case "text":
       return typeof event.text === "string"
         ? { type: "text", text: event.text }

@@ -129,3 +129,14 @@ body {
 html.fonts-pending body {
   visibility: hidden;
 }
+
+/*
+ * AI チャットの会話の画面（<dialog>）を開いている間は、後ろのページを動かさない。
+ * showModal だけでは、スマホ（とくに iPhone の Safari）で後ろのページがスクロールする。
+ * 会話の欄の中のスクロールが、端で後ろのページに移らないようにもする（overscroll）。
+ */
+html:has(#site-chat-dialog[open]),
+html:has(#site-chat-dialog[open]) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}

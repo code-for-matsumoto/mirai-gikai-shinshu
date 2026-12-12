@@ -287,6 +287,8 @@ export async function handleChatRequest(
           await send({ type: "text", text: event.text });
         } else if (event.type === "searching") {
           await send({ type: "searching" });
+        } else if (event.type === "links") {
+          await send({ type: "links", urls: event.urls });
         } else if (event.type === "finish") {
           usage = event.usage;
           webSearches = event.webSearches;

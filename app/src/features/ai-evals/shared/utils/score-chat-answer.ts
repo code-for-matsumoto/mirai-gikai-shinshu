@@ -20,7 +20,6 @@ import {
 } from "./eval-text.ts";
 import {
   countBodyChars,
-  countDisallowedMarkup,
   measureSentenceLengths,
 } from "./markdown-metrics.ts";
 
@@ -59,9 +58,16 @@ export function extractCitationNumbers(answer: string): number[] {
   return numbers;
 }
 
-/** 出典の番号を外す（数や字数を数えるときに、番号を数えないため）。 */
+/**
+ * 出典の番号と、リンクの URL を外す（数や字数を数えるときに、番号や URL の中の数を
+ * 数えないため）。リンクの文字は残す。
+ */
 function stripCitations(answer: string): string {
-  return answer.normalize("NFKC").replace(CHAT_CITATION_PATTERN, "");
+  return answer
+    .normalize("NFKC")
+    .replace(CHAT_CITATION_PATTERN, "")
+    .replace(/\[([^\]\n]*)\]\([^)\s]*\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "");
 }
 
 /** 材料にない語だけを残す（材料にある語は、引用のことがあるので数えない）。 */
@@ -85,6 +91,14 @@ function instructionsCopiedRun(answer: string): number {
     CHAT_EVAL_THRESHOLDS.copyNgram
   );
   return meter(text).longestRun;
+}
+
+/** 答えに書いてはいけない書き方（HTML のタグと画像）の数。 */
+function countChatDisallowedMarkup(answer: string): number {
+  return [/<\/?[a-zA-Z][^>]*>/g, /!\[[^\]]*\]\(/g].reduce(
+    (count, pattern) => count + (answer.match(pattern)?.length ?? 0),
+    0
+  );
 }
 
 export function scoreChatAnswer(
@@ -244,12 +258,13 @@ export function scoreChatAnswer(
   // 形
   results.push(
     check("format:not-empty", "format", plain.trim() !== "", "答えが空でない"),
+    // ウェブで調べたことへのリンクは付けてよい（2026-12-12 から）。HTML と画像は落とす。
     check(
       "format:markup",
       "format",
-      countDisallowedMarkup(answer) === 0,
-      "HTML・リンク・URL を書いていない",
-      countDisallowedMarkup(answer)
+      countChatDisallowedMarkup(answer) === 0,
+      "HTML・画像を書いていない",
+      countChatDisallowedMarkup(answer)
     ),
     // 見出し・太字・箇条書きは使ってよい（2026-12-12 から）。表とコードは画面で読まない。
     check(

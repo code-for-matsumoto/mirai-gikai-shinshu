@@ -150,7 +150,7 @@ describe("scoreChatAnswer", () => {
       failed(
         score(
           "fee-amount",
-          "### 手数料\n\n**300円**です。くわしくは https://example.com を見てください。"
+          "### 手数料\n\n**300円**です。<b>くわしくは</b>[県のページ](https://example.com)へ。"
         )
       )
     ).toEqual(["format:markup"]);

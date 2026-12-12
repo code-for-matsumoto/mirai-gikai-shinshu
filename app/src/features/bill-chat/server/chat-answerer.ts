@@ -27,12 +27,15 @@ export const CHAT_PREAMBLE_HOLD_CHARS = 200;
 /**
  * 答えの流れの1つの出来事。本文は text だけに入る。
  * searching は、ウェブを検索し始めたこと（検索の語は入れない）。
+ * links は、検索の結果にあったページの URL（画面は、この URL のサイトへのリンクだけを
+ * リンクにする）。
  * finish の webSearches は、使った検索の回数（費用の目安に足す）。
  * error の kind は、こちらで作るエラーの種類（プロバイダの文言や本文を入れない）。
  */
 export type ChatAnswerEvent =
   | { type: "text"; text: string }
   | { type: "searching" }
+  | { type: "links"; urls: string[] }
   | {
       type: "finish";
       truncated: boolean;
@@ -53,6 +56,47 @@ export type ChatAnswerer = {
     signal: AbortSignal
   ) => AsyncIterable<ChatAnswerEvent>;
 };
+
+/** 1回の答えで、画面に送る検索の結果の URL の数の上限。 */
+const MAX_CHAT_LINK_URLS = 30;
+
+/** 送ってよい URL か（http・https だけ。長すぎるものは送らない）。 */
+function isWebUrl(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 2000) {
+    return false;
+  }
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/** ウェブ検索のツールの結果（ページの一覧）から、URL を取り出す。 */
+export function searchResultUrls(output: unknown): string[] {
+  if (!Array.isArray(output)) {
+    return [];
+  }
+  return output.flatMap((item) =>
+    typeof item === "object" && item !== null && "url" in item
+      ? [(item as { url: unknown }).url].filter(isWebUrl)
+      : []
+  );
+}
+
+/** まだ送っていない URL だけを返し、送ったものとして覚える（上限まで）。 */
+function newWebUrls(urls: readonly unknown[], seen: Set<string>): string[] {
+  const fresh: string[] = [];
+  for (const url of urls) {
+    if (!isWebUrl(url) || seen.has(url) || seen.size >= MAX_CHAT_LINK_URLS) {
+      continue;
+    }
+    seen.add(url);
+    fresh.push(url);
+  }
+  return fresh;
+}
 
 /** エラーから、記録に残してよい種類を作る（名前と HTTP の状態だけ）。 */
 export function describeChatError(error: unknown): string {
@@ -121,8 +165,29 @@ export function createChatAnswerer(
         let pending = "";
         let live = false;
         const notified = new Set<string>();
+        const seenUrls = new Set<string>();
         for await (const part of result.stream) {
           switch (part.type) {
+            case "source": {
+              const urls = newWebUrls(
+                part.sourceType === "url" ? [part.url] : [],
+                seenUrls
+              );
+              if (urls.length > 0) {
+                yield { type: "links", urls };
+              }
+              break;
+            }
+            case "tool-result": {
+              if (part.toolName !== CHAT_WEB_SEARCH_TOOL_NAME) {
+                break;
+              }
+              const urls = newWebUrls(searchResultUrls(part.output), seenUrls);
+              if (urls.length > 0) {
+                yield { type: "links", urls };
+              }
+              break;
+            }
             case "text-delta":
               if (part.text === "") {
                 break;

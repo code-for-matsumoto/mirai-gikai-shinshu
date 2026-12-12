@@ -2,7 +2,9 @@ import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   type ChatAnswerBlock,
+  resolveChatLink,
   splitChatAnswer,
+  splitChatLinks,
   toChatAnswerBlocks,
   toChatInlineSegments,
 } from "../../shared/utils/chat-citations.ts";
@@ -80,13 +82,75 @@ function CitedText({
   );
 }
 
+/**
+ * 答えの中のリンク。検索の結果にあったサイトと、このサイトの中のパスだけをリンクにし、
+ * ほかは文字のまま出す（resolveChatLink）。外のサイトは新しいタブで開く（開いても会話が
+ * 消えないように）。
+ */
+function AnswerLink({ text, href }: { text: string; href: string }) {
+  const external = !href.startsWith("/");
+  return (
+    <a
+      href={href}
+      target={external ? "_blank" : undefined}
+      rel={external ? "noopener noreferrer nofollow" : undefined}
+      className={`${linkClass} [overflow-wrap:anywhere]`}
+    >
+      {text}
+      {external && (
+        <>
+          <span className="sr-only">（新しいタブで開きます）</span>
+          <ExternalLink
+            aria-hidden="true"
+            className="ml-0.5 inline size-3.5 align-baseline"
+          />
+        </>
+      )}
+    </a>
+  );
+}
+
+/** リンクと、出典の番号と、地の文。 */
+function LinkedText({
+  text,
+  sources,
+  allowedHosts,
+}: {
+  text: string;
+  sources: readonly ChatSourceLink[];
+  allowedHosts: ReadonlySet<string>;
+}) {
+  return (
+    <>
+      {splitChatLinks(text).map((segment, index) => {
+        if (segment.type === "text") {
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: 答えの文は、届いた順に増えるだけ
+            <CitedText key={index} text={segment.text} sources={sources} />
+          );
+        }
+        const href = resolveChatLink(segment.href, allowedHosts);
+        return href ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: 答えの文は、届いた順に増えるだけ
+          <AnswerLink key={index} text={segment.text} href={href} />
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: 答えの文は、届いた順に増えるだけ
+          <span key={index}>{segment.text}</span>
+        );
+      })}
+    </>
+  );
+}
+
 /** 地の文。「**」で囲んだところを太字にする。 */
 function AnswerText({
   text,
   sources,
+  allowedHosts,
 }: {
   text: string;
   sources: readonly ChatSourceLink[];
+  allowedHosts: ReadonlySet<string>;
 }) {
   return (
     <>
@@ -94,11 +158,20 @@ function AnswerText({
         segment.strong ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: 答えの文は、届いた順に増えるだけ
           <strong key={index} className="font-bold">
-            <CitedText text={segment.text} sources={sources} />
+            <LinkedText
+              text={segment.text}
+              sources={sources}
+              allowedHosts={allowedHosts}
+            />
           </strong>
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: 答えの文は、届いた順に増えるだけ
-          <CitedText key={index} text={segment.text} sources={sources} />
+          <LinkedText
+            key={index}
+            text={segment.text}
+            sources={sources}
+            allowedHosts={allowedHosts}
+          />
         )
       )}
     </>
@@ -108,34 +181,52 @@ function AnswerText({
 function AnswerBlock({
   block,
   sources,
+  allowedHosts,
 }: {
   block: ChatAnswerBlock;
   sources: readonly ChatSourceLink[];
+  allowedHosts: ReadonlySet<string>;
 }) {
   switch (block.type) {
     case "heading":
       return (
         <p className="font-bold">
-          <AnswerText text={block.text} sources={sources} />
+          <AnswerText
+            text={block.text}
+            sources={sources}
+            allowedHosts={allowedHosts}
+          />
         </p>
       );
     case "paragraph":
       return (
         <p className="whitespace-pre-wrap">
-          <AnswerText text={block.text} sources={sources} />
+          <AnswerText
+            text={block.text}
+            sources={sources}
+            allowedHosts={allowedHosts}
+          />
         </p>
       );
     case "list": {
       const items = block.items.map((item, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: 届いた順に増えるだけ
         <li key={index} className="space-y-1">
-          <AnswerText text={item.text} sources={sources} />
+          <AnswerText
+            text={item.text}
+            sources={sources}
+            allowedHosts={allowedHosts}
+          />
           {item.children.length > 0 && (
             <ul className="list-disc space-y-1 pl-5">
               {item.children.map((child, childIndex) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: 届いた順に増えるだけ
                 <li key={childIndex}>
-                  <AnswerText text={child} sources={sources} />
+                  <AnswerText
+                    text={child}
+                    sources={sources}
+                    allowedHosts={allowedHosts}
+                  />
                 </li>
               ))}
             </ul>
@@ -162,12 +253,15 @@ function AnswerBlock({
 export function ChatAnswer({
   answer,
   sources,
+  allowedHosts,
   status,
   searching,
   failure,
 }: {
   answer: string;
   sources: readonly ChatSourceLink[];
+  /** リンクにしてよいサイト（検索の結果と、出典の一覧にあったもの）。 */
+  allowedHosts: ReadonlySet<string>;
   status: "streaming" | "done" | "truncated" | "stopped" | "failed";
   /** ウェブを検索している途中か。 */
   searching: boolean;
@@ -179,7 +273,12 @@ export function ChatAnswer({
       <p className="sr-only">AI の答え</p>
       {toChatAnswerBlocks(answer).map((block, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: 答えのかたまりは、届いた順に増えるだけ
-        <AnswerBlock key={index} block={block} sources={sources} />
+        <AnswerBlock
+          key={index}
+          block={block}
+          sources={sources}
+          allowedHosts={allowedHosts}
+        />
       ))}
       {thinking && (
         <p className="text-ink-muted">
