@@ -8,12 +8,13 @@ import type { AiModelId } from "#src/features/ai/shared/types/ai-model-values.ts
 
 /**
  * チャットの答えに使うモデル（AI_MODELS から選ぶ）。
- * Claude Haiku 5.5 にした理由: 答えの材料（このサイトの解説と出典の一覧）は1議案分で短く、
- * 材料の中から答えを探して短く言い換える仕事なので、速くて単価の低いモデルで足りる。
- * だれでも使える公開の機能で、1日の費用に上限を設けるため、1回の費用を小さくしたい。
+ * はじめは Claude Haiku 5.5 にしていた。ウェブ検索を足したあと、Haiku は検索の結果の文を
+ * そのまま写したり、検索の前に英語で前置きを書いたりして、答えの形の指示を守りきれなかった
+ * ため、Claude Sonnet 5.5 に替えた（2026-12-12 に運営者が決めた）。1回の費用の目安は、
+ * 検索ありで $0.05〜0.07 ほど（Haiku の3〜4倍）。
  * 答え方を変えたら、AI の評価（`pnpm ai:eval --suite chat-answer`）で確かめる。
  */
-export const CHAT_MODEL = "claude-haiku-5-5" satisfies AiModelId;
+export const CHAT_MODEL = "claude-sonnet-5-5" satisfies AiModelId;
 
 /**
  * 1回の質問（chat_requests の1行）の結果。

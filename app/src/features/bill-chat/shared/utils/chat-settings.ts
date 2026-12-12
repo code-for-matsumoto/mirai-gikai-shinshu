@@ -80,7 +80,7 @@ export const CHAT_WEB_SEARCH_COST_MICRO_USD = 10_000;
  * 検索の結果と材料・履歴がいちばん長く、答えが出力の上限まで出たときの額より、
  * 少し大きくしてある。
  */
-export const CHAT_UNKNOWN_COST_MICRO_USD = 50_000;
+export const CHAT_UNKNOWN_COST_MICRO_USD = 150_000;
 
 // --- 匿名のセッション ---
 
