@@ -159,6 +159,14 @@ export function InterviewFlow({ billPath }: { billPath: RouteUrl }) {
     }
   }, [phase]);
 
+  // 質問が出たら、答えの欄にフォーカスを移す。画面に描き終えてから移す（描く前に
+  // 移そうとすると、欄がまだ押せない状態で、フォーカスが移らないことがある）。
+  useEffect(() => {
+    if (phase === "answering" && question !== null) {
+      answerRef.current?.focus();
+    }
+  }, [phase, question]);
+
   function fail(reason: InterviewFailureReason | "network", next: RetryAction) {
     setAlertText(describeInterviewFailure(reason));
     setStatusText("");
@@ -204,7 +212,6 @@ export function InterviewFlow({ billPath }: { billPath: RouteUrl }) {
     setStatusText(
       `質問 ${countAnswers(current) + 1}：AI が質問しました。答えを書いてください。`
     );
-    requestAnimationFrame(() => answerRef.current?.focus());
   }
 
   async function requestSummary(current: InterviewTurnInput[]) {
