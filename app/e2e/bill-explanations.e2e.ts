@@ -17,7 +17,7 @@ function panel(page: Page, level: "standard" | "detailed") {
 
 /** ヘッダーの「くわしく」のスイッチ。 */
 function detailedSwitch(page: Page) {
-  return page.getByRole("banner").getByRole("switch", { name: "くわしく" });
+  return page.getByRole("banner").getByRole("checkbox", { name: "くわしく" });
 }
 
 /** スイッチの文字（ラベル）を押して、切り替える。 */
@@ -70,7 +70,7 @@ test("解説のないページでは、ヘッダーに「くわしく」のス�
   page,
 }) => {
   await page.goto("/glossary");
-  await expect(page.getByRole("banner").getByRole("switch")).toHaveCount(0);
+  await expect(page.getByRole("banner").getByRole("checkbox")).toHaveCount(0);
 });
 
 test.describe("画面の JavaScript が動かないとき", () => {

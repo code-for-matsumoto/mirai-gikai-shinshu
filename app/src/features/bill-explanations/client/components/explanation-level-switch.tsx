@@ -6,6 +6,8 @@ import { EXPLANATION_DETAILED_SWITCH_ID } from "../../shared/utils/explanation-l
  *   （html:has(#explanation-detailed:checked)）で行うので、Cookie を使わず、
  *   キャッシュしたページでも、画面の JavaScript が動く前でも切り替えられる
  * - 解説のあるページ（解説の見出し #bill-explanation-heading があるページ）でだけ出す
+ * - 中身はふつうのチェックボックス（見た目だけスイッチにする）。role="switch" にすると
+ *   aria-checked を書く必要があり、画面の JavaScript が動かないときに状態と食い違うため
  * - ヘッダーはページを移っても描き直されないので、選んだ状態は、読み込み直すまで
  *   ほかの議案のページでも続く
  */
@@ -14,7 +16,6 @@ export function ExplanationLevelSwitch() {
     <label className="hidden min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-1 text-xs font-bold text-ink min-[360px]:text-sm [body:has(#bill-explanation-heading)_&]:inline-flex">
       <input
         type="checkbox"
-        role="switch"
         id={EXPLANATION_DETAILED_SWITCH_ID}
         className="peer sr-only"
       />
