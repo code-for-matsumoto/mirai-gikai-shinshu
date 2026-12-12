@@ -18,10 +18,7 @@ import {
   createCopyingMeter,
   findTerms,
 } from "./eval-text.ts";
-import {
-  countBodyChars,
-  measureSentenceLengths,
-} from "./markdown-metrics.ts";
+import { countBodyChars, measureSentenceLengths } from "./markdown-metrics.ts";
 
 /*
  * AI チャットの答え（モデルが返したもの）を、機械で確かめられる範囲で確かめる（純粋関数）。
