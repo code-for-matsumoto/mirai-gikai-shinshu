@@ -105,7 +105,10 @@ export function SiteHeader() {
             {/* アイコンだけのボタン。名前（「メニュー」）は読み上げにだけ出す。 */}
             <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-line-strong text-ink hover:bg-surface-muted [&::-webkit-details-marker]:hidden">
               <Menu aria-hidden="true" className="size-5 group-open:hidden" />
-              <X aria-hidden="true" className="hidden size-5 group-open:block" />
+              <X
+                aria-hidden="true"
+                className="hidden size-5 group-open:block"
+              />
               <span className="sr-only">メニュー</span>
             </summary>
             <ul className="absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-6rem)] divide-y divide-line overflow-y-auto rounded-2xl border border-line bg-surface px-4 py-1 shadow-lg">
