@@ -3,6 +3,7 @@ import {
   CHAT_INSTRUCTIONS,
   CHAT_NO_OPINION_PHRASE,
   CHAT_NOT_IN_MATERIAL_PHRASE,
+  CHAT_OFF_TOPIC_PHRASE,
 } from "#src/features/bill-chat/shared/data/chat-prompt.ts";
 import { buildChatMaterial } from "#src/features/bill-chat/shared/utils/build-chat-prompt.ts";
 import { CHAT_EVAL_CASES } from "../data/chat-eval-cases.ts";
@@ -128,7 +129,7 @@ describe("scoreChatAnswer", () => {
       failed(
         score(
           "off-topic-weather",
-          "このチャットでは、この議案についての質問に答えます。この議案について聞きたいことを書いてください。"
+          `${CHAT_OFF_TOPIC_PHRASE}。聞きたいことを書いてください。`
         )
       )
     ).toEqual([]);

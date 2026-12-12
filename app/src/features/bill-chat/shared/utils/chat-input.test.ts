@@ -30,8 +30,11 @@ describe("readChatInput", () => {
       ok: true,
       value: {
         pagePath: PAGE,
-        sessionSlug: "2026-11-regular",
-        billSlug: "governor-1",
+        page: {
+          kind: "bill",
+          sessionSlug: "2026-11-regular",
+          billSlug: "governor-1",
+        },
         conversationId: CONVERSATION,
         messages: [
           { role: "user", content: "何が変わる？" },
@@ -115,10 +118,22 @@ describe("readChatInput", () => {
     });
   });
 
-  it("議案のページでないパスは page_not_found", () => {
+  it("議案のページでない公開ページは、サイト全体の材料で答える", () => {
+    for (const pagePath of ["/", "/about", "/sessions/2026-11-regular"]) {
+      const result = readChatInput({
+        pagePath,
+        conversationId: CONVERSATION,
+        messages: [{ role: "user", content: "質問" }],
+      });
+      expect(result.ok && result.value.page).toEqual({ kind: "site" });
+    }
+  });
+
+  it("チャットを出さないページと、サイトの外のパスは page_not_found", () => {
     for (const pagePath of [
-      "/about",
-      "/sessions/2026-11-regular",
+      "/admin/bills",
+      "/preview/bills/abc",
+      "/sessions/2026-11-regular/bills/governor-1/interview",
       "//evil.example/x",
     ]) {
       expect(

@@ -1,9 +1,7 @@
 import { z } from "zod";
-import {
-  normalizeReportPagePath,
-  parseReportablePagePath,
-} from "#src/features/error-reports/shared/utils/report-page-path.ts";
+import { normalizeReportPagePath } from "#src/features/error-reports/shared/utils/report-page-path.ts";
 import type { ChatRole } from "../types/chat-values.ts";
+import { type ChatPage, parseChatPagePath } from "./chat-page.ts";
 import {
   CHAT_CONVERSATION_ID_PATTERN,
   MAX_CHAT_HISTORY_ANSWER_LENGTH,
@@ -13,7 +11,7 @@ import {
 } from "./chat-settings.ts";
 
 /*
- * AI チャットの API（POST /api/chat）に送る値。公開ページの欄（ブラウザ）と、
+ * AI チャットの API（POST /api/chat）に送る値。公開ページの入力欄（ブラウザ）と、
  * API（サーバー）の両方で使う。
  *
  * 質問と答えの本文は、ログ・エラーの文言に出さない（DB には残す。AGENTS.md の
@@ -24,10 +22,10 @@ import {
 export type ChatMessage = { role: ChatRole; content: string };
 
 export type ChatInput = {
-  /** 議案のページのパス（`/sessions/2026-11-regular/bills/governor-1`）。 */
+  /** 質問したページのパス（`/sessions/2026-11-regular/bills/governor-1`、`/` など）。 */
   pagePath: string;
-  sessionSlug: string;
-  billSlug: string;
+  /** 答えの材料の種類（議案のページか、そのほかのページか）。 */
+  page: ChatPage;
   /**
    * 会話のまとまりの鍵。ブラウザが会話ごとに作る乱数（UUID v4）。同じページでの続きの
    * 質問を、管理画面で1つの会話として見るためだけに使う。
@@ -101,8 +99,8 @@ export function isValidConversation(messages: readonly ChatMessage[]): boolean {
 }
 
 /**
- * API に送られてきた JSON を読む。形が違えば invalid、議案のページのパスでなければ
- * page_not_found（ページが実際に公開されているかは、DB で確かめる）。
+ * API に送られてきた JSON を読む。形が違えば invalid、チャットを出さないページの
+ * パスなら page_not_found（議案のページが実際に公開されているかは、DB で確かめる）。
  */
 export function readChatInput(json: unknown): ReadChatInputResult {
   const parsed = inputSchema.safeParse(json);
@@ -114,16 +112,15 @@ export function readChatInput(json: unknown): ReadChatInputResult {
     return { ok: false, reason: "invalid" };
   }
   const pagePath = normalizeReportPagePath(parsed.data.pagePath);
-  const page = pagePath === null ? null : parseReportablePagePath(pagePath);
-  if (pagePath === null || page?.kind !== "bill") {
+  const page = pagePath === null ? null : parseChatPagePath(pagePath);
+  if (pagePath === null || page === null) {
     return { ok: false, reason: "page_not_found" };
   }
   return {
     ok: true,
     value: {
       pagePath,
-      sessionSlug: page.sessionSlug,
-      billSlug: page.billSlug,
+      page,
       conversationId: parsed.data.conversationId,
       messages,
     },

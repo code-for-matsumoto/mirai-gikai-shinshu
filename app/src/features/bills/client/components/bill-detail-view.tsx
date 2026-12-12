@@ -3,7 +3,6 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { Breadcrumbs } from "#src/components/ui/breadcrumbs.tsx";
 import { formatJapaneseDate } from "#src/features/assembly-sessions/shared/utils/japanese-date.ts";
-import { BillChatSection } from "#src/features/bill-chat/client/components/bill-chat-section.tsx";
 import { InterviewEntrance } from "#src/features/bill-interviews/client/components/interview-entrance.tsx";
 import { InterviewReportLink } from "#src/features/bill-interviews/client/components/interview-report-link.tsx";
 import { BillExplanationSection } from "#src/features/bill-explanations/client/components/bill-explanation-section.tsx";
@@ -37,8 +36,8 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  * 件名の下にテーマ（あれば。テーマのページへのリンク）を出し、
  * 解説（あれば）・訂正（あれば）・基本情報・審議の流れ・出典の順に並べる。
  * 解説のない議案は、基本情報だけで成り立つ。
- * 公開ページでは、最後に「AI に質問する」の欄（showChat。公開している解説があり、LLM の
- * キーがあるときだけ）、AI インタビューの入口（showInterview。管理者が開いていて、サイト
+ * AI チャットは、ページの枠（pages/layout.tsx の SiteChat）が画面の下に出す。
+ * 公開ページでは、最後に AI インタビューの入口（showInterview。管理者が開いていて、サイト
  * 全体で受け付けているときだけ）、AI インタビューのレポートへのリンク（showInterviewReport。
  * レポートを公開しているときだけ）と「誤りを知らせる」のフォーム（showErrorReport）を出す。
  * プレビューは公開していない議案なので、どれも出さない（質問も声も報告も受け付けない）。
@@ -54,12 +53,10 @@ export function BillDetailView({
   corrections,
   themes,
   showErrorReport = false,
-  showChat = false,
   showInterview = false,
   showInterviewReport = false,
 }: BillPageData & {
   showErrorReport?: boolean;
-  showChat?: boolean;
   showInterview?: boolean;
   showInterviewReport?: boolean;
 }) {
@@ -199,10 +196,6 @@ export function BillDetailView({
           )}
         </div>
       </section>
-
-      {showChat && explanations && (
-        <BillChatSection pagePath={billHref(session.slug, bill.slug)} />
-      )}
 
       {showInterview && explanations && (
         <InterviewEntrance sessionSlug={session.slug} billSlug={bill.slug} />

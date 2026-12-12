@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SiteChat } from "#src/features/bill-chat/client/components/site-chat.tsx";
 import { SiteFooter } from "#src/components/layout/site-footer.tsx";
 import { SiteHeader } from "#src/components/layout/site-header.tsx";
 import {
@@ -30,6 +31,11 @@ export default function Layout({ children }: { children: ReactNode }) {
         </main>
       </div>
       <SiteFooter />
+      {/*
+       * AI チャット。本家と同じく、公開ページの画面の下に入力欄を浮かせる（管理画面・
+       * プレビュー・AI インタビューのページと、LLM のキーがないときは出さない）。
+       */}
+      <SiteChat />
     </div>
   );
 }

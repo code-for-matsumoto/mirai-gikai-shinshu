@@ -3,7 +3,7 @@ import { expect, test } from "./support/fixtures.ts";
 import { checkAccessibility, waitForHydration } from "./support/page-checks.ts";
 
 // 議案についての AI チャット（#36）。LLM は呼ばない。
-// - 通しのテストの環境には LLM のキーがないので、公開ページに欄が出ないこと
+// - 通しのテストの環境には LLM のキーがないので、公開ページに入力欄が出ないこと
 // - API が、ほかのサイトから・キーのないときの質問を断り、Cookie を発行しないこと
 // - 管理画面で、保存した会話を読めて、消せること（db/seed/sample-chats.ts の見本）
 // 議案は db/seed/sample-bills.ts の令和8年11月定例会の第1号（公開している解説がある）。
@@ -29,25 +29,30 @@ async function chatIsAvailable(
   return probe.status() === 400;
 }
 
-test("LLM のキーがないときは、議案のページに AI チャットの欄を出さず、Cookie も付けない", async ({
+test("LLM のキーがないときは、公開ページに AI チャットの入力欄を出さず、Cookie も付けない", async ({
   page,
   request,
   baseURL,
 }) => {
   const available = await chatIsAvailable(request, baseURL);
-  const response = await page.goto(BILL_PAGE);
-  expect(
-    await response?.headerValue("set-cookie"),
-    "議案のページの応答に Set-Cookie が付いていない"
-  ).toBeNull();
-  const heading = page.getByRole("heading", {
-    name: "この議案について AI に質問する",
-  });
-  if (available) {
-    // キーのある環境で動かしたとき（手元）。欄は出るが、ここでは質問を送らない。
-    await expect(heading).toBeVisible();
-  } else {
-    await expect(heading).toHaveCount(0);
+  const status = await request.get("/api/chat");
+  expect(await status.json()).toEqual({ available });
+  for (const path of [BILL_PAGE, "/"]) {
+    const response = await page.goto(path);
+    expect(
+      await response?.headerValue("set-cookie"),
+      "公開ページの応答に Set-Cookie が付いていない"
+    ).toBeNull();
+    await waitForHydration(page);
+    const trigger = page.getByRole("button", {
+      name: "わからないことを AI に質問する",
+    });
+    if (available) {
+      // キーのある環境で動かしたとき（手元）。入力欄は出るが、ここでは質問を送らない。
+      await expect(trigger).toBeVisible();
+    } else {
+      await expect(trigger).toHaveCount(0);
+    }
   }
 });
 
