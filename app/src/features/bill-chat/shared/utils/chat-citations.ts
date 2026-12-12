@@ -192,3 +192,106 @@ export function toChatInlineSegments(text: string): ChatInlineSegment[] {
     .map((part, index) => ({ strong: index % 2 === 1, text: part }))
     .filter((segment) => segment.text !== "");
 }
+
+/** 地の文の、リンクと、そうでないところ。 */
+export type ChatLinkSegment =
+  | { type: "text"; text: string }
+  | { type: "link"; text: string; href: string };
+
+/** Markdown のリンク（[名前](URL)）と、そのまま書かれた URL。 */
+const LINK_PATTERN =
+  /\[([^\]\n]+)\]\(\s*([^)\s]+)\s*\)|(https?:\/\/[^\s<>()「」『』（）、。]+)/g;
+
+/** そのまま書かれた URL の終わりに付いた句読点は、URL に含めない。 */
+const TRAILING_PUNCTUATION = /[.,;:!?'"]+$/;
+
+/**
+ * 地の文を、リンクとそうでないところに分ける。リンクにしてよいかは、ここでは決めない
+ * （resolveChatLink で決める）。
+ */
+export function splitChatLinks(text: string): ChatLinkSegment[] {
+  const segments: ChatLinkSegment[] = [];
+  let last = 0;
+  for (const match of text.matchAll(LINK_PATTERN)) {
+    const index = match.index ?? 0;
+    let raw = match[0];
+    let link: ChatLinkSegment;
+    if (match[3] !== undefined) {
+      const url = match[3].replace(TRAILING_PUNCTUATION, "");
+      raw = url;
+      link = { type: "link", text: url, href: url };
+    } else {
+      link = { type: "link", text: match[1], href: match[2] };
+    }
+    if (index > last) {
+      segments.push({ type: "text", text: text.slice(last, index) });
+    }
+    segments.push(link);
+    last = index + raw.length;
+  }
+  if (last < text.length) {
+    segments.push({ type: "text", text: text.slice(last) });
+  }
+  return segments;
+}
+
+/**
+ * リンクの行き先のホストが、許したホストと同じサイトか。同じホスト・そのサブドメイン、
+ * または許したホストの親のドメイン（「www.」を外したものなど。ラベルが3つ以上のとき
+ * だけ。「lg.jp」のような広いドメインは含めない）。
+ */
+function sameSite(host: string, allowed: string): boolean {
+  return (
+    host === allowed ||
+    host.endsWith(`.${allowed}`) ||
+    (allowed.endsWith(`.${host}`) && host.split(".").length >= 3)
+  );
+}
+
+/**
+ * リンクにしてよい行き先なら、その URL を返す。だめなら null（文字のまま出す）。
+ * - このサイトの中のパス（/ で始まり、// で始まらない）
+ * - http・https で、ホストが allowedHosts（検索の結果と出典の一覧にあったサイト）の
+ *   どれかと同じか、そのサブドメインのもの。モデルが作った、検索の結果にないサイトの
+ *   URL はリンクにしない
+ */
+export function resolveChatLink(
+  href: string,
+  allowedHosts: ReadonlySet<string>
+): string | null {
+  if (href.startsWith("/") && !href.startsWith("//")) {
+    return /^[\x21-\x7e]+$/.test(href) ? href : null;
+  }
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  for (const allowed of allowedHosts) {
+    if (sameSite(host, allowed)) {
+      return url.href;
+    }
+  }
+  return null;
+}
+
+/** URL の一覧から、リンクにしてよいサイト（ホスト）の一覧を作る。 */
+export function chatLinkHosts(urls: readonly string[]): Set<string> {
+  const hosts = new Set<string>();
+  for (const value of urls) {
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:" || url.protocol === "http:") {
+        hosts.add(url.hostname.toLowerCase());
+      }
+    } catch {
+      // URL でないもの（サイトの中のパスなど）は飛ばす。
+    }
+  }
+  return hosts;
+}

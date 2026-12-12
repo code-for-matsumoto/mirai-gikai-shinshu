@@ -282,9 +282,14 @@ describe("createChatAnswerer", () => {
     expect(events.at(-1)).toMatchObject({ type: "finish", webSearches: 1 });
     // 検索の前に書いた前置きは捨てる。
     expect(JSON.stringify(events)).not.toContain("I'll search");
-    // 検索の語や結果を、出来事に入れない。
+    // 検索の結果のページの URL は、リンクにしてよいサイトとして返す。
+    expect(events).toContainEqual({
+      type: "links",
+      urls: ["https://example.com/result"],
+    });
+    // 検索の語や、結果の題名は、出来事に入れない。
     expect(JSON.stringify(events)).not.toContain("検索の語の目印");
-    expect(JSON.stringify(events)).not.toContain("example.com");
+    expect(JSON.stringify(events)).not.toContain("検索の結果の目印");
   });
 
   it("ためておく長さを超えた答えは、そこから届いたまま流す", async () => {

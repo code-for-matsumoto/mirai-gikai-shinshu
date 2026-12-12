@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { chatLinkHosts } from "../../shared/utils/chat-citations.ts";
 import {
   buildChatMessages,
   type ChatExchange,
@@ -65,6 +66,8 @@ type Exchange = ChatExchange & {
   sources: ChatSourceLink[];
   /** ウェブを検索している途中か（検索を始めてから、次の答えの文が届くまで）。 */
   searching: boolean;
+  /** 検索の結果にあったページの URL（このサイトへのリンクだけをリンクにする）。 */
+  links: string[];
   /** 答えられなかったときの知らせ（決まった文）。 */
   failure: string | null;
 };
@@ -270,6 +273,7 @@ export function SiteChat() {
         status: "streaming",
         sources: [],
         searching: false,
+        links: [],
         failure: null,
       },
     ]);
@@ -318,6 +322,11 @@ export function SiteChat() {
             update(exchangeId, (item) => ({ ...item, sources: event.sources }));
           } else if (event.type === "searching") {
             update(exchangeId, (item) => ({ ...item, searching: true }));
+          } else if (event.type === "links") {
+            update(exchangeId, (item) => ({
+              ...item,
+              links: [...item.links, ...event.urls],
+            }));
           } else if (event.type === "text") {
             update(exchangeId, (item) => ({
               ...item,
@@ -435,9 +444,10 @@ export function SiteChat() {
       </div>
 
       <dialog
+        id="site-chat-dialog"
         ref={dialogRef}
         aria-labelledby={dialogTitleId}
-        className="mx-auto mt-auto mb-0 h-[85dvh] max-h-none w-full max-w-3xl rounded-t-2xl bg-surface p-0 text-ink shadow-lg backdrop:bg-ink/50"
+        className="mx-auto mt-auto mb-0 h-[85dvh] max-h-none w-full max-w-3xl overscroll-contain rounded-t-2xl bg-surface p-0 text-ink shadow-lg backdrop:bg-ink/50"
       >
         <div className="flex h-full flex-col">
           <div className="flex items-center justify-between gap-2 py-2 pr-2 pl-4">
@@ -474,7 +484,7 @@ export function SiteChat() {
               const distance = scrollHeight - scrollTop - clientHeight;
               stickRef.current = distance < STICK_TO_BOTTOM_THRESHOLD;
             }}
-            className="flex-1 space-y-4 overflow-y-auto px-6 pb-2"
+            className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 pb-2"
           >
             <div className="space-y-3">
               <p className="text-sm leading-[1.8] font-bold">{INTRO[kind]}</p>
@@ -508,6 +518,10 @@ export function SiteChat() {
                     <ChatAnswer
                       answer={item.answer}
                       sources={item.sources}
+                      allowedHosts={chatLinkHosts([
+                        ...item.links,
+                        ...item.sources.map((source) => source.href),
+                      ])}
                       status={item.status}
                       searching={item.searching}
                       failure={item.failure}

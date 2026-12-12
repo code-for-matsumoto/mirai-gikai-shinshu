@@ -4,6 +4,9 @@ import {
   splitChatAnswer,
   toChatAnswerBlocks,
   toChatInlineSegments,
+  chatLinkHosts,
+  resolveChatLink,
+  splitChatLinks,
 } from "./chat-citations.ts";
 
 describe("splitChatAnswer", () => {
@@ -111,5 +114,51 @@ describe("toChatInlineSegments", () => {
       { strong: false, text: "途中" },
       { strong: true, text: "まで" },
     ]);
+  });
+});
+
+describe("splitChatLinks", () => {
+  it("Markdown のリンクと、そのまま書かれた URL を分ける", () => {
+    expect(
+      splitChatLinks(
+        "詳しくは[長野県のページ](https://www.pref.nagano.lg.jp/a.html)と https://example.com/b。"
+      )
+    ).toEqual([
+      { type: "text", text: "詳しくは" },
+      {
+        type: "link",
+        text: "長野県のページ",
+        href: "https://www.pref.nagano.lg.jp/a.html",
+      },
+      { type: "text", text: "と " },
+      {
+        type: "link",
+        text: "https://example.com/b",
+        href: "https://example.com/b",
+      },
+      { type: "text", text: "。" },
+    ]);
+  });
+});
+
+describe("resolveChatLink", () => {
+  const hosts = chatLinkHosts([
+    "https://www.pref.nagano.lg.jp/tokei/index.html",
+    "/sessions/2026-11-regular",
+  ]);
+
+  it("検索の結果にあったサイトと、このサイトの中のパスだけをリンクにする", () => {
+    expect(
+      resolveChatLink("https://www.pref.nagano.lg.jp/other.html", hosts)
+    ).toBe("https://www.pref.nagano.lg.jp/other.html");
+    expect(resolveChatLink("https://pref.nagano.lg.jp/", hosts)).toBe(
+      "https://pref.nagano.lg.jp/"
+    );
+    expect(resolveChatLink("/sessions/2026-11-regular", hosts)).toBe(
+      "/sessions/2026-11-regular"
+    );
+    expect(resolveChatLink("https://evil.example.com/", hosts)).toBeNull();
+    expect(resolveChatLink("//evil.example.com/", hosts)).toBeNull();
+    expect(resolveChatLink("javascript:alert(1)", hosts)).toBeNull();
   });
 });
