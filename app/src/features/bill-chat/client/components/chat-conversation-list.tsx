@@ -54,7 +54,7 @@ export function ChatConversationList({
             </span>
           </div>
           <p className="text-sm break-words text-ink-muted">
-            {conversation.billLabel ?? "（議案は消えています）"}
+            {conversation.billLabel ?? "（議案のページ以外からの質問）"}
           </p>
           <p className="break-words">{conversation.excerpt}</p>
         </li>
