@@ -278,7 +278,10 @@ describe("AI の下書きをまとめて作らせる", () => {
     for (let number = 1; number <= 40; number += 1) {
       bills.push(await addBill(sessionId, number, `架空の議案${number}`));
     }
-    const { result } = await start(sessionId, bills.map((bill) => bill.id));
+    const { result } = await start(
+      sessionId,
+      bills.map((bill) => bill.id)
+    );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(
@@ -474,7 +477,10 @@ describe("AI の下書きをまとめて作らせる", () => {
       await addBill(sessionId, 1, "架空の議案1"),
       await addBill(sessionId, 2, "架空の議案2"),
     ];
-    const { result } = await start(sessionId, bills.map((bill) => bill.id));
+    const { result } = await start(
+      sessionId,
+      bills.map((bill) => bill.id)
+    );
     if (!result.ok) throw new Error("起動できなかった");
     const { generator, prompts } = fakeGenerator();
     const outcomes = await runAll(result.batchId, generator, async (index) => {
