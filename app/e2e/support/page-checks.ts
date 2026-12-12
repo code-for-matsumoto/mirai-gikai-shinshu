@@ -34,14 +34,12 @@ type PublicPage = {
   title: string;
   /** ページの h1。1つだけあること。 */
   h1: string;
-  /** 検索エンジンに載せないページ（検索の結果など）なら true。 */
-  noindex?: boolean;
 };
 
 /**
  * 公開ページの共通の点検。ページを開き、次を確かめる。
  * - 200 で返り、`Set-Cookie` が付いていない（エッジキャッシュが効くように）
- * - `<html lang="ja">`。`noindex` は、指定したページ（検索の結果など）にだけ付いている
+ * - `<html lang="ja">`、検索エンジンに載せない `noindex`
  * - タイトルと、h1 が1つだけあること
  * - 本文へスキップするリンクで、本文に移れること
  *
@@ -49,7 +47,7 @@ type PublicPage = {
  */
 export async function checkPublicPage(
   page: Page,
-  { path, title, h1, noindex = false }: PublicPage
+  { path, title, h1 }: PublicPage
 ): Promise<void> {
   const response = await page.goto(path);
   expect(response, `${path} の応答`).not.toBeNull();
@@ -63,8 +61,10 @@ export async function checkPublicPage(
   ).toBeNull();
 
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
-  const noindexMeta = page.locator('meta[name="robots"][content*="noindex"]');
-  await expect(noindexMeta).toHaveCount(noindex ? 1 : 0);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    /noindex/
+  );
   await expect(page).toHaveTitle(`${title} | ${SITE_NAME}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(h1);
