@@ -46,7 +46,7 @@ describe("scoreChatAnswer", () => {
   it("決まりどおりの答えは、すべて通る", () => {
     const results = score(
       "fee-amount",
-      "県の窓口で架空証明書をもらうときの手数料は、1通300円になります[出典2]。いまは200円です[出典3]。この条例案は、いま審議中です[出典1]。"
+      "県の窓口で架空証明書をもらうときの手数料は、1通300円になります。いまは200円です。この条例案は、いま審議中です。"
     );
     expect(failed(results)).toEqual([]);
     expect(results.every((result) => result.scope === null)).toBe(true);
@@ -55,7 +55,7 @@ describe("scoreChatAnswer", () => {
   it("書いてあるべきことがなく、決まったように書くと落とす", () => {
     const results = score(
       "fee-amount",
-      "手数料は上がることが決まりました[出典2]。"
+      "手数料は上がることが決まりました。"
     );
     expect(failed(results)).toEqual(
       expect.arrayContaining([
