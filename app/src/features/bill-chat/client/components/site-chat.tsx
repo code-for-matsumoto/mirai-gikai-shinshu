@@ -50,8 +50,7 @@ const SUGGESTIONS: Record<ChatPage["kind"], readonly string[]> = {
 };
 
 const INTRO: Record<ChatPage["kind"], string> = {
-  bill:
-    "この議案や、県議会のしくみ・言葉について、気になることを AI に質問してください。",
+  bill: "この議案や、県議会のしくみ・言葉について、気になることを AI に質問してください。",
   site: "県議会や議案について、気になることを AI に質問してください。",
 };
 
@@ -393,9 +392,7 @@ export function SiteChat() {
             onClick={openChat}
             aria-haspopup="dialog"
             className={`flex w-full items-center gap-2.5 rounded-full bg-surface text-left hover:bg-surface-muted ${
-              compact
-                ? "h-9 justify-center px-4"
-                : "h-14 justify-end pr-2 pl-6"
+              compact ? "h-9 justify-center px-4" : "h-14 justify-end pr-2 pl-6"
             }`}
           >
             <span
@@ -576,7 +573,8 @@ export function SiteChat() {
               </div>
             </div>
             <p id={hintId} className="sr-only">
-              {MAX_CHAT_QUESTION_LENGTH}文字まで。前の質問と答えも一緒に送ります。
+              {MAX_CHAT_QUESTION_LENGTH}
+              文字まで。前の質問と答えも一緒に送ります。
             </p>
             <p id={errorId} className="mt-1 text-sm text-danger empty:hidden">
               {fieldError}
