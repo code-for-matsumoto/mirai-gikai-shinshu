@@ -1,6 +1,7 @@
 import { simulateReadableStream } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AiGatewayConfig } from "#src/features/ai/server/ai-gateway-settings.ts";
+import { CHAT_MODEL } from "../shared/types/chat-values.ts";
 import {
   CHAT_PREAMBLE_HOLD_CHARS,
   type ChatAnswerEvent,
@@ -236,7 +237,7 @@ describe("createChatAnswerer", () => {
     // Gateway のログに本文を残さない。
     expect(calls[0]?.headers.get("cf-aig-collect-log-payload")).toBe("false");
     const body = JSON.parse(calls[0]?.body ?? "{}");
-    expect(body.model).toBe("claude-haiku-5-5");
+    expect(body.model).toBe(CHAT_MODEL);
     expect(body.max_tokens).toBe(800);
     expect(body.stream).toBe(true);
     // ウェブ検索を、回数の上限つきで使えるようにしてある。
