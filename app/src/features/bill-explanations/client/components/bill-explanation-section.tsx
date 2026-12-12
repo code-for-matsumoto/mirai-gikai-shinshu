@@ -138,10 +138,11 @@ export function BillExplanationSection({
   return (
     <section
       aria-labelledby="bill-explanation-heading"
+      // この印があるページで、ヘッダーの「くわしく」のスイッチを出す。
+      data-explanation-levels=""
       className="space-y-5 rounded-2xl bg-surface p-5 sm:p-7"
     >
       <div className="space-y-1">
-        {/* この見出しがあるページで、ヘッダーのスイッチを出す。 */}
         <h2 id="bill-explanation-heading" className="text-xl font-bold">
           解説
         </h2>

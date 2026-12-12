@@ -68,13 +68,10 @@ export function SiteHeader() {
      */
     <header className="top-0 z-40 px-2 pt-3 min-[360px]:px-3 [@media(min-height:30rem)]:sticky">
       {/*
-       * 1行に、サイト名・解説の「くわしく」のスイッチ（解説のあるページだけ）・案内を並べる。
-       * スマホとタブレットの幅では、案内は右端のメニューのボタン（アイコンだけ）で開き、
-       * ヘッダーの下に、本文に重なって出る。<details> で開閉するので、画面の
-       * JavaScript が動く前でも開ける。
-       * 幅 lg 以上では、案内を文字のリンクとして並べる。
-       * 案内のリンクは2つの並び（スマホ・タブレット用・lg 以上用）に書くが、幅に合わない方は
-       * display: none で、読み上げとキーボードの操作からも外れる。
+       * 1行に、サイト名・解説の「くわしく」のスイッチ（解説のあるページとトップ）・案内を並べる。
+       * 本家と同じく、どの幅でも、案内は右端のメニューのボタン（アイコンだけ）で開き、
+       * ヘッダーの下に、本文に重なって出す（2026-12-12 に運営者が決めた）。<details> で
+       * 開閉するので、画面の JavaScript が動く前でも開ける。
        * スイッチを置く場所を空けるため、サイト名の前のロゴのマークは出さない（2026-12-12 に
        * 運営者が決めた。マークはファビコンとフッターに残す）。
        */}
@@ -98,7 +95,7 @@ export function SiteHeader() {
            */}
           <details
             ref={menuRef}
-            className="group lg:hidden"
+            className="group"
             onKeyDown={closeMenuOnEscape}
             onBlur={closeMenuOnFocusLeave}
           >
@@ -111,7 +108,8 @@ export function SiteHeader() {
               />
               <span className="sr-only">メニュー</span>
             </summary>
-            <ul className="absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-6rem)] divide-y divide-line overflow-y-auto rounded-2xl border border-line bg-surface px-4 py-1 shadow-lg">
+            {/* 幅の広い画面では、右端に寄せた細めのカードにする。 */}
+            <ul className="absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-6rem)] divide-y divide-line overflow-y-auto rounded-2xl border border-line bg-surface px-4 py-1 shadow-lg md:left-auto md:w-72">
               {NAV_ITEMS.map((item) => (
                 <li key={item.href}>
                   <Link
@@ -125,18 +123,6 @@ export function SiteHeader() {
               ))}
             </ul>
           </details>
-          <ul className="hidden flex-wrap justify-end gap-x-1 gap-y-1 text-sm font-bold lg:flex">
-            {NAV_ITEMS.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className="inline-flex min-h-11 items-center rounded-full px-3 text-ink hover:bg-surface-muted hover:text-primary"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
         </nav>
       </div>
     </header>

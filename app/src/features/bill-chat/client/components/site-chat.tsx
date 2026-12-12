@@ -6,6 +6,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { chatLinkHosts } from "../../shared/utils/chat-citations.ts";
 import {
@@ -33,6 +34,19 @@ import { ChatAnswer } from "./chat-answer.tsx";
 
 /** 画面の下に浮かせる入力欄の id。フッターの下の余白を、これがあるときだけ足す。 */
 export const SITE_CHAT_BAR_ID = "site-chat-bar";
+
+/**
+ * 幅の広い画面で、右に置く会話の欄の id。これがあるとき、本文とフッターを左に寄せる
+ * （globals.css の html:has(#site-chat-panel)）。
+ */
+export const SITE_CHAT_PANEL_ID = "site-chat-panel";
+
+/**
+ * 会話を右の欄に常に出す画面の幅（Tailwind の lg と同じ）。本家と同じく、これより広い
+ * 画面では、本文と AI チャットを2列に並べる（2026-12-12 に運営者が決めた）。
+ * globals.css の @media と合わせる。
+ */
+const WIDE_SCREEN_QUERY = "(min-width: 64rem)";
 
 /**
  * 質問の候補。押すとその場で送る（本家と同じ）。運営者が手を入れなくても答えられる
@@ -111,6 +125,22 @@ function useCurrentPath(): string | null {
   return path;
 }
 
+/**
+ * 画面の幅がメディアクエリに合うか。この部品は画面の JavaScript が動いてから出るので、
+ * サーバーでは false にする。
+ */
+function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const list = window.matchMedia(query);
+      list.addEventListener("change", onChange);
+      return () => list.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(query).matches,
+    () => false
+  );
+}
+
 /** 下へスクロールしている間は小さく、上へ戻ると大きくする（本家と同じ）。 */
 function useCompactOnScroll(): boolean {
   const [compact, setCompact] = useState(false);
@@ -134,6 +164,8 @@ function useCompactOnScroll(): boolean {
 /**
  * AI チャット（#36）。本家と同じく、公開ページの画面の下に入力欄の形のボタンを浮かせ、
  * 押すと下から会話の画面（<dialog> の showModal）が開く（2026-12-12 に運営者が決めた）。
+ * 幅の広い画面（lg 以上）では、本家と同じく、会話を画面の右の欄（<section>）に常に出し、
+ * 本文と2列に並べる（入力欄のボタンとダイアログは出さない）。
  * 議案のページではその議案を、そのほかのページではサイト全体（このサイトの説明・
  * 注目の議案・用語集）を材料に答える（shared/utils/chat-page.ts）。
  *
@@ -172,6 +204,7 @@ export function SiteChat() {
   const conversationIdRef = useRef<string | null>(null);
   const path = useCurrentPath();
   const compact = useCompactOnScroll();
+  const wide = useMediaQuery(WIDE_SCREEN_QUERY);
   const [available, setAvailable] = useState(false);
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
@@ -407,6 +440,189 @@ export function SiteChat() {
 
   const describedBy = fieldError ? `${hintId} ${errorId}` : hintId;
 
+  const panel = (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between gap-2 py-2 pr-2 pl-4">
+        <h2 id={dialogTitleId} className="sr-only">
+          AI に質問する
+        </h2>
+        {exchanges.length > 0 && !pending ? (
+          <button
+            type="button"
+            onClick={startNewConversation}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-primary hover:bg-surface-muted"
+          >
+            <MessageCirclePlus aria-hidden="true" className="size-4" />
+            新しい会話にする
+          </button>
+        ) : (
+          <span />
+        )}
+        {/* 右の欄（幅の広い画面）は閉じない（本家と同じ）。 */}
+        {wide ? (
+          <span />
+        ) : (
+          <button
+            type="button"
+            onClick={() => dialogRef.current?.close()}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink hover:bg-surface-muted"
+          >
+            <X aria-hidden="true" className="size-5" />
+            <span className="sr-only">閉じる</span>
+          </button>
+        )}
+      </div>
+
+      <div
+        ref={scrollRef}
+        onScroll={(event) => {
+          const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+          const distance = scrollHeight - scrollTop - clientHeight;
+          stickRef.current = distance < STICK_TO_BOTTOM_THRESHOLD;
+        }}
+        className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 pb-2"
+      >
+        <div className="space-y-3">
+          <p className="text-sm leading-[1.8] font-bold">{INTRO[kind]}</p>
+          <ul aria-label="質問の候補" className="flex flex-wrap gap-3">
+            {SUGGESTIONS[kind].map((suggestion) => (
+              <li key={suggestion}>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => void ask(suggestion)}
+                  className="inline-flex min-h-8 items-center rounded-2xl border border-primary px-3 py-1 text-xs leading-[2] text-primary hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {suggestion}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {exchanges.length > 0 && (
+          <ol aria-label="これまでの質問と答え" className="space-y-4">
+            {exchanges.map((item) => (
+              <li key={item.id} className="space-y-3">
+                {/* 本家と同じく、質問は右寄せの淡い色の吹き出しにし、ラベルは読み上げにだけ出す。 */}
+                <div className="ml-auto w-fit max-w-[85%] rounded-2xl bg-brand-soft-gradient px-4 py-1.5 text-sm leading-[2] font-medium">
+                  <p className="sr-only">あなたの質問</p>
+                  <p className="whitespace-pre-wrap break-words">
+                    {item.question}
+                  </p>
+                </div>
+                <ChatAnswer
+                  answer={item.answer}
+                  sources={item.sources}
+                  allowedHosts={chatLinkHosts([
+                    ...item.links,
+                    ...item.sources.map((source) => source.href),
+                  ])}
+                  status={item.status}
+                  searching={item.searching}
+                  failure={item.failure}
+                />
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {/* 読み上げで伝わるように、知らせる場所は最初から置いておき、中身だけを入れ替える。 */}
+        <output className="sr-only">{statusText}</output>
+        <div
+          role="alert"
+          className="rounded-xl border border-danger px-3 py-2 text-sm text-danger empty:hidden"
+        >
+          {alertText}
+        </div>
+      </div>
+
+      <form
+        // JavaScript が動かないまま送られても、質問が URL に載らないよう POST にする
+        // （API は JSON でないものを断る）。この部品は、画面の JavaScript が動いてから出る。
+        method="post"
+        action={CHAT_ENDPOINT}
+        noValidate
+        onSubmit={handleSubmit}
+        aria-busy={pending}
+        className="px-6 pt-2 pb-4"
+      >
+        <div className="rounded-[2rem] bg-brand-gradient p-0.5">
+          <div className="flex items-end gap-2.5 rounded-[2rem] bg-surface py-2 pr-2 pl-5">
+            {/*
+              iPhone の Safari は、16px より小さい入力欄にフォーカスすると画面を拡大する。
+              拡大させないよう、文字は text-base（16px）にする（画面の拡大は禁止しない）。
+            */}
+            <label htmlFor={questionId} className="sr-only">
+              AI への質問
+            </label>
+            <textarea
+              ref={textareaRef}
+              id={questionId}
+              name="question"
+              rows={1}
+              value={question}
+              placeholder={PLACEHOLDER}
+              onChange={(event) => setQuestion(event.target.value)}
+              onKeyDown={handleKeyDown}
+              maxLength={MAX_CHAT_QUESTION_LENGTH}
+              aria-invalid={fieldError ? true : undefined}
+              aria-describedby={describedBy}
+              className="field-sizing-content max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-base leading-normal font-medium [overflow-wrap:anywhere] placeholder:text-ink-muted focus:outline-none"
+            />
+            {pending ? (
+              <button
+                type="button"
+                onClick={() => {
+                  abortRef.current?.abort();
+                  textareaRef.current?.focus();
+                }}
+                className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface text-primary"
+              >
+                <Square aria-hidden="true" className="size-4" />
+                <span className="sr-only">答えを止める</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={question.trim() === ""}
+                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-gradient text-primary-ink disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Send aria-hidden="true" className="size-5" />
+                <span className="sr-only">送る</span>
+              </button>
+            )}
+          </div>
+        </div>
+        <p id={hintId} className="sr-only">
+          {MAX_CHAT_QUESTION_LENGTH}
+          文字まで。前の質問と答えも一緒に送ります。
+        </p>
+        <p id={errorId} className="mt-1 text-sm text-danger empty:hidden">
+          {fieldError}
+        </p>
+        {/* 本家と同じく、入力欄の下に小さく、いつも出しておく（2026-12-12 に運営者が決めた）。 */}
+        <p className="mt-2 text-center text-xs text-ink-muted">
+          {CHAT_ACCURACY_NOTE}
+        </p>
+      </form>
+    </div>
+  );
+
+  // 幅の広い画面では、本家と同じく、会話を右の欄に常に出す（本文とは別の補助の領域）。
+  if (wide) {
+    return (
+      <section
+        id={SITE_CHAT_PANEL_ID}
+        aria-labelledby={dialogTitleId}
+        className="fixed top-24 bottom-4 z-30 flex w-(--site-chat-panel-width) flex-col overflow-hidden rounded-2xl bg-surface text-ink shadow-lg"
+      >
+        {panel}
+      </section>
+    );
+  }
+
+  // スマホとタブレットの幅では、画面の下に入力欄を浮かせ、押すと下から会話の画面を開く。
   return (
     <>
       <div
@@ -449,168 +665,7 @@ export function SiteChat() {
         aria-labelledby={dialogTitleId}
         className="mx-auto mt-auto mb-0 h-[85dvh] max-h-none w-full max-w-3xl overscroll-contain rounded-t-2xl bg-surface p-0 text-ink shadow-lg backdrop:bg-ink/50"
       >
-        <div className="flex h-full flex-col">
-          <div className="flex items-center justify-between gap-2 py-2 pr-2 pl-4">
-            <h2 id={dialogTitleId} className="sr-only">
-              AI に質問する
-            </h2>
-            {exchanges.length > 0 && !pending ? (
-              <button
-                type="button"
-                onClick={startNewConversation}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-primary hover:bg-surface-muted"
-              >
-                <MessageCirclePlus aria-hidden="true" className="size-4" />
-                新しい会話にする
-              </button>
-            ) : (
-              <span />
-            )}
-            <button
-              type="button"
-              onClick={() => dialogRef.current?.close()}
-              className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink hover:bg-surface-muted"
-            >
-              <X aria-hidden="true" className="size-5" />
-              <span className="sr-only">閉じる</span>
-            </button>
-          </div>
-
-          <div
-            ref={scrollRef}
-            onScroll={(event) => {
-              const { scrollHeight, scrollTop, clientHeight } =
-                event.currentTarget;
-              const distance = scrollHeight - scrollTop - clientHeight;
-              stickRef.current = distance < STICK_TO_BOTTOM_THRESHOLD;
-            }}
-            className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 pb-2"
-          >
-            <div className="space-y-3">
-              <p className="text-sm leading-[1.8] font-bold">{INTRO[kind]}</p>
-              <ul aria-label="質問の候補" className="flex flex-wrap gap-3">
-                {SUGGESTIONS[kind].map((suggestion) => (
-                  <li key={suggestion}>
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => void ask(suggestion)}
-                      className="inline-flex min-h-8 items-center rounded-2xl border border-primary px-3 py-1 text-xs leading-[2] text-primary hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {suggestion}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {exchanges.length > 0 && (
-              <ol aria-label="これまでの質問と答え" className="space-y-4">
-                {exchanges.map((item) => (
-                  <li key={item.id} className="space-y-3">
-                    {/* 本家と同じく、質問は右寄せの淡い色の吹き出しにし、ラベルは読み上げにだけ出す。 */}
-                    <div className="ml-auto w-fit max-w-[85%] rounded-2xl bg-brand-soft-gradient px-4 py-1.5 text-sm leading-[2] font-medium">
-                      <p className="sr-only">あなたの質問</p>
-                      <p className="whitespace-pre-wrap break-words">
-                        {item.question}
-                      </p>
-                    </div>
-                    <ChatAnswer
-                      answer={item.answer}
-                      sources={item.sources}
-                      allowedHosts={chatLinkHosts([
-                        ...item.links,
-                        ...item.sources.map((source) => source.href),
-                      ])}
-                      status={item.status}
-                      searching={item.searching}
-                      failure={item.failure}
-                    />
-                  </li>
-                ))}
-              </ol>
-            )}
-
-            {/* 読み上げで伝わるように、知らせる場所は最初から置いておき、中身だけを入れ替える。 */}
-            <output className="sr-only">{statusText}</output>
-            <div
-              role="alert"
-              className="rounded-xl border border-danger px-3 py-2 text-sm text-danger empty:hidden"
-            >
-              {alertText}
-            </div>
-          </div>
-
-          <form
-            // JavaScript が動かないまま送られても、質問が URL に載らないよう POST にする
-            // （API は JSON でないものを断る）。この部品は、画面の JavaScript が動いてから出る。
-            method="post"
-            action={CHAT_ENDPOINT}
-            noValidate
-            onSubmit={handleSubmit}
-            aria-busy={pending}
-            className="px-6 pt-2 pb-4"
-          >
-            <div className="rounded-[2rem] bg-brand-gradient p-0.5">
-              <div className="flex items-end gap-2.5 rounded-[2rem] bg-surface py-2 pr-2 pl-5">
-                {/*
-                  iPhone の Safari は、16px より小さい入力欄にフォーカスすると画面を拡大する。
-                  拡大させないよう、文字は text-base（16px）にする（画面の拡大は禁止しない）。
-                */}
-                <label htmlFor={questionId} className="sr-only">
-                  AI への質問
-                </label>
-                <textarea
-                  ref={textareaRef}
-                  id={questionId}
-                  name="question"
-                  rows={1}
-                  value={question}
-                  placeholder={PLACEHOLDER}
-                  onChange={(event) => setQuestion(event.target.value)}
-                  onKeyDown={handleKeyDown}
-                  maxLength={MAX_CHAT_QUESTION_LENGTH}
-                  aria-invalid={fieldError ? true : undefined}
-                  aria-describedby={describedBy}
-                  className="field-sizing-content max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-base leading-normal font-medium [overflow-wrap:anywhere] placeholder:text-ink-muted focus:outline-none"
-                />
-                {pending ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      abortRef.current?.abort();
-                      textareaRef.current?.focus();
-                    }}
-                    className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface text-primary"
-                  >
-                    <Square aria-hidden="true" className="size-4" />
-                    <span className="sr-only">答えを止める</span>
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    disabled={question.trim() === ""}
-                    className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-gradient text-primary-ink disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Send aria-hidden="true" className="size-5" />
-                    <span className="sr-only">送る</span>
-                  </button>
-                )}
-              </div>
-            </div>
-            <p id={hintId} className="sr-only">
-              {MAX_CHAT_QUESTION_LENGTH}
-              文字まで。前の質問と答えも一緒に送ります。
-            </p>
-            <p id={errorId} className="mt-1 text-sm text-danger empty:hidden">
-              {fieldError}
-            </p>
-            {/* 本家と同じく、入力欄の下に小さく、いつも出しておく（2026-12-12 に運営者が決めた）。 */}
-            <p className="mt-2 text-center text-xs text-ink-muted">
-              {CHAT_ACCURACY_NOTE}
-            </p>
-          </form>
-        </div>
+        {panel}
       </dialog>
     </>
   );

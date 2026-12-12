@@ -24,6 +24,11 @@ export type BillCard = SessionBillEntry & {
   themes: ThemeLink[];
   /** 公開している解説の見出しと要約（「ふつう」を優先）。解説がなければ null。 */
   explanation: { headline: string; summary: string } | null;
+  /**
+   * 「くわしく」の解説の見出しと要約。「ふつう」と「くわしく」の両方を公開しているときだけ
+   * 入れる（ヘッダーの「くわしく」のスイッチで、explanation と入れ替えて出す）。
+   */
+  detailedExplanation: { headline: string; summary: string } | null;
 };
 
 /** トップに出す注目の議案の数。指定がこれより多ければ、新しく指定したものから出す。 */
@@ -41,14 +46,19 @@ export async function buildBillCards(
   ]);
   return rows.map((row) => {
     const own = digests.filter((digest) => digest.billId === row.bill.id);
-    const digest =
-      own.find((item) => item.level === "standard") ?? own.at(0) ?? null;
+    const standard = own.find((item) => item.level === "standard") ?? null;
+    const detailed = own.find((item) => item.level === "detailed") ?? null;
+    const digest = standard ?? own.at(0) ?? null;
     return {
       ...toSessionBillEntry(row, today),
       themes: (themesByBill.get(row.bill.id) ?? []).map(toThemeLink),
       explanation: digest
         ? { headline: digest.headline, summary: digest.summary }
         : null,
+      detailedExplanation:
+        standard && detailed
+          ? { headline: detailed.headline, summary: detailed.summary }
+          : null,
     };
   });
 }

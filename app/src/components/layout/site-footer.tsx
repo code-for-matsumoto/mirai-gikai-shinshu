@@ -20,7 +20,7 @@ export function SiteFooter() {
   return (
     <footer className="bg-brand-soft-gradient text-ink">
       {/* 画面の下に浮かせた AI チャットの入力欄が、フッターの終わりを隠さないよう余白を足す。 */}
-      <div className="mx-auto max-w-3xl space-y-6 px-6 pt-12 pb-16 text-center text-sm [html:has(#site-chat-bar)_&]:pb-32">
+      <div className="site-chat-offset mx-auto max-w-3xl space-y-6 px-6 pt-12 pb-16 text-center text-sm [html:has(#site-chat-bar)_&]:pb-32">
         <Link
           href="/"
           className="mx-auto flex w-fit items-center gap-2 text-lg font-bold"
