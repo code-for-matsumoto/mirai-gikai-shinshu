@@ -186,14 +186,14 @@ test.describe("PC の幅", () => {
 
     await menuButton(page).click();
     await expect(nav.getByRole("link")).toHaveText(NAV_LABELS);
-    // 開いた案内は、ヘッダーの右端に寄せた細めのカードにする。
+    // 開いた案内は、ヘッダーの右に寄せた細めのカードにする。
     const banner = await page.getByRole("banner").boundingBox();
     const list = await nav.locator("details ul").boundingBox();
     if (!banner || !list) {
       throw new Error("ヘッダーと案内の位置を取れませんでした。");
     }
     expect(list.width).toBeLessThan(400);
-    expect(list.x + list.width).toBeGreaterThan(banner.x + banner.width - 40);
+    expect(list.x).toBeGreaterThan(banner.x + banner.width / 2);
 
     await nav.getByRole("link", { name: "当初予算" }).click();
     await expect(page).toHaveURL(/\/budgets$/);

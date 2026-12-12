@@ -152,8 +152,9 @@ html.fonts-pending body {
   html:has(#site-chat-panel) .site-chat-offset {
     margin-left: max(0.75rem, calc((100% - 72rem) / 2));
     margin-right: calc(
-      max(0.75rem, calc((100% - 72rem) / 2)) + var(--site-chat-panel-width) +
-        var(--site-chat-gap)
+      max(0.75rem, calc((100% - 72rem) / 2)) +
+      var(--site-chat-panel-width) +
+      var(--site-chat-gap)
     );
   }
 }
