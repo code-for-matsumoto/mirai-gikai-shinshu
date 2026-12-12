@@ -35,8 +35,11 @@ export type AiDraftBatchItem = typeof aiDraftBatchItems.$inferSelect;
 
 const NOW = sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`;
 const isRunning = eq(aiDraftBatches.status, "running");
-/** D1 の1つの文に置けるパラメータは100まで。対象の議案の1行に3つ使う。 */
-const ITEMS_PER_STATEMENT = 30;
+/**
+ * D1 の1つの文に置けるパラメータは100まで。対象の議案の1行は、渡す3つに、
+ * 状態の既定値（"pending"）も値として加わって4つになるので、20行ずつにする。
+ */
+const ITEMS_PER_STATEMENT = 20;
 
 /**
  * 会期の議案と、まとめての実行の対象を選ぶための印（解説がある・AI の下書きがある・作っている
