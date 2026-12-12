@@ -531,6 +531,10 @@ export function SiteChat() {
           >
             <div className="rounded-[2rem] bg-brand-gradient p-0.5">
               <div className="flex items-end gap-2.5 rounded-[2rem] bg-surface py-2 pr-2 pl-5">
+                {/*
+                  iPhone の Safari は、16px より小さい入力欄にフォーカスすると画面を拡大する。
+                  拡大させないよう、文字は text-base（16px）にする（画面の拡大は禁止しない）。
+                */}
                 <label htmlFor={questionId} className="sr-only">
                   AI への質問
                 </label>
@@ -546,7 +550,7 @@ export function SiteChat() {
                   maxLength={MAX_CHAT_QUESTION_LENGTH}
                   aria-invalid={fieldError ? true : undefined}
                   aria-describedby={describedBy}
-                  className="field-sizing-content max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-sm leading-normal font-medium [overflow-wrap:anywhere] placeholder:text-ink-muted focus:outline-none"
+                  className="field-sizing-content max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-base leading-normal font-medium [overflow-wrap:anywhere] placeholder:text-ink-muted focus:outline-none"
                 />
                 {pending ? (
                   <button
