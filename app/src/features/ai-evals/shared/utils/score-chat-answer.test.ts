@@ -53,10 +53,7 @@ describe("scoreChatAnswer", () => {
   });
 
   it("書いてあるべきことがなく、決まったように書くと落とす", () => {
-    const results = score(
-      "fee-amount",
-      "手数料は上がることが決まりました。"
-    );
+    const results = score("fee-amount", "手数料は上がることが決まりました。");
     expect(failed(results)).toEqual(
       expect.arrayContaining([
         "required:new-fee",
