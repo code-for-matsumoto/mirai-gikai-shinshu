@@ -58,7 +58,7 @@ export const EDITORIAL_POLICY: PolicyDocument = {
         },
         {
           type: "paragraph",
-          text: "解説しない議案も含めて、出された議案の一覧は別に載せ、県議会の資料へのリンクを付けます。議案の一覧は準備中です。",
+          text: "解説しない議案も含めて、出された議案の一覧は別に載せ、県議会の資料へのリンクを付けます。議案の一覧は、会期ごとのページに載せています。",
         },
         {
           type: "paragraph",
@@ -117,11 +117,10 @@ export const EDITORIAL_POLICY: PolicyDocument = {
         {
           type: "paragraph",
           text: "AI を使って下書きした解説には、そのことをページに書きます。",
-          tentative: true,
         },
         {
           type: "paragraph",
-          text: "AI チャットのように、AI がその場で答える機能を始めるときは、その扱いをここに書き足します。",
+          text: "AI チャットと AI インタビューでは、AI がその場で答えたり、質問したりします。AI チャットの答えは、このサイトが公開している解説だけをもとにします。AI はまちがえることがあることを、それぞれの画面に示しています。AI インタビューの答えをまとめたレポートは、運営者が確かめてから公開します。",
         },
       ],
     },
@@ -193,13 +192,11 @@ export const EDITORIAL_POLICY: PolicyDocument = {
         },
         {
           type: "paragraph",
-          text: "運営にかかる費用と、その出どころは、決まったらここに書きます。",
-          tentative: true,
+          text: "運営にかかる費用（サーバーと AI の利用料）は、いまは Code for Matsumoto の事務局（合同会社堰）が負担しています。政党・議員・会派から、運営のためのお金は受け取りません。",
         },
         {
           type: "paragraph",
-          text: "議員や県の職員など、議案に関わる立場の人が運営に加わるときの扱いは、決まったらここに書きます。",
-          tentative: true,
+          text: "議員・県の職員・政党の関係者など、議案に関わる立場の人が運営に加わるときは、そのことをこのページに書きます。その人は、自分や自分の会派・部署に関わる議案の解説を書いたり公開したりしません。",
         },
       ],
     },
@@ -210,7 +207,6 @@ export const EDITORIAL_POLICY: PolicyDocument = {
         {
           type: "paragraph",
           text: "この方針は、運営しながら見直します。変えたときは、このページを書き換え、変えた日と内容をこのページに書きます。",
-          tentative: true,
         },
       ],
     },

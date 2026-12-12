@@ -36,8 +36,6 @@ export default defineConfig({
       // 相対パスで書くと、Void がリクエストの URL から絶対 URL にする。
       { property: "og:image", content: "/ogp.png" },
       { name: "twitter:card", content: "summary_large_image" },
-      // 準備中の間は、検索エンジンに載せない。公開するときに外す。
-      { name: "robots", content: "noindex" },
     ],
     // フォントが届くまで、ページを出さずに待つ（src/lib/font-loading.ts）。
     script: [{ innerHTML: buildFontWaitScript() }],

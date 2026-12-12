@@ -24,7 +24,6 @@ export const TERMS: PolicyDocument = {
     {
       type: "paragraph",
       text: "このサイトを使った人は、この規約に同意したものとして扱います。",
-      tentative: true,
     },
   ],
   sections: [
@@ -52,8 +51,7 @@ export const TERMS: PolicyDocument = {
         },
         {
           type: "paragraph",
-          text: "いまのサイトは、年齢にかかわらず、どなたでも読めます。文章を入力できる機能を始めるときに、年齢についての決まりを考え、この規約に書き足します。",
-          tentative: true,
+          text: "このサイトは、年齢にかかわらず、どなたでも読めます。文章を入力する機能（AI チャット・AI インタビュー・誤りの報告）も、年齢にかかわらず使えます。18歳未満の人は、保護者の方と一緒に使うことをおすすめします。どの機能でも、名前・住所・連絡先などの個人の情報は書かないでください。",
         },
       ],
     },
@@ -78,7 +76,6 @@ export const TERMS: PolicyDocument = {
         {
           type: "paragraph",
           text: "これらのことがあったときは、運営者は、アクセスを制限するなど、サイトを守るために必要なことをします。",
-          tentative: true,
         },
         {
           type: "paragraph",
@@ -128,13 +125,11 @@ export const TERMS: PolicyDocument = {
         },
         {
           type: "paragraph",
-          text: "解説の文章は、運営者が書いたものです。出典として、このサイトの名前とページの URL を示せば、引用の範囲で使えます。それを超えて使うときの条件（ライセンス）は、決まったらここに書きます。",
-          tentative: true,
+          text: "解説の文章は、運営者が書いたものです。クリエイティブ・コモンズ 表示 4.0 国際（CC BY 4.0）で使えます。使うときは、このサイトの名前とページの URL を示してください。県・県議会の資料そのものの扱いは、それぞれの出典の決まりによります。",
         },
         {
           type: "paragraph",
           text: "このサイトのロゴは、このサイトを紹介するとき以外には使わないでください。",
-          tentative: true,
         },
         {
           type: "paragraph",
@@ -163,7 +158,6 @@ export const TERMS: PolicyDocument = {
         {
           type: "paragraph",
           text: "運営者は、サイトの内容を変えたり、サイトを止めたりすることがあります。できるだけ前もってこのサイトで知らせますが、急ぐときは知らせずに行うことがあります。",
-          tentative: true,
         },
       ],
     },
@@ -174,12 +168,10 @@ export const TERMS: PolicyDocument = {
         {
           type: "paragraph",
           text: "運営者は、この規約を変えることがあります。変えたときは、このページを書き換え、変えた日と内容をこのページに書きます。",
-          tentative: true,
         },
         {
           type: "paragraph",
           text: "変えたあとにこのサイトを使った人は、変えたあとの規約に同意したものとして扱います。",
-          tentative: true,
         },
       ],
     },
@@ -190,7 +182,6 @@ export const TERMS: PolicyDocument = {
         {
           type: "paragraph",
           text: "この規約は、日本の法律に従って解釈します。このサイトについて裁判で争うことになったときは、長野地方裁判所を、最初に扱う裁判所（第一審の専属的合意管轄裁判所）とします。",
-          tentative: true,
         },
       ],
     },

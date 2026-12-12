@@ -58,8 +58,7 @@ export const PRIVACY_POLICY: PolicyDocument = {
         },
         {
           type: "paragraph",
-          text: "運営者の住所と代表者は、決まったらここに書き足します。",
-          tentative: true,
+          text: "運営者の代表は原 伶磨（Code for Matsumoto 代表）です。事務局は合同会社堰（長野県松本市大手3丁目3-9 NTT東日本大名町ビル 1F）が務めています。",
         },
       ],
     },
@@ -89,8 +88,7 @@ export const PRIVACY_POLICY: PolicyDocument = {
             },
             {
               type: "paragraph",
-              text: "運営者が見られる記録が残る期間は、Cloudflare の設定によって決まります。期間を確かめて、ここに書き足します。",
-              tentative: true,
+              text: "運営者は、これらの記録を書き出して別の場所に保存することはしません。Cloudflare の管理画面で見られる記録が残る期間は、Cloudflare の定めによります。",
             },
             {
               type: "paragraph",
@@ -143,8 +141,7 @@ export const PRIVACY_POLICY: PolicyDocument = {
             },
             {
               type: "paragraph",
-              text: "管理者でなくなった人の情報は、消します。",
-              tentative: true,
+              text: "管理者でなくなった人は、ログインできないように止めます。だれがどの操作をしたかの記録（操作の記録）を残すため、名前とメールアドレスは消さずに残します。",
             },
           ],
         },
@@ -224,7 +221,6 @@ export const PRIVACY_POLICY: PolicyDocument = {
             {
               type: "paragraph",
               text: `報告は、運営者が対応を終えてから${RESOLVED_REPORT_RETENTION_DAYS}日たったら、データベースから消します。対応を終えるまでは残します。`,
-              tentative: true,
             },
           ],
         },
@@ -303,9 +299,8 @@ export const PRIVACY_POLICY: PolicyDocument = {
                   text: "Anthropic のプライバシーポリシー",
                   href: "https://www.anthropic.com/legal/privacy",
                 },
-                "もあわせて見てください。運営者の設定を確かめて、ここに書き足します。",
+                "もあわせて見てください。Anthropic の商用サービスの規約では、API で送られた文章を、原則として AI の学習に使わないとしています。",
               ],
-              tentative: true,
             },
           ],
         },
@@ -322,8 +317,7 @@ export const PRIVACY_POLICY: PolicyDocument = {
             },
             {
               type: "paragraph",
-              text: "自分の送った会話を消してほしいときの連絡の方法は、決まっていません。このサイトは送った人を見分ける情報を持たないため、どの会話かを確かめる方法とあわせて決めて、ここに書きます。",
-              tentative: true,
+              text: "自分の送った会話を消してほしいときは、その議案のページの「誤りを知らせる」から、会話をしたおおよその日時と、消してほしいことを書いて知らせてください（知らせた内容は公開しません）。このサイトは送った人を見分ける情報を持たないため、どの会話か見分けられないときは、消せないことがあります。",
             },
           ],
         },
@@ -443,9 +437,8 @@ export const PRIVACY_POLICY: PolicyDocument = {
                   text: "Anthropic のプライバシーポリシー",
                   href: "https://www.anthropic.com/legal/privacy",
                 },
-                "もあわせて見てください。運営者の設定を確かめて、ここに書き足します。",
+                "もあわせて見てください。Anthropic の商用サービスの規約では、API で送られた文章を、原則として AI の学習に使わないとしています。",
               ],
-              tentative: true,
             },
           ],
         },
@@ -552,8 +545,7 @@ export const PRIVACY_POLICY: PolicyDocument = {
       blocks: [
         {
           type: "paragraph",
-          text: "このサイトが持っているご自身の情報について、開示・訂正・削除などを求めるときの窓口は、準備中です。決まったらここに書きます。",
-          tentative: true,
+          text: "このサイトが持っているご自身の情報について、開示・訂正・削除などを求めるときは、下の「問い合わせ」の窓口か、議案のページの「誤りを知らせる」から知らせてください。ただし、このサイトは AI チャット・AI インタビュー・誤りの報告で送った人を見分ける情報を持たないため、だれの情報か確かめられず、応じられないことがあります。",
         },
       ],
     },
@@ -564,7 +556,6 @@ export const PRIVACY_POLICY: PolicyDocument = {
         {
           type: "paragraph",
           text: "扱う情報が変わるときは、その前にこのページを書き換えます。変えた日と内容は、このページに書きます。",
-          tentative: true,
         },
       ],
     },
